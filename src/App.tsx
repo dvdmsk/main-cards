@@ -214,7 +214,12 @@ export default function App() {
   ]);
 
   if (isFirebaseConfigured && !authLoading && !user) {
-    return <AuthGate onSignIn={signInWithGoogle} error={authError} />;
+    return (
+      <>
+        <AuthGate onSignIn={signInWithGoogle} error={authError} />
+        <PwaUpdateBanner />
+      </>
+    );
   }
 
   return (

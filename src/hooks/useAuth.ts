@@ -1,21 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  browserLocalPersistence,
   getRedirectResult,
   onAuthStateChanged,
+  setPersistence,
   signInWithPopup,
   signInWithRedirect,
   signOut,
   type User,
 } from 'firebase/auth';
 import { auth, googleProvider, isFirebaseConfigured } from '../lib/firebase';
-
-function isStandalonePwa(): boolean {
-  if (typeof window === 'undefined') return false;
-  return (
-    window.matchMedia?.('(display-mode: standalone)').matches ||
-    Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone)
-  );
-}
 
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
@@ -28,18 +22,37 @@ export function useAuth() {
       return;
     }
 
-    // Complete pending redirect sign-in if returning from Google OAuth
-    getRedirectResult(auth).catch((err) => {
-      if (err instanceof Error) {
-        setAuthError(err.message);
-      }
-    });
+    let unsub: (() => void) | undefined;
+    let cancelled = false;
 
-    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
-      setUser(firebaseUser);
-      setLoading(false);
-    });
-    return () => unsub();
+    const init = async () => {
+      try {
+        await setPersistence(auth!, browserLocalPersistence);
+      } catch {
+        // Ignore persistence fallback errors
+      }
+
+      try {
+        await getRedirectResult(auth!);
+      } catch (err) {
+        if (!cancelled && err instanceof Error) {
+          setAuthError(err.message);
+        }
+      }
+
+      if (cancelled) return;
+      unsub = onAuthStateChanged(auth!, (firebaseUser) => {
+        setUser(firebaseUser);
+        setLoading(false);
+      });
+    };
+
+    void init();
+
+    return () => {
+      cancelled = true;
+      unsub?.();
+    };
   }, []);
 
   const signInWithGoogle = useCallback(async () => {
@@ -49,28 +62,18 @@ export function useAuth() {
     }
     try {
       setAuthError(null);
-      if (isStandalonePwa()) {
-        await signInWithRedirect(auth, googleProvider);
-        return;
-      }
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
       const code = (err as { code?: string })?.code ?? '';
-      if (
-        code === 'auth/popup-blocked' ||
-        code === 'auth/operation-not-supported-in-this-environment'
-      ) {
-        try {
-          await signInWithRedirect(auth, googleProvider);
-          return;
-        } catch (redirectErr) {
-          setAuthError(
-            redirectErr instanceof Error
-              ? redirectErr.message
-              : 'Не вдалося увійти через Google.',
-          );
-          return;
-        }
+      if (code === 'auth/popup-blocked') {
+        setAuthError(
+          'Браузер заблокував вікно входу Google. Дозволь спливаючі вікна для цього сайту в адресному рядку й натисни ще раз.',
+        );
+        return;
+      }
+      if (code === 'auth/operation-not-supported-in-this-environment') {
+        await signInWithRedirect(auth, googleProvider);
+        return;
       }
       setAuthError(
         err instanceof Error ? err.message : 'Не вдалося увійти через Google.',

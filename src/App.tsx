@@ -213,7 +213,15 @@ export default function App() {
     showToast,
   ]);
 
-  if (isFirebaseConfigured && !authLoading && !user) {
+  if (isFirebaseConfigured && authLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-[#0d1017] text-xs text-slate-400">
+        Перевірка авторизації...
+      </div>
+    );
+  }
+
+  if (isFirebaseConfigured && !user) {
     return (
       <>
         <AuthGate onSignIn={signInWithGoogle} error={authError} />

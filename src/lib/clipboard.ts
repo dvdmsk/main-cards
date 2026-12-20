@@ -1,0 +1,143 @@
+import DOMPurify from 'dompurify';
+import TurndownService from 'turndown';
+
+const turndown = new TurndownService({
+  headingStyle: 'atx',
+  codeBlockStyle: 'fenced',
+  bulletListMarker: '-',
+});
+
+// Keep code language classes if present
+turndown.addRule('fencedCodeWithLang', {
+  filter(node) {
+    return (
+      node.nodeName === 'PRE' &&
+      node.firstChild !== null &&
+      node.firstChild.nodeName === 'CODE'
+    );
+  },
+  replacement(_content, node) {
+    const codeNode = node.firstChild as HTMLElement;
+    const className = codeNode.getAttribute('class') || '';
+    const langMatch = className.match(/language-([a-zA-Z0-9_-]+)/);
+    const lang = langMatch ? langMatch[1] : '';
+    const text = codeNode.textContent || '';
+    return `\n\n\`\`\`${lang}\n${text.replace(/\n$/, '')}\n\`\`\`\n\n`;
+  },
+});
+
+export function sanitizeHtml(dirtyHtml: string): string {
+  return DOMPurify.sanitize(dirtyHtml, {
+    USE_PROFILES: { html: true },
+    FORBID_ATTR: ['style', 'onclick', 'onerror', 'onload'],
+    FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'style'],
+  });
+}
+
+export interface ParsedClipboard {
+  title: string;
+  contentMarkdown: string;
+  contentHtml: string;
+}
+
+export function extractTitle(markdown: string, fallback = 'Нова карточка'): string {
+  const lines = markdown
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (lines.length === 0) return fallback;
+
+  const first = lines[0]
+    .replace(/^#{1,6}\s+/, '')
+    .replace(/^[-*+]\s+/, '')
+    .replace(/^\d+\.\s+/, '')
+    .replace(/[*_`~>]/g, '')
+    .trim();
+
+  if (!first) return fallback;
+  return first.length > 64 ? `${first.slice(0, 61)}...` : first;
+}
+
+export function parsePastedPayload(html: string, plainText: string): ParsedClipboard {
+  const trimmedHtml = html.trim();
+  const trimmedText = plainText.trim();
+
+  if (trimmedHtml) {
+    const cleanHtml = sanitizeHtml(trimmedHtml);
+    const markdown = turndown.turndown(cleanHtml).trim() || trimmedText;
+    return {
+      title: extractTitle(markdown, 'Збережена відповідь'),
+      contentMarkdown: markdown,
+      contentHtml: cleanHtml,
+    };
+  }
+
+  return {
+    title: extractTitle(trimmedText, 'Збережена відповідь'),
+    contentMarkdown: trimmedText,
+    contentHtml: '',
+  };
+}
+
+export function formatTimestamp(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const dd = String(date.getDate()).padStart(2, '0');
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const yyyy = date.getFullYear();
+  const hh = String(date.getHours()).padStart(2, '0');
+  const min = String(date.getMinutes()).padStart(2, '0');
+  return `${dd}.${mm}.${yyyy} • ${hh}:${min}`;
+}
+
+export function formatShortTimestamp(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const dd = String(date.getDate()).padStart(2, '0');
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const hh = String(date.getHours()).padStart(2, '0');
+  const min = String(date.getMinutes()).padStart(2, '0');
+  return `${dd}.${mm} • ${hh}:${min}`;
+}
+
+export function stripMarkdownPreview(markdown: string, maxLen = 96): string {
+  const plain = markdown
+    .replace(/```[\s\S]*?```/g, '[код]')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/[*_`~>]/g, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!plain) return 'Порожня карточка';
+  return plain.length > maxLen ? `${plain.slice(0, maxLen - 3)}...` : plain;
+}
+
+/**
+ * Compresses an uploaded/pasted image to stay lightweight for Firestore Spark (1 MB doc limit).
+ */
+export function compressImageToDataUrl(file: File, maxWidth = 1024, quality = 0.72): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Не вдалося прочитати зображення'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Некоректний формат зображення'));
+      img.onload = () => {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(reader.result as string);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  });
+}

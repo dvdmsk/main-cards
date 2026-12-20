@@ -1,0 +1,194 @@
+import { useMemo, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronRight,
+  FileText,
+  Folder,
+  Plus,
+} from 'lucide-react';
+import { computeCardStats, getChildrenMap } from '../lib/tree';
+import type { CardItem } from '../types/card';
+
+interface SidebarTreeProps {
+  cards: CardItem[];
+  selectedCardId: string | null;
+  searchQuery: string;
+  onSelectCard: (id: string) => void;
+  onAddCard: (parentId: string | null) => void;
+}
+
+export function SidebarTree({
+  cards,
+  selectedCardId,
+  searchQuery,
+  onSelectCard,
+  onAddCard,
+}: SidebarTreeProps) {
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const childrenMap = useMemo(() => getChildrenMap(cards), [cards]);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const toggleCollapse = (id: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const filteredCards = useMemo(() => {
+    if (!normalizedQuery) return null;
+    return cards.filter(
+      (c) =>
+        c.title.toLowerCase().includes(normalizedQuery) ||
+        c.contentMarkdown.toLowerCase().includes(normalizedQuery),
+    );
+  }, [cards, normalizedQuery]);
+
+  const renderNode = (card: CardItem, depth: number) => {
+    const children = childrenMap.get(card.id) ?? [];
+    const hasChildren = children.length > 0;
+    const isCollapsed = collapsed.has(card.id);
+    const isSelected = selectedCardId === card.id;
+    const stats = computeCardStats(card);
+
+    return (
+      <div key={card.id}>
+        <div
+          className={`group flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-xs transition ${
+            isSelected
+              ? 'bg-indigo-500/15 text-indigo-100 ring-1 ring-indigo-500/30'
+              : 'text-slate-300 hover:bg-[#161b26] hover:text-white'
+          }`}
+          style={{ paddingLeft: `${depth * 14 + 6}px` }}
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (hasChildren) toggleCollapse(card.id);
+            }}
+            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded text-slate-500 transition hover:text-slate-200 ${
+              hasChildren ? 'opacity-100' : 'opacity-0 pointer-events-none'
+            }`}
+          >
+            {isCollapsed ? (
+              <ChevronRight className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectCard(card.id)}
+            className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+          >
+            {hasChildren ? (
+              <Folder className="h-3.5 w-3.5 shrink-0 text-indigo-400/90" />
+            ) : (
+              <FileText className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+            )}
+            <span className="truncate font-medium">{card.title}</span>
+          </button>
+
+          {stats.total > 0 && (
+            <span
+              className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                stats.completed === stats.total
+                  ? 'bg-emerald-500/15 text-emerald-400'
+                  : 'bg-[#1f2635] text-slate-400'
+              }`}
+            >
+              {stats.completed}/{stats.total}
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAddCard(card.id);
+            }}
+            title="Додати дочірню карточку"
+            className="hidden h-5 w-5 shrink-0 items-center justify-center rounded text-slate-500 transition hover:bg-[#262d3d] hover:text-white group-hover:flex"
+          >
+            <Plus className="h-3 w-3" />
+          </button>
+        </div>
+
+        {hasChildren && !isCollapsed && (
+          <div>{children.map((child) => renderNode(child, depth + 1))}</div>
+        )}
+      </div>
+    );
+  };
+
+  const rootCards = childrenMap.get(null) ?? [];
+
+  return (
+    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-[#262d3d] bg-[#0f131b]">
+      <div className="flex items-center justify-between px-3 py-2.5">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          Структура дерева
+        </span>
+        <span className="rounded bg-[#161b26] px-1.5 py-0.5 text-[10px] text-slate-400">
+          {cards.length}
+        </span>
+      </div>
+
+      <div className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
+        {filteredCards ? (
+          filteredCards.length > 0 ? (
+            filteredCards.map((card) => {
+              const stats = computeCardStats(card);
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => onSelectCard(card.id)}
+                  className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+                    selectedCardId === card.id
+                      ? 'bg-indigo-500/15 text-indigo-100 ring-1 ring-indigo-500/30'
+                      : 'text-slate-300 hover:bg-[#161b26]'
+                  }`}
+                >
+                  <FileText className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  <span className="min-w-0 flex-1 truncate">{card.title}</span>
+                  {stats.total > 0 && (
+                    <span className="text-[10px] text-slate-400">
+                      {stats.completed}/{stats.total}
+                    </span>
+                  )}
+                </button>
+              );
+            })
+          ) : (
+            <p className="px-2 py-4 text-center text-xs text-slate-500">
+              Нічого не знайдено
+            </p>
+          )
+        ) : rootCards.length > 0 ? (
+          rootCards.map((card) => renderNode(card, 0))
+        ) : (
+          <p className="px-2 py-6 text-center text-xs text-slate-500">
+            Дерево порожнє. Додай першу карточку або натисни Ctrl+V.
+          </p>
+        )}
+      </div>
+
+      <div className="border-t border-[#262d3d] p-2.5">
+        <button
+          type="button"
+          onClick={() => onAddCard(null)}
+          className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#262d3d] bg-[#161b26] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-indigo-500/50 hover:bg-[#1c2331] hover:text-white"
+        >
+          <Plus className="h-3.5 w-3.5 text-indigo-400" />
+          Нова карточка
+        </button>
+      </div>
+    </aside>
+  );
+}

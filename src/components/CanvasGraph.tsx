@@ -4,13 +4,13 @@ import {
   BackgroundVariant,
   Controls,
   Handle,
+  MarkerType,
   Position,
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
   useNodesState,
   useReactFlow,
-  type Edge,
   type Node,
   type NodeProps,
   type OnNodeDrag,
@@ -27,6 +27,7 @@ import { formatShortTimestamp, stripMarkdownPreview } from '../lib/clipboard';
 import { getAutoLayoutedElements } from '../lib/graphLayout';
 import { computeCardStats } from '../lib/tree';
 import type { CardItem, CardPosition } from '../types/card';
+import { SmartEdge, type SmartEdgeType } from './SmartEdge';
 
 interface MindCardNodeData extends Record<string, unknown> {
   card: CardItem;
@@ -146,6 +147,10 @@ const nodeTypes = {
   mindCard: MindCardNodeComponent,
 };
 
+const edgeTypes = {
+  smart: SmartEdge,
+};
+
 interface CanvasGraphInnerProps {
   cards: CardItem[];
   selectedCardId: string | null;
@@ -186,22 +191,46 @@ function CanvasGraphInner({
       },
     }));
 
-    const rawEdges: Edge[] = cards
-      .filter((c) => c.parentId && validIds.has(c.parentId))
-      .map((c) => ({
-        id: `e-${c.parentId}-${c.id}`,
-        source: c.parentId!,
-        target: c.id,
-        type: 'smoothstep',
-        style: {
-          stroke:
-            c.id === selectedCardId || c.parentId === selectedCardId
-              ? '#6366f1'
-              : '#334155',
-          strokeWidth:
-            c.id === selectedCardId || c.parentId === selectedCardId ? 2 : 1.5,
-        },
-      }));
+    const childrenByParent = new Map<string, CardItem[]>();
+    for (const c of cards) {
+      if (c.parentId && validIds.has(c.parentId)) {
+        const list = childrenByParent.get(c.parentId) ?? [];
+        list.push(c);
+        childrenByParent.set(c.parentId, list);
+      }
+    }
+    for (const list of childrenByParent.values()) {
+      list.sort((a, b) => a.order - b.order || a.copiedAt.localeCompare(b.copiedAt));
+    }
+
+    const rawEdges: SmartEdgeType[] = [];
+    for (const [parentId, siblings] of childrenByParent.entries()) {
+      siblings.forEach((c, idx) => {
+        const isHighlighted = c.id === selectedCardId || parentId === selectedCardId;
+        const strokeColor = isHighlighted ? '#818cf8' : '#475569';
+        rawEdges.push({
+          id: `e-${parentId}-${c.id}`,
+          source: parentId,
+          target: c.id,
+          type: 'smart',
+          data: {
+            siblingIndex: idx,
+            siblingCount: siblings.length,
+            isHighlighted,
+          },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            width: 14,
+            height: 14,
+            color: strokeColor,
+          },
+          style: {
+            stroke: strokeColor,
+            strokeWidth: isHighlighted ? 2.2 : 1.6,
+          },
+        });
+      });
+    }
 
     const hasMissingPositions = cards.some((c) => !c.position);
     if (hasMissingPositions && rawNodes.length > 0) {
@@ -217,7 +246,7 @@ function CanvasGraphInner({
   }, [cards, selectedCardId, onAddChild]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<MindCardNode>(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<SmartEdgeType>(initialEdges);
 
   useEffect(() => {
     setNodes(initialNodes);
@@ -247,6 +276,7 @@ function CanvasGraphInner({
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onNodeClick={handleNodeClick}

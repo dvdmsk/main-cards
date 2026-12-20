@@ -1,3 +1,10 @@
+export interface Workspace {
+  id: string;
+  userId: string;
+  name: string;
+  createdAt: string;
+}
+
 export interface TodoItem {
   id: string;
   text: string;
@@ -24,6 +31,7 @@ export interface CardPosition {
 export interface CardItem {
   id: string;
   userId: string;
+  workspaceId: string;
   parentId: string | null;
   order: number;
   position?: CardPosition;

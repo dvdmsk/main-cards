@@ -13,6 +13,7 @@ import {
 import { db, isFirebaseConfigured } from '../lib/firebase';
 import { createSeedCards } from '../lib/seedData';
 import { createId, getSubtreeIds } from '../lib/tree';
+import { DEFAULT_WORKSPACE_ID } from './useWorkspaces';
 import type { CardItem, CardPosition } from '../types/card';
 
 const LOCAL_STORAGE_KEY = 'mindcards_local_cards_v1';
@@ -26,7 +27,12 @@ function loadLocalCards(): CardItem[] {
       return seed;
     }
     const parsed = JSON.parse(raw) as CardItem[];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed)
+      ? parsed.map((c) => ({
+          ...c,
+          workspaceId: c.workspaceId || DEFAULT_WORKSPACE_ID,
+        }))
+      : [];
   } catch {
     return createSeedCards('local-demo');
   }
@@ -59,10 +65,14 @@ export function useCards(userId: string | null) {
     const unsub = onSnapshot(
       colRef,
       (snapshot) => {
-        const next: CardItem[] = snapshot.docs.map((d) => ({
-          ...(d.data() as CardItem),
-          id: d.id,
-        }));
+        const next: CardItem[] = snapshot.docs.map((d) => {
+          const data = d.data() as CardItem;
+          return {
+            ...data,
+            id: d.id,
+            workspaceId: data.workspaceId || DEFAULT_WORKSPACE_ID,
+          };
+        });
         setCards(next);
         setLoading(false);
       },
@@ -83,6 +93,7 @@ export function useCards(userId: string | null) {
 
   const addCard = useCallback(
     async (partial: {
+      workspaceId: string;
       parentId: string | null;
       title: string;
       contentMarkdown?: string;
@@ -90,10 +101,15 @@ export function useCards(userId: string | null) {
       copiedAt?: string;
     }): Promise<CardItem> => {
       const now = new Date().toISOString();
-      const siblings = cards.filter((c) => (c.parentId ?? null) === (partial.parentId ?? null));
+      const siblings = cards.filter(
+        (c) =>
+          c.workspaceId === partial.workspaceId &&
+          (c.parentId ?? null) === (partial.parentId ?? null),
+      );
       const newCard: CardItem = {
         id: createId(),
         userId: userId ?? 'local-demo',
+        workspaceId: partial.workspaceId,
         parentId: partial.parentId ?? null,
         order: siblings.length,
         title: partial.title.trim() || 'Нова карточка',
@@ -202,19 +218,28 @@ export function useCards(userId: string | null) {
     [cards, persistLocal, useCloud, userId],
   );
 
-  const resetPositions = useCallback(async () => {
-    if (useCloud && db && userId) {
-      const batch = writeBatch(db);
-      for (const c of cards) {
-        batch.update(doc(db, 'users', userId, 'cards', c.id), {
-          position: deleteField(),
-        });
+  const resetPositions = useCallback(
+    async (workspaceId?: string) => {
+      const targetCards = workspaceId
+        ? cards.filter((c) => c.workspaceId === workspaceId)
+        : cards;
+      if (useCloud && db && userId) {
+        const batch = writeBatch(db);
+        for (const c of targetCards) {
+          batch.update(doc(db, 'users', userId, 'cards', c.id), {
+            position: deleteField(),
+          });
+        }
+        await batch.commit();
+      } else {
+        const targetIds = new Set(targetCards.map((c) => c.id));
+        persistLocal((prev) =>
+          prev.map((c) => (targetIds.has(c.id) ? { ...c, position: undefined } : c)),
+        );
       }
-      await batch.commit();
-    } else {
-      persistLocal((prev) => prev.map((c) => ({ ...c, position: undefined })));
-    }
-  }, [cards, persistLocal, useCloud, userId]);
+    },
+    [cards, persistLocal, useCloud, userId],
+  );
 
   return {
     cards,

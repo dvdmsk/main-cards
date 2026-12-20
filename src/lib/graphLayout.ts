@@ -4,11 +4,14 @@ import type { Edge, Node } from '@xyflow/react';
 export const NODE_WIDTH = 248;
 export const NODE_HEIGHT = 112;
 
-export function getAutoLayoutedElements<TNode extends Node>(
+export function getAutoLayoutedElements<
+  TNode extends Node,
+  TEdge extends Edge = Edge,
+>(
   nodes: TNode[],
-  edges: Edge[],
+  edges: TEdge[],
   direction: 'TB' | 'LR' = 'TB',
-): { nodes: TNode[]; edges: Edge[] } {
+): { nodes: TNode[]; edges: TEdge[] } {
   const dagreGraph = new dagre.graphlib.Graph();
   dagreGraph.setDefaultEdgeLabel(() => ({}));
   dagreGraph.setGraph({

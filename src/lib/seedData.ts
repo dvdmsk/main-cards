@@ -1,3 +1,4 @@
+import { DEFAULT_WORKSPACE_ID } from '../hooks/useWorkspaces';
 import type { CardItem } from '../types/card';
 
 export function createSeedCards(userId = 'local-demo'): CardItem[] {
@@ -9,6 +10,7 @@ export function createSeedCards(userId = 'local-demo'): CardItem[] {
     {
       id: 'card-root-1',
       userId,
+      workspaceId: DEFAULT_WORKSPACE_ID,
       parentId: null,
       order: 0,
       title: 'Запуск продукту',
@@ -30,6 +32,7 @@ export function createSeedCards(userId = 'local-demo'): CardItem[] {
     {
       id: 'card-arch-1',
       userId,
+      workspaceId: DEFAULT_WORKSPACE_ID,
       parentId: 'card-root-1',
       order: 0,
       title: 'Архітектура MVP',
@@ -52,6 +55,7 @@ export function createSeedCards(userId = 'local-demo'): CardItem[] {
     {
       id: 'card-research-1',
       userId,
+      workspaceId: DEFAULT_WORKSPACE_ID,
       parentId: 'card-root-1',
       order: 1,
       title: 'Дослідження ринку',
@@ -70,6 +74,7 @@ export function createSeedCards(userId = 'local-demo'): CardItem[] {
     {
       id: 'card-design-1',
       userId,
+      workspaceId: DEFAULT_WORKSPACE_ID,
       parentId: 'card-root-1',
       order: 2,
       title: 'План дизайну',
@@ -85,6 +90,7 @@ export function createSeedCards(userId = 'local-demo'): CardItem[] {
     {
       id: 'card-sync-1',
       userId,
+      workspaceId: DEFAULT_WORKSPACE_ID,
       parentId: 'card-arch-1',
       order: 0,
       title: 'Firebase Sync',
@@ -100,6 +106,7 @@ export function createSeedCards(userId = 'local-demo'): CardItem[] {
     {
       id: 'card-offline-1',
       userId,
+      workspaceId: DEFAULT_WORKSPACE_ID,
       parentId: 'card-arch-1',
       order: 1,
       title: 'Офлайн-кеш',

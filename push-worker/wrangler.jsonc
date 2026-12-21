@@ -1,0 +1,24 @@
+{
+  "name": "mindcards-push",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    "FIREBASE_PROJECT_ID": "main-cards",
+    "ALLOWED_ORIGINS": "https://main-cards.vercel.app,http://localhost:5173",
+    "VAPID_SUBJECT": "https://main-cards.vercel.app",
+    "VAPID_PUBLIC_KEY": "BFwLlNwH1Hgq45lTr93H0-DMbPxniThn2-4WHJ-UbL7shQmwvPdg9fWGXVOqK7GUO26rmShvfZoTWsPfBmp5o0U"
+  },
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mindcards-push",
+      "database_id": "152d2aa3-f893-480e-ab40-6570f03d4309",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

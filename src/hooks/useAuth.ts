@@ -9,6 +9,7 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
+import { unregisterPush } from '../lib/reminders';
 import { auth, googleProvider, isFirebaseConfigured } from '../lib/firebase';
 
 const redirectKey = 'mindcards:google-redirect';
@@ -123,6 +124,7 @@ export function useAuth() {
 
   const logout = useCallback(async () => {
     if (!auth) return;
+    if (auth.currentUser) await unregisterPush(auth.currentUser.uid).catch(() => undefined);
     await signOut(auth);
   }, []);
 

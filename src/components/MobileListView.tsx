@@ -4,6 +4,8 @@ import {
   ChevronRight,
   Image as ImageIcon,
   Link2,
+  Pencil,
+  Trash2,
   Plus,
 } from 'lucide-react';
 import { formatShortTimestamp, stripMarkdownPreview } from '../lib/clipboard';
@@ -13,6 +15,7 @@ import {
   getAncestorsPath,
 } from '../lib/tree';
 import type { CardItem, TaskStats } from '../types/card';
+import { ActionMenu } from './ActionMenu';
 
 interface MobileListViewProps {
   cards: CardItem[];
@@ -21,6 +24,7 @@ interface MobileListViewProps {
   onNavigateParent: (parentId: string | null) => void;
   onOpenCard: (id: string) => void;
   onAddCard: (parentId: string | null) => void;
+  onDeleteCard: (id: string) => void;
 }
 
 export function MobileListView({
@@ -30,6 +34,7 @@ export function MobileListView({
   onNavigateParent,
   onOpenCard,
   onAddCard,
+  onDeleteCard,
 }: MobileListViewProps) {
   const breadcrumbs = useMemo(
     () => getAncestorsPath(cards, currentParentId),
@@ -103,8 +108,15 @@ export function MobileListView({
             const cardStats = computeCardStats(card);
             const childCount = countDirectChildren(cards, card.id);
             return (
-              <div
+              <ActionMenu
                 key={card.id}
+                label="Дії з карточкою"
+                onSurfaceClick={() => onOpenCard(card.id)}
+                actions={[
+                  { label: 'Редагувати', icon: <Pencil className="h-4 w-4" />, onSelect: () => onOpenCard(card.id) },
+                  { label: 'Додати дочірню', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddCard(card.id) },
+                  { label: 'Видалити', icon: <Trash2 className="h-4 w-4" />, onSelect: () => onDeleteCard(card.id), danger: true },
+                ]}
                 className="flex items-stretch gap-2 rounded-xl border border-[#262d3d] bg-[#161b26] p-3 transition active:scale-[0.99]"
               >
                 <button
@@ -162,7 +174,7 @@ export function MobileListView({
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
-              </div>
+              </ActionMenu>
             );
           })
         ) : (
@@ -175,9 +187,9 @@ export function MobileListView({
       <button
         type="button"
         onClick={() => onAddCard(currentParentId)}
-        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#262d3d] bg-[#161b26] py-2.5 text-xs font-medium text-slate-200 transition hover:border-indigo-500/50"
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
       >
-        <Plus className="h-3.5 w-3.5 text-indigo-400" />
+        <Plus className="h-5 w-5" />
         Додати карточку сюди
       </button>
     </div>

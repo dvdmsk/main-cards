@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -11,6 +11,8 @@ import {
   useEdgesState,
   useNodesState,
   useReactFlow,
+  type Connection,
+  type OnConnectEnd,
   type Node,
   type NodeProps,
   type OnNodeDrag,
@@ -21,19 +23,25 @@ import {
   Image as ImageIcon,
   LayoutGrid,
   Link2,
+  Pencil,
+  Trash2,
   Plus,
 } from 'lucide-react';
 import { formatShortTimestamp, stripMarkdownPreview } from '../lib/clipboard';
 import { getAutoLayoutedElements } from '../lib/graphLayout';
-import { computeCardStats } from '../lib/tree';
+import { computeCardStats, getSubtreeIds } from '../lib/tree';
 import type { CardItem, CardPosition } from '../types/card';
 import { SmartEdge, type SmartEdgeType } from './SmartEdge';
+import { EdgeNodesContext } from './EdgeNodesContext';
+import { ActionMenu } from './ActionMenu';
 
 interface MindCardNodeData extends Record<string, unknown> {
   card: CardItem;
   isSelected: boolean;
   childCount: number;
   onAddChild: (parentId: string) => void;
+  onSelectCard: (id: string) => void;
+  onDeleteCard: (id: string) => void;
 }
 
 type MindCardNode = Node<MindCardNodeData, 'mindCard'>;
@@ -44,7 +52,7 @@ const PRO_OPTIONS = { hideAttribution: true };
 const MindCardNodeComponent = memo(function MindCardNodeComponent({
   data,
 }: NodeProps<MindCardNode>) {
-  const { card, isSelected, childCount, onAddChild } = data;
+  const { card, isSelected, childCount, onAddChild, onSelectCard, onDeleteCard } = data;
   const stats = useMemo(() => computeCardStats(card), [card]);
   const preview = useMemo(
     () => stripMarkdownPreview(card.contentMarkdown, 84),
@@ -56,6 +64,15 @@ const MindCardNodeComponent = memo(function MindCardNodeComponent({
   );
 
   return (
+    <ActionMenu
+      showButton={false}
+      label="Дії з карточкою"
+      actions={[
+        { label: 'Редагувати', icon: <Pencil className="h-4 w-4" />, onSelect: () => onSelectCard(card.id) },
+        { label: 'Додати дочірню', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddChild(card.id) },
+        { label: 'Видалити', icon: <Trash2 className="h-4 w-4" />, onSelect: () => onDeleteCard(card.id), danger: true },
+      ]}
+    >
     <div
       className={`group relative w-[248px] rounded-xl border bg-[#161b26] p-3 text-left transition-colors ${
         isSelected
@@ -66,7 +83,8 @@ const MindCardNodeComponent = memo(function MindCardNodeComponent({
       <Handle
         type="target"
         position={Position.Top}
-        className="!h-2 !w-2 !border-[#0d1017] !bg-indigo-400"
+        title="Точка підключення"
+        className="!h-3 !w-6 !rounded-full !border-[#0d1017] !bg-indigo-400"
       />
 
       <div className="mb-1 flex items-start justify-between gap-2">
@@ -120,6 +138,9 @@ const MindCardNodeComponent = memo(function MindCardNodeComponent({
               +{childCount}
             </span>
           )}
+        </div>
+      </div>
+
           <button
             type="button"
             onClick={(e) => {
@@ -127,19 +148,29 @@ const MindCardNodeComponent = memo(function MindCardNodeComponent({
               onAddChild(card.id);
             }}
             title="Додати дочірню карточку"
-            className="flex h-4 w-4 items-center justify-center rounded bg-[#1f2635] text-slate-300 opacity-0 transition-opacity hover:bg-indigo-600 hover:text-white group-hover:opacity-100"
+            aria-label="Додати дочірню карточку"
+            className="nodrag nopan absolute -right-5 top-1/2 flex h-9 w-6 -translate-y-1/2 items-center justify-center rounded-r-full bg-indigo-500/15 text-indigo-300 transition-colors hover:bg-indigo-600 hover:text-white"
           >
-            <Plus className="h-3 w-3" />
+            <Plus className="h-4 w-4" />
           </button>
-        </div>
-      </div>
 
       <Handle
         type="source"
         position={Position.Bottom}
+        isConnectable={false}
         className="!h-2 !w-2 !border-[#0d1017] !bg-indigo-400"
       />
+      <Handle
+        type="source"
+        id="connect"
+        position={Position.Right}
+        title="Перетягни до верхнього краю іншої карточки"
+        className="nodrag nopan !right-[-12px] !top-[75%] !h-6 !w-6 !rounded-full !border !border-indigo-400 !bg-[#252d43]"
+      >
+        <Link2 className="pointer-events-none h-3.5 w-3.5 text-indigo-300" />
+      </Handle>
     </div>
+    </ActionMenu>
   );
 });
 
@@ -155,9 +186,12 @@ interface CanvasGraphInnerProps {
   cards: CardItem[];
   selectedCardId: string | null;
   onSelectCard: (id: string) => void;
-  onAddChild: (parentId: string) => void;
+  onAddChild: (parentId: string | null) => void;
   onMoveNode: (id: string, position: CardPosition) => void;
   onResetLayout: () => void;
+  onDeleteCard: (id: string) => void;
+  onConnectCards: (parentId: string, childId: string) => void;
+  onDisconnectCards: (parentId: string, childId: string) => void;
 }
 
 function CanvasGraphInner({
@@ -167,7 +201,11 @@ function CanvasGraphInner({
   onAddChild,
   onMoveNode,
   onResetLayout,
+  onDeleteCard,
+  onConnectCards,
+  onDisconnectCards,
 }: CanvasGraphInnerProps) {
+  const [selectedEdge, setSelectedEdge] = useState<{ source: string; target: string } | null>(null);
   const { fitView } = useReactFlow();
 
   const { initialNodes, initialEdges } = useMemo(() => {
@@ -188,6 +226,8 @@ function CanvasGraphInner({
         isSelected: card.id === selectedCardId,
         childCount: childCounts.get(card.id) ?? 0,
         onAddChild,
+        onSelectCard,
+        onDeleteCard,
       },
     }));
 
@@ -243,7 +283,7 @@ function CanvasGraphInner({
     }
 
     return { initialNodes: rawNodes, initialEdges: rawEdges };
-  }, [cards, selectedCardId, onAddChild]);
+  }, [cards, selectedCardId, onAddChild, onSelectCard, onDeleteCard]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<MindCardNode>(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<SmartEdgeType>(initialEdges);
@@ -265,6 +305,29 @@ function CanvasGraphInner({
     [onSelectCard],
   );
 
+  const isValidConnection = useCallback((connection: Connection | SmartEdgeType) => {
+    const { source, target } = connection;
+    if (!source || !target || source === target) return false;
+    if (!cards.some((card) => card.id === source) || !cards.some((card) => card.id === target)) return false;
+    return !getSubtreeIds(cards, target).has(source);
+  }, [cards]);
+
+  const handleConnect = useCallback((connection: Connection) => {
+    if (isValidConnection(connection)) onConnectCards(connection.source, connection.target);
+  }, [isValidConnection, onConnectCards]);
+
+  const handleConnectEnd: OnConnectEnd = useCallback((event, state) => {
+    if (state.isValid || state.fromHandle?.id !== 'connect' || !state.fromNode) return;
+    const point = 'changedTouches' in event ? event.changedTouches[0] : event;
+    if (!point) return;
+    const target = document.elementFromPoint(point.clientX, point.clientY)
+      ?.closest('.react-flow__node')?.getAttribute('data-id');
+    const source = state.fromNode.id;
+    if (target && isValidConnection({ source, target, sourceHandle: 'connect', targetHandle: null })) {
+      onConnectCards(source, target);
+    }
+  }, [isValidConnection, onConnectCards]);
+
   const handleNodeDragStop: OnNodeDrag<MindCardNode> = useCallback(
     (_event, node) => onMoveNode(node.id, node.position),
     [onMoveNode],
@@ -272,6 +335,16 @@ function CanvasGraphInner({
 
   return (
     <div className="relative h-full w-full bg-[#0d1017]">
+      <ActionMenu
+        showButton={false}
+        className="h-full w-full"
+        label="Дії з полотном"
+        actions={[
+          { label: 'Додати карточку', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddChild(null) },
+          { label: 'Вирівняти', icon: <LayoutGrid className="h-4 w-4" />, onSelect: handleAutoLayout },
+        ]}
+      >
+      <EdgeNodesContext.Provider value={initialNodes}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -279,8 +352,16 @@ function CanvasGraphInner({
         edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
+        nodeClickDistance={12}
+        nodeDragThreshold={8}
+        paneClickDistance={8}
         onNodeClick={handleNodeClick}
+        onEdgeClick={(_event, edge) => setSelectedEdge({ source: edge.source, target: edge.target })}
         onNodeDragStop={handleNodeDragStop}
+        onConnect={handleConnect}
+        onConnectEnd={handleConnectEnd}
+        isValidConnection={isValidConnection}
+        connectionRadius={24}
         fitView
         fitViewOptions={FIT_VIEW_OPTIONS}
         minZoom={0.2}
@@ -296,14 +377,35 @@ function CanvasGraphInner({
         />
         <Controls position="bottom-left" showInteractive={false} />
       </ReactFlow>
+      </EdgeNodesContext.Provider>
+      </ActionMenu>
+
+      {selectedEdge && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setSelectedEdge(null)}>
+          <div role="dialog" aria-modal="true" aria-label="Зв’язок карточок" onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-[#343d50] bg-[#161b26] p-5 shadow-2xl">
+            <h2 className="text-lg font-semibold text-white">Зв’язок карточок</h2>
+            <p className="my-3 break-words text-sm text-slate-300">
+              {cards.find((card) => card.id === selectedEdge.source)?.title} → {cards.find((card) => card.id === selectedEdge.target)?.title}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setSelectedEdge(null)} className="rounded-lg px-3 py-2 text-sm text-slate-300">Скасувати</button>
+              <button type="button" onClick={() => {
+                onDisconnectCards(selectedEdge.source, selectedEdge.target);
+                setSelectedEdge(null);
+              }} className="rounded-lg bg-rose-600 px-3 py-2 text-sm text-white">Видалити зв’язок</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <button
         type="button"
         onClick={handleAutoLayout}
         title="Автоматично вирівняти граф"
-        className="absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-lg border border-[#262d3d] bg-[#161b26] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-indigo-500/50 hover:text-white"
+        className="absolute right-3 top-3 z-10 inline-flex h-11 items-center gap-2 rounded-xl border border-[#262d3d] bg-[#161b26] px-3 text-sm font-semibold text-slate-300 transition-colors hover:border-indigo-500/50 hover:text-white"
       >
-        <LayoutGrid className="h-3.5 w-3.5 text-indigo-400" />
+        <LayoutGrid className="h-5 w-5 text-indigo-400" />
         Вирівняти
       </button>
     </div>

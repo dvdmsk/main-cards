@@ -1,12 +1,14 @@
-import { memo } from 'react';
+import { memo, useContext } from 'react';
 import {
   BaseEdge,
-  useNodes,
   type Edge,
   type EdgeProps,
   type Node,
 } from '@xyflow/react';
+import { EdgeNodesContext } from './EdgeNodesContext';
 import { NODE_HEIGHT, NODE_WIDTH } from '../lib/graphLayout';
+
+
 
 export interface SmartEdgeData extends Record<string, unknown> {
   siblingIndex: number;
@@ -85,7 +87,7 @@ export const SmartEdge = memo(function SmartEdge({
   style,
   markerEnd,
 }: EdgeProps<SmartEdgeType>) {
-  const allNodes = useNodes();
+  const allNodes = useContext(EdgeNodesContext);
 
   const siblingIndex = data?.siblingIndex ?? 0;
   const siblingCount = data?.siblingCount ?? 1;
@@ -101,7 +103,8 @@ export const SmartEdge = memo(function SmartEdge({
 
   // Find any intermediate nodes blocking the path
   const obstacles: Rect[] = [];
-  for (const node of allNodes) {
+  // Skip obstacle routing on large graphs to keep switching responsive.
+  for (const node of allNodes.length <= 100 ? allNodes : []) {
     if (node.id === source || node.id === target) continue;
     const rect = getNodeRect(node);
     if (segmentIntersectsRect(startX, startY, targetX, targetY, rect)) {
@@ -154,6 +157,7 @@ export const SmartEdge = memo(function SmartEdge({
       id={id}
       path={path}
       markerEnd={markerEnd}
+      interactionWidth={32}
       style={{
         strokeLinecap: 'round',
         strokeLinejoin: 'round',

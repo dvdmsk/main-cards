@@ -1,5 +1,7 @@
 import DOMPurify from 'dompurify';
 import TurndownService from 'turndown';
+import type { CardImage } from '../types/card';
+import { createId } from './tree';
 
 const turndown = new TurndownService({
   headingStyle: 'atx',
@@ -38,6 +40,7 @@ export interface ParsedClipboard {
   title: string;
   contentMarkdown: string;
   contentHtml: string;
+  images?: CardImage[];
 }
 
 export function extractTitle(markdown: string, fallback = 'Нова карточка'): string {
@@ -140,4 +143,39 @@ export function compressImageToDataUrl(file: File, maxWidth = 1024, quality = 0.
     };
     reader.readAsDataURL(file);
   });
+}
+
+export async function readClipboardPayload(): Promise<ParsedClipboard | null> {
+  if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+  if (navigator.clipboard.read) {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const html = item.types.includes('text/html')
+          ? await (await item.getType('text/html')).text()
+          : '';
+        const text = item.types.includes('text/plain')
+          ? await (await item.getType('text/plain')).text()
+          : '';
+        if (html.trim() || text.trim()) return parsePastedPayload(html, text);
+        const imageType = item.types.find((type) => type === 'image/png' || type === 'image/jpeg' || type === 'image/webp');
+        if (imageType) {
+          const blob = await item.getType(imageType);
+          const file = new File([blob], 'Зображення', { type: imageType });
+          const dataUrl = await compressImageToDataUrl(file);
+          return {
+            title: 'Зображення',
+            contentMarkdown: '',
+            contentHtml: '',
+            images: [{ id: createId(), dataUrl, name: file.name }],
+          };
+        }
+      }
+      return null;
+    } catch {
+      // Some browsers expose read() but only permit readText().
+    }
+  }
+  const text = await navigator.clipboard.readText();
+  return text.trim() ? parsePastedPayload('', text) : null;
 }

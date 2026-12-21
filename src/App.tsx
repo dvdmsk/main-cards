@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ClipboardPaste, FolderPlus, List, Network } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { FolderPlus, List, Network } from 'lucide-react';
 import { AuthGate } from './components/AuthGate';
 import { CanvasGraph } from './components/CanvasGraph';
 import { CardDetailPanel } from './components/CardDetailPanel';
@@ -8,14 +8,25 @@ import { PasteModal } from './components/PasteModal';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { SidebarTree } from './components/SidebarTree';
 import { TopBar } from './components/TopBar';
+import { WorkspacePicker } from './components/WorkspacePicker';
+import { playReminderSound, registerPush, removeCardReminders, unlockReminderSound } from './lib/reminders';
 import { useAuth } from './hooks/useAuth';
 import { useCards } from './hooks/useCards';
 import { DEFAULT_WORKSPACE_ID, useWorkspaces } from './hooks/useWorkspaces';
-import { parsePastedPayload } from './lib/clipboard';
-import { computeBranchStats } from './lib/tree';
+import { compressImageToDataUrl, parsePastedPayload, readClipboardPayload, type ParsedClipboard } from './lib/clipboard';
+import { computeBranchStats, createId, getSubtreeIds } from './lib/tree';
 import type { MobileViewMode, StatsScope } from './types/card';
 
+const desktopQuery = '(min-width: 768px)';
+function subscribeDesktop(callback: () => void) {
+  const media = window.matchMedia(desktopQuery);
+  media.addEventListener('change', callback);
+  return () => media.removeEventListener('change', callback);
+}
+function getDesktopSnapshot() { return window.matchMedia(desktopQuery).matches; }
+
 export default function App() {
+  const isDesktop = useSyncExternalStore(subscribeDesktop, getDesktopSnapshot, () => true);
   const {
     user,
     loading: authLoading,
@@ -29,8 +40,10 @@ export default function App() {
   const {
     workspaces,
     loading: workspacesLoading,
+    error: workspacesError,
     addWorkspace,
     deleteWorkspace,
+    renameWorkspace,
   } = useWorkspaces(user?.uid ?? null);
 
   const {
@@ -40,6 +53,7 @@ export default function App() {
     updateCard,
     updatePosition,
     deleteCard,
+    deleteWorkspaceCards,
     resetPositions,
   } = useCards(user?.uid ?? null);
 
@@ -53,10 +67,31 @@ export default function App() {
   const [mobileView, setMobileView] = useState<MobileViewMode>('list');
   const [mobileParentId, setMobileParentId] = useState<string | null>(null);
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
+  const [clipboardMode, setClipboardMode] = useState(false);
+  const [clipboardPayload, setClipboardPayload] = useState<ParsedClipboard | null>(null);
+  const [readingClipboard, setReadingClipboard] = useState(false);
+  const clipboardRequest = useRef(0);
   const [pasteDefaultParentId, setPasteDefaultParentId] = useState<string | null>(
     null,
   );
   const [toast, setToast] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ kind: 'card' | 'workspace'; id: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    const unlock = () => unlockReminderSound();
+    const receive = (event: MessageEvent) => {
+      if (event.data?.type === 'mindcards-reminder') playReminderSound();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    navigator.serviceWorker?.addEventListener('message', receive);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      navigator.serviceWorker?.removeEventListener('message', receive);
+    };
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -91,6 +126,37 @@ export default function App() {
     [workspaceCards, selectedCard, statsScope],
   );
 
+  const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+
+  const requestRenameWorkspace = useCallback((id: string, name: string) => {
+    setRenameTarget({ id, name });
+    setRenameValue(name);
+  }, []);
+
+  const handleRenameWorkspace = async () => {
+    if (!renameTarget || !renameValue.trim()) return;
+    const target = renameTarget;
+    setRenameTarget(null);
+    try {
+      await renameWorkspace(target.id, renameValue);
+      showToast('Назву простору змінено');
+    } catch {
+      showToast('Не вдалося змінити назву простору');
+    }
+  };
+
+  const handleDisconnectCards = useCallback(async (parentId: string, childId: string) => {
+    const child = workspaceCards.find((card) => card.id === childId);
+    if (!child || child.parentId !== parentId) return;
+    try {
+      await updateCard(childId, { parentId: null });
+      showToast('Зв’язок видалено');
+    } catch {
+      showToast('Не вдалося видалити зв’язок');
+    }
+  }, [workspaceCards, updateCard, showToast]);
+
   const handleSelectWorkspace = useCallback((wsId: string) => {
     setActiveWorkspaceId(wsId);
     setSelectedCardId(null);
@@ -99,32 +165,59 @@ export default function App() {
 
   const handleAddWorkspace = useCallback(
     async (name: string) => {
-      const created = await addWorkspace(name);
-      setActiveWorkspaceId(created.id);
-      setSelectedCardId(null);
-      setMobileParentId(null);
-      showToast(`Простір «${created.name}» створено`);
+      try {
+        const created = await addWorkspace(name, (workspace) => {
+          setActiveWorkspaceId(workspace.id);
+          setSelectedCardId(null);
+          setMobileParentId(null);
+          showToast(`Простір «${workspace.name}» додано`);
+        });
+        void created;
+      } catch {
+        showToast('Не вдалося зберегти простір. Перевірте доступ до Firestore.');
+      }
     },
     [addWorkspace, showToast],
   );
 
   const handleDeleteWorkspace = useCallback(
     async (wsId: string) => {
-      await deleteWorkspace(wsId);
+      let remaining = workspaces.find((workspace) => workspace.id !== wsId);
+      try {
+        if (!remaining) remaining = await addWorkspace('Основний простір');
+        await deleteWorkspaceCards(wsId);
+        await Promise.all(cards.filter((card) => card.workspaceId === wsId).map((card) => removeCardReminders(card.id)))
+          .catch(() => showToast('Не вдалося скасувати частину нагадувань'));
+        await deleteWorkspace(wsId);
+      } catch {
+        showToast('Не вдалося завершити видалення простору');
+        return;
+      }
       if (currentWorkspaceId === wsId) {
-        const remaining = workspaces.find((w) => w.id !== wsId);
         if (remaining) setActiveWorkspaceId(remaining.id);
         setSelectedCardId(null);
         setMobileParentId(null);
       }
       showToast('Простір видалено');
     },
-    [currentWorkspaceId, deleteWorkspace, showToast, workspaces],
+    [addWorkspace, cards, currentWorkspaceId, deleteWorkspace, deleteWorkspaceCards, showToast, workspaces],
   );
 
   const handleSelectCard = useCallback((id: string) => {
     setSelectedCardId(id);
   }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get('reminderCard');
+    const workspace = url.searchParams.get('workspace');
+    if (!id || !cards.some((card) => card.id === id)) return;
+    if (workspace) setActiveWorkspaceId(workspace);
+    setSelectedCardId(id);
+    url.searchParams.delete('reminderCard');
+    url.searchParams.delete('workspace');
+    window.history.replaceState(null, '', url);
+  }, [cards]);
 
   const handleCloseDetail = useCallback(() => {
     setSelectedCardId(null);
@@ -138,43 +231,107 @@ export default function App() {
     setStatsScope((s) => (s === 'all' ? 'branch' : 'all'));
   }, []);
 
-  const handleOpenPaste = useCallback(() => {
-    setPasteDefaultParentId(selectedCardId ?? mobileParentId ?? null);
-    setPasteModalOpen(true);
-  }, [mobileParentId, selectedCardId]);
+  const handleCloseCreate = useCallback(() => {
+    clipboardRequest.current += 1;
+    setReadingClipboard(false);
+    setPasteModalOpen(false);
+  }, []);
 
-  const handleCreateChild = useCallback(
-    async (parentId: string | null) => {
-      const created = await addCard({
-        workspaceId: currentWorkspaceId,
-        parentId,
-        title: 'Нова сторінка',
-        contentMarkdown: '',
-      });
-      setSelectedCardId(created.id);
-      showToast('Сторінку створено');
-    },
-    [addCard, currentWorkspaceId, showToast],
-  );
+  const handleOpenPaste = useCallback(async () => {
+    const request = ++clipboardRequest.current;
+    setClipboardPayload(null);
+    setClipboardMode(true);
+    setPasteDefaultParentId(null);
+    setPasteModalOpen(true);
+    setReadingClipboard(true);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const payload = await Promise.race([
+        readClipboardPayload(),
+        new Promise<null>((resolve) => { timeout = setTimeout(() => resolve(null), 30000); }),
+      ]);
+      if (request === clipboardRequest.current) setClipboardPayload(payload);
+    } catch {
+      if (request === clipboardRequest.current) {
+        showToast('Встав текст у поле вручну.');
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (request === clipboardRequest.current) setReadingClipboard(false);
+    }
+  }, [showToast]);
+
+  const handleManualPaste = useCallback(() => {
+    clipboardRequest.current += 1;
+    setReadingClipboard(false);
+  }, []);
+
+  const handleCreateChild = useCallback((parentId: string | null) => {
+    clipboardRequest.current += 1;
+    setReadingClipboard(false);
+    setClipboardMode(false);
+    setClipboardPayload(null);
+    setPasteDefaultParentId(parentId);
+    setPasteModalOpen(true);
+  }, []);
+
+  const handleConnectCards = useCallback(async (parentId: string, childId: string) => {
+    if (parentId === childId || getSubtreeIds(workspaceCards, childId).has(parentId)) {
+      showToast('Цей зв’язок створить цикл.');
+      return;
+    }
+    const child = workspaceCards.find((card) => card.id === childId);
+    if (!child || child.parentId === parentId) return;
+    try {
+      await updateCard(childId, { parentId });
+      showToast('Карточки з’єднано');
+    } catch {
+      showToast('Не вдалося з’єднати карточки');
+    }
+  }, [workspaceCards, updateCard, showToast]);
 
   const handleDeleteCard = useCallback(
     async (id: string, mode: 'subtree' | 'reparent') => {
+      const removedIds = mode === 'subtree' ? [...getSubtreeIds(cards, id)] : [id];
       await deleteCard(id, mode);
+      await Promise.all(removedIds.map(removeCardReminders)).catch(() => showToast('Не вдалося скасувати частину нагадувань'));
       if (selectedCardId === id) setSelectedCardId(null);
       if (mobileParentId === id) setMobileParentId(null);
       showToast('Сторінку видалено');
     },
-    [deleteCard, mobileParentId, selectedCardId, showToast],
+    [cards, deleteCard, mobileParentId, selectedCardId, showToast],
   );
+
+  const handleRequestDelete = useCallback((id: string) => {
+    setDeleteTarget({ kind: 'card', id });
+  }, []);
+
+  const handleRequestDeleteWorkspace = useCallback((id: string) => {
+    setDeleteTarget({ kind: 'workspace', id });
+  }, []);
+
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      if (deleteTarget.kind === 'card') await handleDeleteCard(deleteTarget.id, 'subtree');
+      else await handleDeleteWorkspace(deleteTarget.id);
+      setDeleteTarget(null);
+    } catch {
+      showToast('Не вдалося видалити. Спробуй ще раз.');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const handleResetWorkspaceLayout = useCallback(() => {
     resetPositions(currentWorkspaceId);
   }, [currentWorkspaceId, resetPositions]);
 
-  // Instant Ctrl+V / Cmd+V anywhere outside form inputs creates a card in the active workspace
+  // Open the same save dialog for native paste outside form fields.
   useEffect(() => {
     const onWindowPaste = async (e: ClipboardEvent) => {
-      if (pasteModalOpen) return;
+      if (pasteModalOpen || selectedCardId) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -188,27 +345,35 @@ export default function App() {
 
       const rawHtml = e.clipboardData?.getData('text/html') ?? '';
       const rawText = e.clipboardData?.getData('text/plain') ?? '';
+      const image = Array.from(e.clipboardData?.files ?? []).find((file) => file.type.startsWith('image/'));
+      if (!rawHtml.trim() && !rawText.trim() && image) {
+        e.preventDefault();
+        try {
+          const dataUrl = await compressImageToDataUrl(image);
+          setClipboardPayload({
+            title: 'Зображення', contentMarkdown: '', contentHtml: '',
+            images: [{ id: createId(), dataUrl, name: image.name }],
+          });
+          setClipboardMode(true);
+          setPasteDefaultParentId(null);
+          setPasteModalOpen(true);
+        } catch {
+          showToast('Не вдалося прочитати зображення.');
+        }
+        return;
+      }
       if (!rawHtml.trim() && !rawText.trim()) return;
 
       e.preventDefault();
-      const parsed = parsePastedPayload(rawHtml, rawText);
-      const created = await addCard({
-        workspaceId: currentWorkspaceId,
-        parentId: selectedCardId ?? mobileParentId ?? null,
-        title: parsed.title,
-        contentMarkdown: parsed.contentMarkdown,
-        contentHtml: parsed.contentHtml,
-      });
-      setSelectedCardId(created.id);
-      showToast('Збережено з буфера обміну');
+      setClipboardPayload(parsePastedPayload(rawHtml, rawText));
+      setClipboardMode(true);
+      setPasteDefaultParentId(null);
+      setPasteModalOpen(true);
     };
 
     window.addEventListener('paste', onWindowPaste);
     return () => window.removeEventListener('paste', onWindowPaste);
   }, [
-    addCard,
-    currentWorkspaceId,
-    mobileParentId,
     pasteModalOpen,
     selectedCardId,
     showToast,
@@ -242,27 +407,53 @@ export default function App() {
         onSearchChange={setSearchQuery}
         onToggleSidebar={handleToggleSidebar}
         onOpenPaste={handleOpenPaste}
+        onEnableNotifications={() => {
+          if (!user) return;
+          unlockReminderSound();
+          void registerPush(user.uid).then(() => showToast('Push увімкнено на цьому пристрої'))
+            .catch((cause: unknown) => showToast(cause instanceof Error ? cause.message : 'Не вдалося увімкнути push'));
+        }}
         user={user}
         isFirebaseConfigured={isFirebaseConfigured}
         onSignIn={signInWithGoogle}
         onLogout={logout}
       />
 
+      {renameTarget && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 p-4" onClick={() => setRenameTarget(null)}>
+          <form role="dialog" aria-modal="true" aria-label="Перейменувати простір"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => { if (event.key === 'Escape') setRenameTarget(null); }}
+            onSubmit={(event) => { event.preventDefault(); void handleRenameWorkspace(); }}
+            className="w-full max-w-sm rounded-2xl border border-[#343d50] bg-[#161b26] p-5 shadow-2xl">
+            <h2 className="mb-4 text-lg font-semibold text-white">Перейменувати простір</h2>
+            <input autoFocus value={renameValue} onChange={(event) => setRenameValue(event.target.value)}
+              aria-label="Назва простору" className="w-full rounded-lg border border-[#343d50] bg-[#0f131b] px-3 py-2 text-white outline-indigo-500" />
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setRenameTarget(null)} className="rounded-lg px-3 py-2 text-sm text-slate-300">Скасувати</button>
+              <button type="submit" disabled={!renameValue.trim()} className="rounded-lg bg-indigo-600 px-3 py-2 text-sm text-white disabled:opacity-50">Зберегти</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {workspacesError && (
+        <div role="alert" className="shrink-0 border-b border-amber-700/50 bg-amber-950/60 px-4 py-2 text-sm text-amber-100">
+          {workspacesError}
+        </div>
+      )}
+
       {/* Mobile workspace bar + view switcher (shown when viewing canvas/list, hidden inside full page) */}
-      {!selectedCard && (
+      {!isDesktop && (
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#262d3d] bg-[#0d1017] px-3 py-2 md:hidden">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <select
-              value={currentWorkspaceId}
-              onChange={(e) => handleSelectWorkspace(e.target.value)}
-              className="h-8 min-w-0 max-w-[160px] truncate rounded-lg border border-[#262d3d] bg-[#161b26] px-2 text-xs text-slate-200 outline-none"
-            >
-              {workspaces.map((ws) => (
-                <option key={ws.id} value={ws.id}>
-                  {ws.name}
-                </option>
-              ))}
-            </select>
+            <WorkspacePicker
+              workspaces={workspaces}
+              selectedId={currentWorkspaceId}
+              onSelect={handleSelectWorkspace}
+              onRename={requestRenameWorkspace}
+              onDelete={handleRequestDeleteWorkspace}
+            />
             <button
               type="button"
               onClick={() => {
@@ -308,7 +499,7 @@ export default function App() {
       {/* Main workspace */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Desktop left collapsible sidebar (Workspaces + Tree) */}
-        {sidebarOpen && (
+        {sidebarOpen && isDesktop && (
           <div className="hidden h-full md:flex">
             <SidebarTree
               workspaces={workspaces}
@@ -319,9 +510,11 @@ export default function App() {
               searchQuery={searchQuery}
               onSelectWorkspace={handleSelectWorkspace}
               onAddWorkspace={handleAddWorkspace}
-              onDeleteWorkspace={handleDeleteWorkspace}
+              onDeleteWorkspace={handleRequestDeleteWorkspace}
+              onRenameWorkspace={requestRenameWorkspace}
               onSelectCard={handleSelectCard}
               onAddCard={handleCreateChild}
+              onDeleteCard={handleRequestDelete}
             />
           </div>
         )}
@@ -332,9 +525,56 @@ export default function App() {
             <div className="flex h-full items-center justify-center text-xs text-slate-400">
               Завантаження...
             </div>
-          ) : selectedCard ? (
+          ) : (
+            <>
+              {!isDesktop && mobileView === 'list' ? (
+                <MobileListView
+                  cards={workspaceCards}
+                  currentParentId={mobileParentId}
+                  stats={stats}
+                  onNavigateParent={setMobileParentId}
+                  onOpenCard={handleSelectCard}
+                  onAddCard={handleCreateChild}
+                  onDeleteCard={handleRequestDelete}
+                />
+              ) : (
+                <CanvasGraph
+                  cards={workspaceCards}
+                  selectedCardId={null}
+                  onSelectCard={handleSelectCard}
+                  onAddChild={handleCreateChild}
+                  onDeleteCard={handleRequestDelete}
+                  onConnectCards={handleConnectCards}
+                  onDisconnectCards={handleDisconnectCards}
+                  onMoveNode={updatePosition}
+                  onResetLayout={handleResetWorkspaceLayout}
+                />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      {selectedCard && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 sm:p-5"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && !pasteModalOpen && !event.defaultPrevented) handleCloseDetail();
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) handleCloseDetail();
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Редагування карточки"
+            className="h-full w-full overflow-hidden bg-[#0d1017] shadow-2xl sm:h-[min(90vh,900px)] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-[#262d3d]"
+          >
             <CardDetailPanel
+              key={selectedCard.id}
               card={selectedCard}
+              userId={user?.uid ?? null}
               workspaceName={currentWorkspaceName}
               workspaceCards={workspaceCards}
               onClose={handleCloseDetail}
@@ -343,72 +583,56 @@ export default function App() {
               onDelete={handleDeleteCard}
               onSelectCard={handleSelectCard}
             />
-          ) : (
-            <>
-              {/* Desktop Canvas Graph */}
-              <div className="hidden h-full w-full md:block">
-                <CanvasGraph
-                  cards={workspaceCards}
-                  selectedCardId={selectedCardId}
-                  onSelectCard={handleSelectCard}
-                  onAddChild={handleCreateChild}
-                  onMoveNode={updatePosition}
-                  onResetLayout={handleResetWorkspaceLayout}
-                />
-              </div>
-
-              {/* Mobile: List or Canvas Graph */}
-              <div className="h-full w-full md:hidden">
-                {mobileView === 'list' ? (
-                  <MobileListView
-                    cards={workspaceCards}
-                    currentParentId={mobileParentId}
-                    stats={stats}
-                    onNavigateParent={setMobileParentId}
-                    onOpenCard={handleSelectCard}
-                    onAddCard={handleCreateChild}
-                  />
-                ) : (
-                  <CanvasGraph
-                    cards={workspaceCards}
-                    selectedCardId={selectedCardId}
-                    onSelectCard={handleSelectCard}
-                    onAddChild={handleCreateChild}
-                    onMoveNode={updatePosition}
-                    onResetLayout={handleResetWorkspaceLayout}
-                  />
-                )}
-              </div>
-
-              {/* Mobile floating Paste button */}
-              <button
-                type="button"
-                onClick={handleOpenPaste}
-                className="fixed bottom-5 right-4 z-30 inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-3 text-xs font-semibold text-white shadow-lg shadow-indigo-950/60 transition active:scale-95 md:hidden"
-              >
-                <ClipboardPaste className="h-4 w-4" />
-                Вставити
-              </button>
-            </>
-          )}
-        </main>
-      </div>
+          </div>
+        </div>
+      )}
 
       {/* Paste modal */}
       <PasteModal
         open={pasteModalOpen}
         defaultParentId={pasteDefaultParentId}
         cards={workspaceCards}
-        onClose={() => setPasteModalOpen(false)}
+        workspaces={workspaces}
+        defaultWorkspaceId={currentWorkspaceId}
+        clipboardMode={clipboardMode}
+        readingClipboard={readingClipboard}
+        onManualPaste={handleManualPaste}
+        clipboardPayload={clipboardPayload}
+        onClose={handleCloseCreate}
         onSave={async (payload) => {
           const created = await addCard({
             ...payload,
-            workspaceId: currentWorkspaceId,
+            workspaceId: payload.workspaceId,
           });
+          handleSelectWorkspace(payload.workspaceId);
           setSelectedCardId(created.id);
           showToast('Сторінку збережено');
         }}
       />
+
+      {deleteTarget && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 p-4">
+          <div role="alertdialog" aria-modal="true" aria-label="Підтвердження видалення"
+            className="w-full max-w-sm rounded-2xl border border-[#343d50] bg-[#161b26] p-5 shadow-2xl">
+            <h2 className="text-lg font-semibold text-white">
+              {deleteTarget.kind === 'card' ? 'Видалити карточку?' : 'Видалити простір?'}
+            </h2>
+            <p className="mt-2 text-sm text-slate-400">
+              {deleteTarget.kind === 'card'
+                ? 'Карточку та всі дочірні карточки буде видалено.'
+                : 'Простір та всі його карточки буде видалено. Якщо це останній простір, буде створено новий порожній.'} Цю дію неможливо скасувати.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" disabled={deleting} onClick={() => setDeleteTarget(null)}
+                className="rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-[#262d3d]">Скасувати</button>
+              <button type="button" disabled={deleting} onClick={() => void confirmDelete()}
+                className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+                {deleting ? 'Видалення…' : 'Видалити'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Toast notification */}
       {toast && (

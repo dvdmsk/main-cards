@@ -1,8 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { loadReminders, removeReminder } from '../lib/reminders';
+import { ReminderDialog } from './ReminderDialog';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
   ArrowLeft,
+  Bell,
   Check,
   CheckCircle2,
   CheckSquare,
@@ -33,9 +36,11 @@ import {
   getSubtreeIds,
 } from '../lib/tree';
 import type { CardItem } from '../types/card';
+import { PasteTextButton } from './PasteTextButton';
 
 interface CardDetailPanelProps {
   card: CardItem;
+  userId: string | null;
   workspaceName: string;
   workspaceCards: CardItem[];
   onClose: () => void;
@@ -47,6 +52,7 @@ interface CardDetailPanelProps {
 
 export function CardDetailPanel({
   card,
+  userId,
   workspaceName,
   workspaceCards,
   onClose,
@@ -55,7 +61,19 @@ export function CardDetailPanel({
   onDelete,
   onSelectCard,
 }: CardDetailPanelProps) {
-  const [isEditingContent, setIsEditingContent] = useState(false);
+  const [isEditingContent, setIsEditingContent] = useState(true);
+  const [draftContent, setDraftContent] = useState(card.contentMarkdown);
+  const contentRef = useRef<HTMLTextAreaElement>(null);
+  const [reminderError, setReminderError] = useState('');
+  const [reminderTodoId, setReminderTodoId] = useState<string | null>(null);
+  const [reminders, setReminders] = useState<Record<string, number>>({});
+  const [reminderVersion, setReminderVersion] = useState(0);
+  useEffect(() => {
+    if (!userId || !import.meta.env.VITE_PUSH_API_URL) return;
+    let cancelled = false;
+    void loadReminders(card.id).then((next) => { if (!cancelled) setReminders(next); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [userId, card.id, reminderVersion]);
   const [newTodoText, setNewTodoText] = useState('');
   const [newLinkUrl, setNewLinkUrl] = useState('');
   const [newLinkLabel, setNewLinkLabel] = useState('');
@@ -106,7 +124,14 @@ export function CardDetailPanel({
     setNewTodoText('');
   };
 
+  const clearTodoReminder = (todoId: string) => {
+    if (!userId || !import.meta.env.VITE_PUSH_API_URL) return;
+    void removeReminder(userId, card.id, todoId).then(() => setReminderVersion((v) => v + 1))
+      .catch(() => { setReminderError('Не вдалося скасувати нагадування. Спробуй ще раз.'); });
+  };
+
   const handleToggleTodo = (todoId: string) => {
+    if (!card.todos.find((todo) => todo.id === todoId)?.isCompleted) clearTodoReminder(todoId);
     onUpdate(card.id, {
       todos: card.todos.map((t) =>
         t.id === todoId ? { ...t, isCompleted: !t.isCompleted } : t,
@@ -115,6 +140,7 @@ export function CardDetailPanel({
   };
 
   const handleDeleteTodo = (todoId: string) => {
+    clearTodoReminder(todoId);
     onUpdate(card.id, {
       todos: card.todos.filter((t) => t.id !== todoId),
     });
@@ -167,6 +193,12 @@ export function CardDetailPanel({
   };
 
   return (
+    <>
+      {reminderTodoId && card.todos.find((todo) => todo.id === reminderTodoId) && (
+        <ReminderDialog userId={userId} cardId={card.id} workspaceId={card.workspaceId}
+          todoId={reminderTodoId} text={card.todos.find((todo) => todo.id === reminderTodoId)!.text}
+          dueAt={reminders[reminderTodoId]} onClose={() => { setReminderTodoId(null); setReminderVersion((v) => v + 1); }} />
+      )}
     <div className="flex h-full w-full flex-col bg-[#0d1017]">
       {/* Page navigation bar */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#262d3d] bg-[#0f131b] px-4 py-2.5 md:px-6">
@@ -250,10 +282,10 @@ export function CardDetailPanel({
           <button
             type="button"
             onClick={() => setShowDeleteConfirm(true)}
-            title="Видалити сторінку"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#262d3d] bg-[#161b26] text-slate-400 transition-colors hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-400"
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-500"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="h-4 w-4" />
+            Видалити карточку
           </button>
         </div>
       </div>
@@ -287,45 +319,66 @@ export function CardDetailPanel({
               <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Вміст сторінки
               </h4>
+              <div className="flex items-center gap-2">
+                {isEditingContent && (
+                  <PasteTextButton
+                    onText={(text) => {
+                      const input = contentRef.current;
+                      if (!input) return;
+                      const start = input.selectionStart;
+                      const end = input.selectionEnd;
+                      setDraftContent((previous) => previous.slice(0, start) + text + previous.slice(end));
+                      input.focus();
+                      requestAnimationFrame(() => input.setSelectionRange(start + text.length, start + text.length));
+                    }}
+                    onFallback={() => contentRef.current?.focus()}
+                  />
+                )}
               <button
                 type="button"
                 onClick={() => setIsEditingContent((v) => !v)}
                 className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-indigo-400 transition-colors hover:bg-indigo-500/10"
               >
                 <Edit3 className="h-3.5 w-3.5" />
-                {isEditingContent ? 'Готово (перегляд)' : 'Редагувати текст'}
+                {isEditingContent ? 'Перегляд' : 'Редагувати текст'}
               </button>
+              </div>
             </div>
 
             {isEditingContent ? (
               <textarea
-                value={card.contentMarkdown}
-                onChange={(e) =>
-                  onUpdate(card.id, {
-                    contentMarkdown: e.target.value,
-                    contentHtml: '',
-                  })
-                }
+                ref={contentRef}
+                value={draftContent}
+                onChange={(e) => setDraftContent(e.target.value)}
+                onBlur={() => {
+                  if (draftContent !== card.contentMarkdown) {
+                    onUpdate(card.id, { contentMarkdown: draftContent, contentHtml: '' });
+                  }
+                }}
                 rows={12}
                 placeholder="Встав або напиши текст у форматі Markdown..."
-                className="w-full rounded-2xl border border-[#262d3d] bg-[#161b26] p-4 font-mono text-sm leading-relaxed text-slate-200 outline-none focus:border-indigo-500/60"
+                className="w-full rounded-2xl border border-[#262d3d] bg-[#161b26] p-4 font-mono text-base leading-relaxed text-slate-200 outline-none focus:border-indigo-500/60"
               />
             ) : (
-              <div className="markdown-card prose prose-invert prose-sm md:prose-base max-w-none rounded-2xl border border-[#262d3d] bg-[#161b26]/70 p-5 text-slate-200 md:p-6">
-                {card.contentHtml ? (
+              <div
+                onClick={(event) => {
+                  if (!(event.target as HTMLElement).closest('a')) setIsEditingContent(true);
+                }}
+                className="markdown-card prose prose-invert prose-sm md:prose-base max-w-none cursor-text rounded-2xl border border-[#262d3d] bg-[#161b26]/70 p-5 text-slate-200 md:p-6"
+              >
+                {card.contentHtml && draftContent === card.contentMarkdown ? (
                   <div
                     dangerouslySetInnerHTML={{
                       __html: sanitizeHtml(card.contentHtml),
                     }}
                   />
-                ) : card.contentMarkdown ? (
+                ) : draftContent ? (
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                    {card.contentMarkdown}
+                    {draftContent}
                   </ReactMarkdown>
                 ) : (
                   <p className="text-sm italic text-slate-500">
-                    Сторінка поки порожня. Натисни «Редагувати текст», щоб додати
-                    нотатки.
+                    Натисни тут, щоб додати нотатки.
                   </p>
                 )}
               </div>
@@ -356,6 +409,7 @@ export function CardDetailPanel({
                 </div>
               )}
 
+              {reminderError && <p role="alert" className="text-xs text-rose-400">{reminderError}</p>}
               <div className="space-y-1.5">
                 {card.todos.map((todo) => (
                   <div
@@ -383,6 +437,13 @@ export function CardDetailPanel({
                     >
                       {todo.text}
                     </span>
+                    {!todo.isCompleted && (
+                      <button type="button" title="Запланувати нагадування" aria-label="Запланувати нагадування"
+                        onClick={() => setReminderTodoId(todo.id)}
+                        className={reminders[todo.id] ? 'text-amber-400' : 'text-slate-400 hover:text-indigo-300'}>
+                        <Bell className="h-4 w-4" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleDeleteTodo(todo.id)}
@@ -651,8 +712,8 @@ export function CardDetailPanel({
             </h3>
             <p className="mt-1.5 text-xs text-slate-400">
               {childCards.length > 0
-                ? `У цієї сторінки є ${childCards.length} дочірн. елементів. Обери дію:`
-                : 'Цю дію неможливо скасувати.'}
+                ? `У цієї сторінки є ${childCards.length} дочірніх карточок. Видалення всіх зв’язків також видалить усі дочірні карточки. Цю дію неможливо скасувати.`
+                : 'Карточку та її зв’язки буде видалено. Цю дію неможливо скасувати.'}
             </p>
             <div className="mt-4 flex flex-col gap-2">
               {childCards.length > 0 ? (
@@ -660,22 +721,22 @@ export function CardDetailPanel({
                   <button
                     type="button"
                     onClick={() => {
-                      onDelete(card.id, 'reparent');
+                      onDelete(card.id, 'subtree');
                       setShowDeleteConfirm(false);
                     }}
-                    className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-500"
+                    className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-500"
                   >
-                    Видалити лише цю (підняти дітей вище)
+                    Видалити карточку з усією гілкою
                   </button>
                   <button
                     type="button"
                     onClick={() => {
-                      onDelete(card.id, 'subtree');
+                      onDelete(card.id, 'reparent');
                       setShowDeleteConfirm(false);
                     }}
-                    className="rounded-lg bg-rose-600/90 px-3 py-2 text-xs font-medium text-white hover:bg-rose-500"
+                    className="rounded-lg border border-[#262d3d] px-3 py-2 text-xs font-medium text-slate-300 hover:bg-[#1f2635]"
                   >
-                    Видалити всю гілку разом із дітьми
+                    Видалити лише цю, залишивши дочірні
                   </button>
                 </>
               ) : (
@@ -716,5 +777,6 @@ export function CardDetailPanel({
         </div>
       )}
     </div>
+    </>
   );
 }

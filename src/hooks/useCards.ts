@@ -14,7 +14,7 @@ import { db, isFirebaseConfigured } from '../lib/firebase';
 import { createSeedCards } from '../lib/seedData';
 import { createId, getSubtreeIds } from '../lib/tree';
 import { DEFAULT_WORKSPACE_ID } from './useWorkspaces';
-import type { CardItem, CardPosition } from '../types/card';
+import type { CardImage, CardItem, CardPosition } from '../types/card';
 
 const LOCAL_STORAGE_KEY = 'mindcards_local_cards_v1';
 
@@ -65,7 +65,7 @@ export function useCards(userId: string | null) {
     const unsub = onSnapshot(
       colRef,
       (snapshot) => {
-        const next: CardItem[] = snapshot.docs.map((d) => {
+        const next: CardItem[] = snapshot.docs.filter((d) => d.data().kind !== 'workspace').map((d) => {
           const data = d.data() as CardItem;
           return {
             ...data,
@@ -98,6 +98,7 @@ export function useCards(userId: string | null) {
       title: string;
       contentMarkdown?: string;
       contentHtml?: string;
+      images?: CardImage[];
       copiedAt?: string;
     }): Promise<CardItem> => {
       const now = new Date().toISOString();
@@ -117,7 +118,7 @@ export function useCards(userId: string | null) {
         contentHtml: partial.contentHtml ?? '',
         todos: [],
         links: [],
-        images: [],
+        images: partial.images ?? [],
         copiedAt: partial.copiedAt ?? now,
         updatedAt: now,
       };
@@ -218,6 +219,21 @@ export function useCards(userId: string | null) {
     [cards, persistLocal, useCloud, userId],
   );
 
+  const deleteWorkspaceCards = useCallback(async (workspaceId: string) => {
+    const ids = cards.filter((card) => card.workspaceId === workspaceId).map((card) => card.id);
+    if (useCloud && db && userId) {
+      for (let index = 0; index < ids.length; index += 450) {
+        const batch = writeBatch(db);
+        for (const id of ids.slice(index, index + 450)) {
+          batch.delete(doc(db, 'users', userId, 'cards', id));
+        }
+        await batch.commit();
+      }
+    } else {
+      persistLocal((previous) => previous.filter((card) => card.workspaceId !== workspaceId));
+    }
+  }, [cards, persistLocal, useCloud, userId]);
+
   const resetPositions = useCallback(
     async (workspaceId?: string) => {
       const targetCards = workspaceId
@@ -249,6 +265,7 @@ export function useCards(userId: string | null) {
     updateCard,
     updatePosition,
     deleteCard,
+    deleteWorkspaceCards,
     resetPositions,
   };
 }

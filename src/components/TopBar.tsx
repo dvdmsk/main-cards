@@ -1,4 +1,5 @@
 import {
+  Bell,
   ClipboardPaste,
   GitFork,
   LogOut,
@@ -18,6 +19,7 @@ interface TopBarProps {
   onSearchChange: (q: string) => void;
   onToggleSidebar: () => void;
   onOpenPaste: () => void;
+  onEnableNotifications: () => void;
   user: User | null;
   isFirebaseConfigured: boolean;
   onSignIn: () => void;
@@ -33,6 +35,7 @@ export function TopBar({
   onSearchChange,
   onToggleSidebar,
   onOpenPaste,
+  onEnableNotifications,
   user,
   isFirebaseConfigured,
   onSignIn,
@@ -104,6 +107,8 @@ export function TopBar({
         <button
           type="button"
           onClick={onOpenPaste}
+          aria-label="Вставити з буфера"
+          title="Вставити з буфера"
           className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white shadow-sm shadow-indigo-950/50 transition hover:bg-indigo-500 active:scale-[0.98]"
         >
           <ClipboardPaste className="h-3.5 w-3.5" />
@@ -113,6 +118,11 @@ export function TopBar({
         {isFirebaseConfigured ? (
           user ? (
             <div className="flex items-center gap-1.5">
+              <button type="button" onClick={onEnableNotifications}
+                title="Увімкнути push на цьому пристрої" aria-label="Увімкнути push на цьому пристрої"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-[#161b26] hover:text-indigo-300">
+                <Bell className="h-4 w-4" />
+              </button>
               {user.photoURL ? (
                 <img
                   src={user.photoURL}

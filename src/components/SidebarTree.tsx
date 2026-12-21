@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -6,11 +6,13 @@ import {
   Folder,
   FolderPlus,
   Layers,
+  Pencil,
   Plus,
   Trash2,
 } from 'lucide-react';
 import { computeCardStats, getChildrenMap } from '../lib/tree';
 import type { CardItem, Workspace } from '../types/card';
+import { ActionMenu } from './ActionMenu';
 
 interface SidebarTreeProps {
   workspaces: Workspace[];
@@ -22,11 +24,13 @@ interface SidebarTreeProps {
   onSelectWorkspace: (workspaceId: string) => void;
   onAddWorkspace: (name: string) => void;
   onDeleteWorkspace: (workspaceId: string) => void;
+  onRenameWorkspace: (workspaceId: string, name: string) => void;
   onSelectCard: (id: string) => void;
   onAddCard: (parentId: string | null) => void;
+  onDeleteCard: (id: string) => void;
 }
 
-export function SidebarTree({
+export const SidebarTree = memo(function SidebarTree({
   workspaces,
   activeWorkspaceId,
   allCards,
@@ -36,8 +40,10 @@ export function SidebarTree({
   onSelectWorkspace,
   onAddWorkspace,
   onDeleteWorkspace,
+  onRenameWorkspace,
   onSelectCard,
   onAddCard,
+  onDeleteCard,
 }: SidebarTreeProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [addingWorkspace, setAddingWorkspace] = useState(false);
@@ -94,7 +100,14 @@ export function SidebarTree({
 
     return (
       <div key={card.id}>
-        <div
+        <ActionMenu
+          label="Дії з карточкою"
+          onSurfaceClick={() => onSelectCard(card.id)}
+          actions={[
+            { label: 'Редагувати', icon: <Pencil className="h-4 w-4" />, onSelect: () => onSelectCard(card.id) },
+            { label: 'Додати дочірню', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddCard(card.id) },
+            { label: 'Видалити', icon: <Trash2 className="h-4 w-4" />, onSelect: () => onDeleteCard(card.id), danger: true },
+          ]}
           className={`group flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-xs transition-colors ${
             isSelected
               ? 'bg-indigo-500/15 text-indigo-100 ring-1 ring-indigo-500/30'
@@ -121,7 +134,9 @@ export function SidebarTree({
 
           <button
             type="button"
-            onClick={() => onSelectCard(card.id)}
+            onClick={() => {
+              onSelectCard(card.id);
+            }}
             className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
           >
             {hasChildren ? (
@@ -151,13 +166,13 @@ export function SidebarTree({
               onAddCard(card.id);
             }}
             title="Додати дочірню карточку"
-            className="hidden h-5 w-5 shrink-0 items-center justify-center rounded text-slate-500 transition-colors hover:bg-[#262d3d] hover:text-white group-hover:flex"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-300 transition-colors hover:bg-indigo-600 hover:text-white"
           >
-            <Plus className="h-3 w-3" />
+            <Plus className="h-5 w-5" />
           </button>
-        </div>
+        </ActionMenu>
 
-        {hasChildren && !isCollapsed && (
+        {!filteredCards && hasChildren && !isCollapsed && (
           <div>{children.map((child) => renderNode(child, depth + 1))}</div>
         )}
       </div>
@@ -208,8 +223,15 @@ export function SidebarTree({
             const isActive = ws.id === activeWorkspaceId;
             const count = countByWorkspace.get(ws.id) ?? 0;
             return (
-              <div
+              <ActionMenu
                 key={ws.id}
+                label="Дії з простором"
+                actions={[
+                  { label: 'Перейменувати', icon: <Pencil className="h-4 w-4" />, onSelect: () => {
+                    onRenameWorkspace(ws.id, ws.name);
+                  } },
+                  { label: 'Видалити', icon: <Trash2 className="h-4 w-4" />, onSelect: () => onDeleteWorkspace(ws.id), danger: true },
+                ]}
                 className={`group flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs transition-colors ${
                   isActive
                     ? 'bg-indigo-600/20 font-medium text-indigo-100 ring-1 ring-indigo-500/40'
@@ -231,20 +253,7 @@ export function SidebarTree({
                 <span className="shrink-0 text-[10px] text-slate-500">
                   {count}
                 </span>
-                {workspaces.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDeleteWorkspace(ws.id);
-                    }}
-                    title="Видалити простір"
-                    className="hidden h-4 w-4 shrink-0 items-center justify-center rounded text-slate-500 hover:text-rose-400 group-hover:flex"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                )}
-              </div>
+              </ActionMenu>
             );
           })}
         </div>
@@ -255,37 +264,26 @@ export function SidebarTree({
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           Сторінки полотна
         </span>
-        <span className="rounded bg-[#161b26] px-1.5 py-0.5 text-[10px] text-slate-400">
-          {workspaceCards.length}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="rounded bg-[#161b26] px-1.5 py-0.5 text-[10px] text-slate-400">
+            {workspaceCards.length}
+          </span>
+          <button
+            type="button"
+            onClick={() => onAddCard(null)}
+            title="Додати карточку на полотно"
+            aria-label="Додати карточку на полотно"
+            className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white transition-colors hover:bg-indigo-500"
+          >
+            <Plus className="h-5 w-5" />
+          </button>
+        </div>
       </div>
 
       <div className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
         {filteredCards ? (
           filteredCards.length > 0 ? (
-            filteredCards.map((card) => {
-              const stats = computeCardStats(card);
-              return (
-                <button
-                  key={card.id}
-                  type="button"
-                  onClick={() => onSelectCard(card.id)}
-                  className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
-                    selectedCardId === card.id
-                      ? 'bg-indigo-500/15 text-indigo-100 ring-1 ring-indigo-500/30'
-                      : 'text-slate-300 hover:bg-[#161b26]'
-                  }`}
-                >
-                  <FileText className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-                  <span className="min-w-0 flex-1 truncate">{card.title}</span>
-                  {stats.total > 0 && (
-                    <span className="text-[10px] text-slate-400">
-                      {stats.completed}/{stats.total}
-                    </span>
-                  )}
-                </button>
-              );
-            })
+            filteredCards.map((card) => renderNode(card, 0))
           ) : (
             <p className="px-2 py-4 text-center text-xs text-slate-500">
               Нічого не знайдено
@@ -304,12 +302,12 @@ export function SidebarTree({
         <button
           type="button"
           onClick={() => onAddCard(null)}
-          className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#262d3d] bg-[#161b26] px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-indigo-500/50 hover:bg-[#1c2331] hover:text-white"
+          className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#262d3d] bg-[#161b26] px-3 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-indigo-500/50 hover:bg-[#1c2331] hover:text-white"
         >
-          <Plus className="h-3.5 w-3.5 text-indigo-400" />
+          <Plus className="h-5 w-5 text-indigo-400" />
           Нова карточка
         </button>
       </div>
     </aside>
   );
-}
+});

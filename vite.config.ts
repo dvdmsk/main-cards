@@ -9,6 +9,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
+      devOptions: { enabled: true, type: 'classic', suppressWarnings: true },
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'MindCards',
@@ -29,6 +30,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ['/push-handler.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         cleanupOutdatedCaches: true,
         navigateFallbackDenylist: [/^\/__\/auth/],

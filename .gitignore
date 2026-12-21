@@ -6,3 +6,14 @@ dist-ssr
 .env.*.local
 src-tauri/target
 *.tsbuildinfo
+functions/node_modules/
+.firebase/
+
+push-worker/node_modules/
+push-worker/.wrangler/
+push-worker/.dev.vars
+push-worker/.vapid-private
+.vercel
+.env*
+
+dev-dist/

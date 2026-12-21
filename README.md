@@ -46,3 +46,45 @@
 npx tauri dev
 npx tauri build
 ```
+
+
+## Push-нагадування на Cloudflare Free
+
+Біля задачі натисни дзвіночок, вибери дату й час. Дзвіночок у верхній панелі реєструє поточний пристрій. Firebase Authentication підтверджує особу, Cloudflare Worker зберігає нагадування в D1 та перевіряє чергу щохвилини. Потрібні Cloudflare Workers Free і D1 Free. Планувальник Firebase Functions не потрібен.
+
+### Поточне розгортання
+
+Worker доступний за адресою https://mindcards-push.mindcards-push-worker.workers.dev. D1 і секрет VAPID налаштовано. Production-сайт підключено до Worker. Для активації на пристрої натисни дзвіночок у верхній панелі та дозволь сповіщення.
+
+### Повторне налаштування в іншому обліковому записі
+
+1. Створи безкоштовний обліковий запис Cloudflare. У каталозі проєкту виконай
+
+   ```bash
+   cd push-worker
+   npm ci
+   npx wrangler login
+   npx wrangler d1 create mindcards-push
+   ```
+
+2. Скопіюй database_id з результату в wrangler.jsonc замість REPLACE_WITH_D1_DATABASE_ID. У цьому ж файлі заміни VAPID_SUBJECT на mailto: із твоєю адресою. FIREBASE_PROJECT_ID має збігатися з Firebase. У ALLOWED_ORIGINS залиш адреси свого сайту.
+
+3. Ключі вже створені локально. Приватний ключ лежить у push-worker/.vapid-private і виключений із Git. Не публікуй його. Якщо ключів немає, виконай npm run keys у push-worker. Потім
+
+   ```bash
+   npx wrangler secret put VAPID_PRIVATE_KEY < .vapid-private
+   npx wrangler d1 migrations apply DB --remote
+   npx wrangler deploy
+   ```
+
+4. Після deploy скопіюй адресу Worker (https://…workers.dev) у VITE_PUSH_API_URL у кореневому .env та в Vercel → Settings → Environment Variables. Публічний ключ із vars.VAPID_PUBLIC_KEY у wrangler.jsonc додай як VITE_WEB_PUSH_PUBLIC_KEY. Перезбери сайт на Vercel.
+
+5. На кожному пристрої відкрий сайт, увійди й натисни дзвіночок у верхній панелі. Дозволь сповіщення. На iPhone додай сайт на головний екран і відкрий його звідти (iOS 16.4+). Заплануй тест на кілька хвилин уперед.
+
+Не змінюй VAPID-ключі після реєстрації пристроїв без потреби. Після зміни потрібно повторно підписатися на кожному пристрої. Для розробки можна використати npx wrangler dev --test-scheduled і локальну D1 через npx wrangler d1 migrations apply DB --local.
+
+### Обмеження
+
+Cloudflare Free має добові ліміти запитів, CPU і D1. Доставка може затримуватися під час перевищення лімітів або через браузер. Планувальник обробляє до трьох нагадувань за хвилину. Звук у фоні залежить від ОС. При відкритому додатку відтворюється короткий сигнал після взаємодії користувача зі сторінкою.
+
+Нагадування прив’язані до Firebase UID. Спільні простори й призначення іншим користувачам ще не реалізовані. Для них потрібні перевірка членства й окремі права на призначення та перегляд задач.

@@ -110,7 +110,7 @@ async function handle(request, env) {
   }
 }
 
-async function deliver(env) {
+export async function deliver(env, send = (...args) => fetch(...args)) {
   const now = Date.now();
   const candidates = await env.DB.prepare('SELECT uid,card_id,todo_id FROM reminders WHERE due_at<=? AND lease_until<=? ORDER BY due_at LIMIT 3')
     .bind(now, now).all();
@@ -126,6 +126,7 @@ async function deliver(env) {
       const subs = await env.DB.prepare('SELECT id,subscription FROM subscriptions WHERE uid=?').bind(row.uid).all();
       const sent = new Set(JSON.parse(claimed.sent_ids));
       let retry = subs.results.length === 0;
+      let accepted = 0;
       for (const sub of subs.results) {
         if (sent.has(sub.id)) continue;
         try {
@@ -136,16 +137,22 @@ async function deliver(env) {
               workspaceId: claimed.workspace_id, tag: row.card_id + '_' + row.todo_id }),
             options: { ttl: 3600 },
           }, subscription, { subject: env.VAPID_SUBJECT, publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY });
-          const result = await fetch(subscription.endpoint, { ...payload, redirect: 'error' });
+          const result = await send(subscription.endpoint, { ...payload, redirect: 'manual' });
           if (result.ok) {
             sent.add(sub.id);
+            accepted += 1;
             await env.DB.prepare('UPDATE reminders SET sent_ids=? WHERE uid=? AND card_id=? AND todo_id=? AND lease=?')
               .bind(JSON.stringify([...sent]), ...key).run();
           } else if (result.status === 404 || result.status === 410) {
             await env.DB.prepare('DELETE FROM subscriptions WHERE uid=? AND id=?').bind(row.uid, sub.id).run();
-          } else retry = true;
+          } else {
+            console.error('Push provider rejected request', result.status);
+            retry = true;
+          }
         } catch (error) { console.error('Push failed', error.message); retry = true; }
       }
+      if (accepted) console.log('Push accepted by provider', { devices: accepted });
+      if (!subs.results.length) console.warn('No push subscriptions for reminder');
       if (!retry) await remove();
       else await env.DB.prepare('UPDATE reminders SET lease=NULL, lease_until=? WHERE uid=? AND card_id=? AND todo_id=? AND lease=?')
         .bind(Date.now() + 60000, ...key).run();

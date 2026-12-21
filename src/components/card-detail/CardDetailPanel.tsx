@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, CheckSquare, Image as ImageIcon, Link2 } from 'lucide-react';
 import { useCardReminders } from '../../hooks/useCardReminders';
 import { formatTimestamp } from '../../lib/clipboard';
 import { sendNudge } from '../../lib/reminders';
@@ -51,6 +51,7 @@ export function CardDetailPanel({
 }: CardDetailPanelProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [nudgingTodoId, setNudgingTodoId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'todos' | 'links' | 'images' | null>(null);
 
   const {
     reminders,
@@ -171,47 +172,100 @@ export function CardDetailPanel({
               }
             />
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <CardTodosSection
-                todos={card.todos}
-                stats={stats}
-                reminders={reminders}
-                reminderError={reminderError}
-                members={workspaceMembers}
-                nudgingTodoId={nudgingTodoId}
-                onAddTodo={(text) =>
-                  onUpdate(card.id, {
-                    todos: [...card.todos, { id: createId(), text, isCompleted: false }],
-                  })
-                }
-                onToggleTodo={(todoId) => {
-                  if (!card.todos.find((todo) => todo.id === todoId)?.isCompleted) {
-                    clearTodoReminder(todoId);
-                  }
-                  onUpdate(card.id, {
-                    todos: card.todos.map((t) =>
-                      t.id === todoId ? { ...t, isCompleted: !t.isCompleted } : t,
-                    ),
-                  });
-                }}
-                onDeleteTodo={(todoId) => {
-                  clearTodoReminder(todoId);
-                  onUpdate(card.id, {
-                    todos: card.todos.filter((t) => t.id !== todoId),
-                  });
-                }}
-                onAssignTodo={(todoId, assigneeId) =>
-                  onUpdate(card.id, {
-                    todos: card.todos.map((t) =>
-                      t.id === todoId ? { ...t, assigneeId } : t,
-                    ),
-                  })
-                }
-                onNudgeTodo={(todo) => void handleNudgeTodo(todo)}
-                onOpenReminder={setReminderTodoId}
-              />
+            <div className="space-y-3">
+              <div role="tablist" aria-label="Вкладення карточки" className="flex flex-wrap gap-2">
+                {(
+                  [
+                    {
+                      id: 'todos',
+                      label: 'Задачі',
+                      count: stats.total > 0 ? `${stats.completed}/${stats.total}` : '0',
+                      icon: <CheckSquare className="h-4 w-4" />,
+                    },
+                    {
+                      id: 'links',
+                      label: 'Посилання',
+                      count: String(card.links.length),
+                      icon: <Link2 className="h-4 w-4" />,
+                    },
+                    {
+                      id: 'images',
+                      label: 'Зображення',
+                      count: String(card.images.length),
+                      icon: <ImageIcon className="h-4 w-4" />,
+                    },
+                  ] as const
+                ).map((tab) => {
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => setActiveTab((prev) => (prev === tab.id ? null : tab.id))}
+                      className={`inline-flex h-9 items-center gap-2 rounded-xl border px-3.5 text-xs font-medium transition-colors ${
+                        isActive
+                          ? 'border-indigo-500/60 bg-indigo-600/20 text-indigo-200'
+                          : 'border-[#262d3d] bg-[#121620] text-slate-400 hover:border-[#343d50] hover:text-slate-200'
+                      }`}
+                    >
+                      {tab.icon}
+                      <span>{tab.label}</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                          isActive ? 'bg-indigo-500/30 text-indigo-100' : 'bg-[#1b2230] text-slate-400'
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
 
-              <div className="space-y-4">
+              {activeTab === 'todos' && (
+                <CardTodosSection
+                  todos={card.todos}
+                  stats={stats}
+                  reminders={reminders}
+                  reminderError={reminderError}
+                  members={workspaceMembers}
+                  nudgingTodoId={nudgingTodoId}
+                  onAddTodo={(text) =>
+                    onUpdate(card.id, {
+                      todos: [...card.todos, { id: createId(), text, isCompleted: false }],
+                    })
+                  }
+                  onToggleTodo={(todoId) => {
+                    if (!card.todos.find((todo) => todo.id === todoId)?.isCompleted) {
+                      clearTodoReminder(todoId);
+                    }
+                    onUpdate(card.id, {
+                      todos: card.todos.map((t) =>
+                        t.id === todoId ? { ...t, isCompleted: !t.isCompleted } : t,
+                      ),
+                    });
+                  }}
+                  onDeleteTodo={(todoId) => {
+                    clearTodoReminder(todoId);
+                    onUpdate(card.id, {
+                      todos: card.todos.filter((t) => t.id !== todoId),
+                    });
+                  }}
+                  onAssignTodo={(todoId, assigneeId) =>
+                    onUpdate(card.id, {
+                      todos: card.todos.map((t) =>
+                        t.id === todoId ? { ...t, assigneeId } : t,
+                      ),
+                    })
+                  }
+                  onNudgeTodo={(todo) => void handleNudgeTodo(todo)}
+                  onOpenReminder={setReminderTodoId}
+                />
+              )}
+
+              {activeTab === 'links' && (
                 <CardLinksSection
                   links={card.links}
                   onAddLink={(url, label) =>
@@ -225,7 +279,9 @@ export function CardDetailPanel({
                     })
                   }
                 />
+              )}
 
+              {activeTab === 'images' && (
                 <CardImagesSection
                   images={card.images}
                   onAddImage={(dataUrl, name) =>
@@ -239,7 +295,7 @@ export function CardDetailPanel({
                     })
                   }
                 />
-              </div>
+              )}
             </div>
 
             <CardChildrenSection

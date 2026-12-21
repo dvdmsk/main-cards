@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { useCardReminders } from '../../hooks/useCardReminders';
 import { formatTimestamp } from '../../lib/clipboard';
+import { sendNudge } from '../../lib/reminders';
 import {
   computeCardStats,
   createId,
@@ -9,7 +10,7 @@ import {
   getSubtreeIds,
   sortCardsByOrder,
 } from '../../lib/tree';
-import type { CardItem } from '../../types/card';
+import type { CardItem, TodoItem, WorkspaceMember } from '../../types/card';
 import { ReminderDialog } from '../reminders/ReminderDialog';
 import { CardChildrenSection } from './CardChildrenSection';
 import { CardContentSection } from './CardContentSection';
@@ -22,27 +23,34 @@ import { CardTodosSection } from './CardTodosSection';
 interface CardDetailPanelProps {
   card: CardItem;
   userId: string | null;
+  currentUserName?: string;
   workspaceName: string;
   workspaceCards: CardItem[];
+  workspaceMembers?: WorkspaceMember[];
   onClose: () => void;
   onUpdate: (id: string, patch: Partial<CardItem>) => void;
   onAddChild: (parentId: string) => void;
   onDelete: (id: string, mode: 'subtree' | 'reparent') => void;
   onSelectCard: (id: string) => void;
+  onToast?: (message: string) => void;
 }
 
 export function CardDetailPanel({
   card,
   userId,
+  currentUserName = 'Учасник',
   workspaceName,
   workspaceCards,
+  workspaceMembers = [],
   onClose,
   onUpdate,
   onAddChild,
   onDelete,
   onSelectCard,
+  onToast,
 }: CardDetailPanelProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [nudgingTodoId, setNudgingTodoId] = useState<string | null>(null);
 
   const {
     reminders,
@@ -74,6 +82,34 @@ export function CardDetailPanel({
   const reminderTodo = reminderTodoId
     ? card.todos.find((todo) => todo.id === reminderTodoId)
     : undefined;
+  const reminderTargetUid = reminderTodo?.assigneeId ?? userId;
+  const reminderTargetMember = reminderTargetUid
+    ? workspaceMembers.find((m) => m.uid === reminderTargetUid)
+    : undefined;
+
+  const handleNudgeTodo = async (todo: TodoItem) => {
+    if (!userId) {
+      onToast?.('Увійди через Google, щоб надсилати сповіщення.');
+      return;
+    }
+    const otherMembers = workspaceMembers.filter((m) => m.uid !== userId);
+    const targetUid = todo.assigneeId ?? (otherMembers.length === 1 ? otherMembers[0].uid : null);
+    if (!targetUid) {
+      onToast?.('Обери виконавця задачі, щоб штовхнути.');
+      return;
+    }
+    setNudgingTodoId(todo.id);
+    try {
+      const res = await sendNudge(userId, targetUid, card.id, card.workspaceId, todo.text, currentUserName);
+      if (res.ok) onToast?.('Сповіщення надіслано!');
+      else if (res.reason === 'no_subscriptions') onToast?.('У користувача ще не увімкнені push-сповіщення.');
+      else onToast?.('Не вдалося доставити сповіщення.');
+    } catch (cause) {
+      onToast?.(cause instanceof Error ? cause.message : 'Помилка надсилання сповіщення.');
+    } finally {
+      setNudgingTodoId(null);
+    }
+  };
 
   return (
     <>
@@ -85,6 +121,8 @@ export function CardDetailPanel({
           todoId={reminderTodo.id}
           text={reminderTodo.text}
           dueAt={reminders[reminderTodo.id]}
+          targetUid={reminderTargetUid}
+          targetName={reminderTargetMember?.displayName}
           onClose={() => {
             setReminderTodoId(null);
             refreshReminders();
@@ -139,6 +177,8 @@ export function CardDetailPanel({
                 stats={stats}
                 reminders={reminders}
                 reminderError={reminderError}
+                members={workspaceMembers}
+                nudgingTodoId={nudgingTodoId}
                 onAddTodo={(text) =>
                   onUpdate(card.id, {
                     todos: [...card.todos, { id: createId(), text, isCompleted: false }],
@@ -160,6 +200,14 @@ export function CardDetailPanel({
                     todos: card.todos.filter((t) => t.id !== todoId),
                   });
                 }}
+                onAssignTodo={(todoId, assigneeId) =>
+                  onUpdate(card.id, {
+                    todos: card.todos.map((t) =>
+                      t.id === todoId ? { ...t, assigneeId } : t,
+                    ),
+                  })
+                }
+                onNudgeTodo={(todo) => void handleNudgeTodo(todo)}
                 onOpenReminder={setReminderTodoId}
               />
 

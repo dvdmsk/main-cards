@@ -5,8 +5,8 @@ import { PasteModal } from '../paste/PasteModal';
 
 describe('PasteModal', () => {
   const workspaces = [
-    { id: 'w1', userId: 'u1', name: 'Main', createdAt: '2026-01-01T00:00:00.000Z' },
-    { id: 'w2', userId: 'u1', name: 'Work', createdAt: '2026-01-02T00:00:00.000Z' },
+    { id: 'w1', userId: 'u1', name: 'Main', createdAt: '2026-01-01T00:00:00.000Z', memberIds: ['u1'], members: {} },
+    { id: 'w2', userId: 'u1', name: 'Work', createdAt: '2026-01-02T00:00:00.000Z', memberIds: ['u1'], members: {} },
   ];
 
   it('does not render when closed', () => {

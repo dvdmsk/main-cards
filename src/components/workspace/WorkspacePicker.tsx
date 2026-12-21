@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { Check, ChevronDown, Layers, Pencil, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, Layers, Pencil, Trash2, Users } from 'lucide-react';
 import { useDismissable } from '../../hooks/useDismissable';
 import type { Workspace } from '../../types/card';
 import { ActionMenu } from '../ui/ActionMenu';
@@ -10,6 +10,7 @@ interface WorkspacePickerProps {
   onSelect: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
+  onManageMembers: (id: string) => void;
 }
 
 export function WorkspacePicker({
@@ -18,6 +19,7 @@ export function WorkspacePicker({
   onSelect,
   onRename,
   onDelete,
+  onManageMembers,
 }: WorkspacePickerProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -51,6 +53,14 @@ export function WorkspacePicker({
               label="Дії з простором"
               className="flex items-center rounded-lg hover:bg-[#222a39]"
               actions={[
+                {
+                  label: 'Спільний доступ',
+                  icon: <Users className="h-4 w-4" />,
+                  onSelect: () => {
+                    setOpen(false);
+                    onManageMembers(workspace.id);
+                  },
+                },
                 {
                   label: 'Перейменувати',
                   icon: <Pencil className="h-4 w-4" />,

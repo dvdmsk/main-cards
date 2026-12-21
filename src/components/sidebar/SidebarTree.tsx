@@ -16,6 +16,7 @@ interface SidebarTreeProps {
   onAddWorkspace: (name: string) => void;
   onDeleteWorkspace: (workspaceId: string) => void;
   onRenameWorkspace: (workspaceId: string, name: string) => void;
+  onManageMembers: (workspaceId: string) => void;
   onSelectCard: (id: string) => void;
   onAddCard: (parentId: string | null) => void;
   onDeleteCard: (id: string) => void;
@@ -32,6 +33,7 @@ export const SidebarTree = memo(function SidebarTree({
   onAddWorkspace,
   onDeleteWorkspace,
   onRenameWorkspace,
+  onManageMembers,
   onSelectCard,
   onAddCard,
   onDeleteCard,
@@ -81,6 +83,7 @@ export const SidebarTree = memo(function SidebarTree({
         onAddWorkspace={onAddWorkspace}
         onRenameWorkspace={onRenameWorkspace}
         onDeleteWorkspace={onDeleteWorkspace}
+        onManageMembers={onManageMembers}
       />
 
       <div className="flex items-center justify-between px-3 py-2.5">

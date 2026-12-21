@@ -78,13 +78,56 @@ async function handle(request, env) {
         return reply({ ok: true });
       }
     }
+    if (path[0] === 'nudge' && path.length === 1 && request.method === 'POST') {
+      const data = await body(request);
+      if (!idPattern.test(data.targetUid ?? '') || !idPattern.test(data.cardId ?? '') ||
+          !idPattern.test(data.workspaceId ?? '') || typeof data.text !== 'string' || !data.text.trim()) {
+        return reply({ error: 'Invalid nudge' }, 400);
+      }
+      const subs = await env.DB.prepare('SELECT id,subscription FROM subscriptions WHERE uid=?')
+        .bind(data.targetUid).all();
+      if (subs.results.length === 0) {
+        return reply({ ok: false, reason: 'no_subscriptions' });
+      }
+      const sender = typeof data.senderName === 'string' && data.senderName.trim()
+        ? data.senderName.trim().slice(0, 60)
+        : 'Учасник';
+      const nudgeText = `${sender}: ${data.text.trim()}`.slice(0, 500);
+      let sent = 0;
+      for (const sub of subs.results) {
+        try {
+          const subscription = JSON.parse(sub.subscription);
+          if (!allowedEndpoint(subscription.endpoint)) continue;
+          const payload = await buildPushPayload({
+            data: JSON.stringify({
+              type: 'mindcards-reminder',
+              text: nudgeText,
+              cardId: data.cardId,
+              workspaceId: data.workspaceId,
+              tag: `nudge_${data.cardId}_${Date.now()}`,
+            }),
+            options: { ttl: 3600 },
+          }, subscription, {
+            subject: env.VAPID_SUBJECT,
+            publicKey: env.VAPID_PUBLIC_KEY,
+            privateKey: env.VAPID_PRIVATE_KEY,
+          });
+          const result = await fetch(subscription.endpoint, { ...payload, redirect: 'error' });
+          if (result.ok) sent += 1;
+          else if (result.status === 404 || result.status === 410) {
+            await env.DB.prepare('DELETE FROM subscriptions WHERE uid=? AND id=?').bind(data.targetUid, sub.id).run();
+          }
+        } catch (error) { console.error('Nudge failed', error.message); }
+      }
+      return reply({ ok: sent > 0, sent, reason: sent === 0 ? 'delivery_failed' : undefined });
+    }
     if (path[0] === 'reminders' && path.length === 2 && request.method === 'DELETE' && idPattern.test(path[1])) {
-      await env.DB.prepare('DELETE FROM reminders WHERE uid=? AND card_id=?').bind(uid, path[1]).run();
+      await env.DB.prepare('DELETE FROM reminders WHERE card_id=? AND (uid=? OR created_by=?)').bind(path[1], uid, uid).run();
       return reply({ ok: true });
     }
     if (path[0] === 'reminders' && path.length === 2 && request.method === 'GET' && idPattern.test(path[1])) {
-      const result = await env.DB.prepare('SELECT todo_id, due_at FROM reminders WHERE uid=? AND card_id=?')
-        .bind(uid, path[1]).all();
+      const result = await env.DB.prepare('SELECT todo_id, due_at FROM reminders WHERE card_id=? AND (uid=? OR created_by=?)')
+        .bind(path[1], uid, uid).all();
       return reply({ reminders: result.results });
     }
     if (path[0] === 'reminders' && path.length === 3 && idPattern.test(path[1]) && idPattern.test(path[2])) {
@@ -94,12 +137,13 @@ async function handle(request, env) {
         if (!idPattern.test(data.workspaceId ?? '') || typeof data.text !== 'string' ||
             !data.text.trim() || data.text.length > 500 || !Number.isSafeInteger(data.dueAt) ||
             data.dueAt <= Date.now()) return reply({ error: 'Invalid reminder' }, 400);
-        await env.DB.prepare('INSERT OR REPLACE INTO reminders (uid,card_id,todo_id,workspace_id,text,due_at) VALUES (?,?,?,?,?,?)')
-          .bind(uid, cardId, todoId, data.workspaceId, data.text.trim(), data.dueAt).run();
+        const targetUid = data.targetUid && idPattern.test(data.targetUid) ? data.targetUid : uid;
+        await env.DB.prepare('INSERT OR REPLACE INTO reminders (uid,card_id,todo_id,workspace_id,text,due_at,created_by) VALUES (?,?,?,?,?,?,?)')
+          .bind(targetUid, cardId, todoId, data.workspaceId, data.text.trim(), data.dueAt, uid).run();
         return reply({ ok: true });
       }
       if (request.method === 'DELETE') {
-        await env.DB.prepare('DELETE FROM reminders WHERE uid=? AND card_id=? AND todo_id=?').bind(uid, cardId, todoId).run();
+        await env.DB.prepare('DELETE FROM reminders WHERE card_id=? AND todo_id=? AND (uid=? OR created_by=?)').bind(cardId, todoId, uid, uid).run();
         return reply({ ok: true });
       }
     }

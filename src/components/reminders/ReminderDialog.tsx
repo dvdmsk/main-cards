@@ -15,6 +15,8 @@ interface ReminderDialogProps {
   todoId: string;
   text: string;
   dueAt?: number;
+  targetUid?: string | null;
+  targetName?: string;
   onClose: () => void;
 }
 
@@ -25,6 +27,8 @@ export function ReminderDialog({
   todoId,
   text,
   dueAt,
+  targetUid,
+  targetName,
   onClose,
 }: ReminderDialogProps) {
   const [date, setDate] = useState(() => {
@@ -43,7 +47,7 @@ export function ReminderDialog({
     unlockReminderSound();
     setBusy(true);
     try {
-      await saveReminder(userId, cardId, workspaceId, todoId, date.getTime(), text);
+      await saveReminder(userId, cardId, workspaceId, todoId, date.getTime(), text, targetUid);
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Не вдалося зберегти нагадування.');
@@ -80,6 +84,9 @@ export function ReminderDialog({
         }}
       >
         <h2 className="text-lg font-semibold">Запланувати нагадування</h2>
+        {targetName && (
+          <p className="mt-1 text-xs text-indigo-300">Кому: {targetName}</p>
+        )}
         <p className="my-3 break-words text-sm text-slate-300">{text}</p>
         <ReminderCalendar value={date} onChange={setDate} />
         <p className="mt-2 text-center text-xs text-slate-400">

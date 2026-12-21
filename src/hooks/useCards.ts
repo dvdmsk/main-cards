@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { db, isFirebaseConfigured } from '../lib/firebase';
 import {
   createCloudCard,
@@ -7,7 +7,7 @@ import {
   reparentAndDeleteCloudCard,
   resetCloudCardPositions,
   saveLocalCards,
-  subscribeCloudCards,
+  subscribeWorkspacesCards,
   updateCloudCard,
   updateCloudCardPosition,
 } from '../lib/repositories/cardRepository';
@@ -15,12 +15,14 @@ import { createId, getSubtreeIds } from '../lib/tree';
 import { DEFAULT_WORKSPACE_ID } from './useWorkspaces';
 import type { CardImage, CardItem, CardPosition } from '../types/card';
 
-export function useCards(userId: string | null) {
+export function useCards(userId: string | null, workspaceIds: string[] = []) {
   const useCloud = isFirebaseConfigured && Boolean(db) && Boolean(userId);
   const [cards, setCards] = useState<CardItem[]>(() =>
     isFirebaseConfigured ? [] : loadLocalCards(DEFAULT_WORKSPACE_ID),
   );
   const [loading, setLoading] = useState<boolean>(isFirebaseConfigured);
+
+  const workspaceIdsKey = useMemo(() => [...workspaceIds].sort().join(','), [workspaceIds]);
 
   useEffect(() => {
     if (!useCloud || !db || !userId) {
@@ -29,18 +31,24 @@ export function useCards(userId: string | null) {
       return;
     }
 
+    const ids = workspaceIdsKey ? workspaceIdsKey.split(',') : [];
+    if (ids.length === 0) {
+      setCards([]);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
-    return subscribeCloudCards(
+    return subscribeWorkspacesCards(
       db,
-      userId,
-      DEFAULT_WORKSPACE_ID,
+      ids,
       (next) => {
         setCards(next);
         setLoading(false);
       },
       () => setLoading(false),
     );
-  }, [useCloud, userId]);
+  }, [useCloud, userId, workspaceIdsKey]);
 
   const persistLocal = useCallback((updater: (prev: CardItem[]) => CardItem[]) => {
     setCards((prev) => {
@@ -83,7 +91,13 @@ export function useCards(userId: string | null) {
       };
 
       if (useCloud && db && userId) {
-        await createCloudCard(db, userId, newCard);
+        setCards((prev) => (prev.some((c) => c.id === newCard.id) ? prev : [...prev, newCard]));
+        try {
+          await createCloudCard(db, newCard);
+        } catch (cause) {
+          setCards((prev) => prev.filter((c) => c.id !== newCard.id));
+          throw cause;
+        }
       } else {
         persistLocal((prev) => [...prev, newCard]);
       }
@@ -96,20 +110,24 @@ export function useCards(userId: string | null) {
     async (id: string, patch: Partial<CardItem>) => {
       const fullPatch = { ...patch, updatedAt: new Date().toISOString() };
       if (useCloud && db && userId) {
-        await updateCloudCard(db, userId, id, fullPatch);
+        const target = cards.find((c) => c.id === id);
+        if (!target) return;
+        await updateCloudCard(db, target.workspaceId, id, fullPatch);
       } else {
         persistLocal((prev) =>
           prev.map((c) => (c.id === id ? { ...c, ...fullPatch } : c)),
         );
       }
     },
-    [persistLocal, useCloud, userId],
+    [cards, persistLocal, useCloud, userId],
   );
 
   const updatePosition = useCallback(
     async (id: string, position: CardPosition) => {
       if (useCloud && db && userId) {
-        await updateCloudCardPosition(db, userId, id, position);
+        const target = cards.find((c) => c.id === id);
+        if (!target) return;
+        await updateCloudCardPosition(db, target.workspaceId, id, position);
       } else {
         const now = new Date().toISOString();
         persistLocal((prev) =>
@@ -117,7 +135,7 @@ export function useCards(userId: string | null) {
         );
       }
     },
-    [persistLocal, useCloud, userId],
+    [cards, persistLocal, useCloud, userId],
   );
 
   const deleteCard = useCallback(
@@ -128,7 +146,7 @@ export function useCards(userId: string | null) {
       if (mode === 'subtree') {
         const idsToDelete = getSubtreeIds(cards, id);
         if (useCloud && db && userId) {
-          await deleteCloudCardIds(db, userId, [...idsToDelete]);
+          await deleteCloudCardIds(db, target.workspaceId, [...idsToDelete]);
         } else {
           persistLocal((prev) => prev.filter((c) => !idsToDelete.has(c.id)));
         }
@@ -137,7 +155,13 @@ export function useCards(userId: string | null) {
 
       const directChildIds = cards.filter((c) => c.parentId === id).map((c) => c.id);
       if (useCloud && db && userId) {
-        await reparentAndDeleteCloudCard(db, userId, id, target.parentId ?? null, directChildIds);
+        await reparentAndDeleteCloudCard(
+          db,
+          target.workspaceId,
+          id,
+          target.parentId ?? null,
+          directChildIds,
+        );
       } else {
         const now = new Date().toISOString();
         persistLocal((prev) =>
@@ -158,7 +182,7 @@ export function useCards(userId: string | null) {
     async (workspaceId: string) => {
       const ids = cards.filter((card) => card.workspaceId === workspaceId).map((card) => card.id);
       if (useCloud && db && userId) {
-        await deleteCloudCardIds(db, userId, ids);
+        await deleteCloudCardIds(db, workspaceId, ids);
       } else {
         persistLocal((previous) => previous.filter((card) => card.workspaceId !== workspaceId));
       }
@@ -168,12 +192,19 @@ export function useCards(userId: string | null) {
 
   const resetPositions = useCallback(
     async (workspaceId?: string) => {
-      const targetIds = (workspaceId ? cards.filter((c) => c.workspaceId === workspaceId) : cards)
-        .map((c) => c.id);
+      const targetCards = workspaceId ? cards.filter((c) => c.workspaceId === workspaceId) : cards;
       if (useCloud && db && userId) {
-        await resetCloudCardPositions(db, userId, targetIds);
+        const byWs = new Map<string, string[]>();
+        for (const c of targetCards) {
+          const list = byWs.get(c.workspaceId) ?? [];
+          list.push(c.id);
+          byWs.set(c.workspaceId, list);
+        }
+        await Promise.all(
+          [...byWs.entries()].map(([wsId, ids]) => resetCloudCardPositions(db!, wsId, ids)),
+        );
       } else {
-        const targetSet = new Set(targetIds);
+        const targetSet = new Set(targetCards.map((c) => c.id));
         persistLocal((prev) =>
           prev.map((c) => (targetSet.has(c.id) ? { ...c, position: undefined } : c)),
         );

@@ -40,4 +40,41 @@ describe('CardTodosSection', () => {
     await user.click(screen.getAllByRole('button', { name: 'Видалити задачу' })[0]);
     expect(onDeleteTodo).toHaveBeenCalledWith('t1');
   });
+
+  it('supports assigning a member and triggering instant nudge in shared workspaces', async () => {
+    const user = userEvent.setup();
+    const onAssignTodo = vi.fn();
+    const onNudgeTodo = vi.fn();
+
+    render(
+      <CardTodosSection
+        todos={[{ id: 't1', text: 'Review PR', isCompleted: false, assigneeId: 'u2' }]}
+        stats={{ total: 1, completed: 0, remaining: 1, percent: 0 }}
+        reminders={{}}
+        reminderError=""
+        members={[
+          { uid: 'u1', displayName: 'Alice' },
+          { uid: 'u2', displayName: 'Bob' },
+        ]}
+        onAddTodo={vi.fn()}
+        onToggleTodo={vi.fn()}
+        onDeleteTodo={vi.fn()}
+        onOpenReminder={vi.fn()}
+        onAssignTodo={onAssignTodo}
+        onNudgeTodo={onNudgeTodo}
+      />,
+    );
+
+    const select = screen.getByLabelText('Виконавець задачі');
+    await user.selectOptions(select, 'u1');
+    expect(onAssignTodo).toHaveBeenCalledWith('t1', 'u1');
+
+    await user.click(screen.getByRole('button', { name: 'Штовхнути користувача зараз' }));
+    expect(onNudgeTodo).toHaveBeenCalledWith({
+      id: 't1',
+      text: 'Review PR',
+      isCompleted: false,
+      assigneeId: 'u2',
+    });
+  });
 });

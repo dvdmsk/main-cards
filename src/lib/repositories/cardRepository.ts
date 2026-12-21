@@ -30,33 +30,60 @@ export function saveLocalCards(cards: CardItem[]): void {
   writeJsonStorage(LOCAL_STORAGE_KEY, cards);
 }
 
-export function subscribeCloudCards(
+/**
+ * Subscribes to `workspaces/{workspaceId}/cards` for all workspaces the user belongs to.
+ */
+export function subscribeWorkspacesCards(
   db: Firestore,
-  userId: string,
-  defaultWorkspaceId: string,
+  workspaceIds: string[],
   onData: (cards: CardItem[]) => void,
   onError: () => void,
-) {
-  const colRef = collection(db, 'users', userId, 'cards');
-  return onSnapshot(
-    colRef,
-    (snapshot) => {
-      const next = snapshot.docs
-        .filter((d) => d.data().kind !== 'workspace')
-        .map((d) => normalizeCard(d.data() as CardItem, d.id, defaultWorkspaceId));
-      onData(next);
-    },
-    onError,
-  );
+): () => void {
+  if (workspaceIds.length === 0) {
+    onData([]);
+    return () => undefined;
+  }
+
+  const byWorkspace = new Map<string, CardItem[]>();
+  const initialized = new Set<string>();
+
+  const emit = () => {
+    if (initialized.size < workspaceIds.length) return;
+    const merged: CardItem[] = [];
+    for (const id of workspaceIds) {
+      merged.push(...(byWorkspace.get(id) ?? []));
+    }
+    onData(merged);
+  };
+
+  const unsubs = workspaceIds.map((workspaceId) => {
+    const colRef = collection(db, 'workspaces', workspaceId, 'cards');
+    return onSnapshot(
+      colRef,
+      (snapshot) => {
+        const list = snapshot.docs.map((d) =>
+          normalizeCard({ ...(d.data() as Partial<CardItem>), workspaceId }, d.id, workspaceId),
+        );
+        byWorkspace.set(workspaceId, list);
+        initialized.add(workspaceId);
+        emit();
+      },
+      onError,
+    );
+  });
+
+  return () => {
+    for (const unsub of unsubs) unsub();
+  };
 }
 
-export async function createCloudCard(db: Firestore, userId: string, card: CardItem): Promise<void> {
-  await setDoc(doc(db, 'users', userId, 'cards', card.id), card);
+export async function createCloudCard(db: Firestore, card: CardItem): Promise<void> {
+  await setDoc(doc(db, 'workspaces', card.workspaceId, 'cards', card.id), card);
 }
 
 export async function updateCloudCard(
   db: Firestore,
-  userId: string,
+  workspaceId: string,
   id: string,
   fullPatch: Partial<CardItem>,
 ): Promise<void> {
@@ -66,16 +93,16 @@ export async function updateCloudCard(
   if ('position' in fullPatch && fullPatch.position === undefined) {
     firestorePatch.position = deleteField();
   }
-  await updateDoc(doc(db, 'users', userId, 'cards', id), firestorePatch);
+  await updateDoc(doc(db, 'workspaces', workspaceId, 'cards', id), firestorePatch);
 }
 
 export async function updateCloudCardPosition(
   db: Firestore,
-  userId: string,
+  workspaceId: string,
   id: string,
   position: CardPosition,
 ): Promise<void> {
-  await updateDoc(doc(db, 'users', userId, 'cards', id), {
+  await updateDoc(doc(db, 'workspaces', workspaceId, 'cards', id), {
     position,
     updatedAt: new Date().toISOString(),
   });
@@ -83,13 +110,13 @@ export async function updateCloudCardPosition(
 
 export async function deleteCloudCardIds(
   db: Firestore,
-  userId: string,
+  workspaceId: string,
   ids: string[],
 ): Promise<void> {
   for (let index = 0; index < ids.length; index += 450) {
     const batch = writeBatch(db);
     for (const id of ids.slice(index, index + 450)) {
-      batch.delete(doc(db, 'users', userId, 'cards', id));
+      batch.delete(doc(db, 'workspaces', workspaceId, 'cards', id));
     }
     await batch.commit();
   }
@@ -97,7 +124,7 @@ export async function deleteCloudCardIds(
 
 export async function reparentAndDeleteCloudCard(
   db: Firestore,
-  userId: string,
+  workspaceId: string,
   cardId: string,
   newParentId: string | null,
   childIds: string[],
@@ -105,23 +132,23 @@ export async function reparentAndDeleteCloudCard(
   const batch = writeBatch(db);
   const now = new Date().toISOString();
   for (const childId of childIds) {
-    batch.update(doc(db, 'users', userId, 'cards', childId), {
+    batch.update(doc(db, 'workspaces', workspaceId, 'cards', childId), {
       parentId: newParentId,
       updatedAt: now,
     });
   }
   await batch.commit();
-  await deleteDoc(doc(db, 'users', userId, 'cards', cardId));
+  await deleteDoc(doc(db, 'workspaces', workspaceId, 'cards', cardId));
 }
 
 export async function resetCloudCardPositions(
   db: Firestore,
-  userId: string,
+  workspaceId: string,
   cardIds: string[],
 ): Promise<void> {
   const batch = writeBatch(db);
   for (const id of cardIds) {
-    batch.update(doc(db, 'users', userId, 'cards', id), {
+    batch.update(doc(db, 'workspaces', workspaceId, 'cards', id), {
       position: deleteField(),
     });
   }

@@ -96,34 +96,38 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onAddChild(card.id);
-          }}
-          title="Додати дочірню карточку"
-          aria-label="Додати дочірню карточку"
-          className="nodrag nopan absolute -right-5 top-1/2 flex h-9 w-6 -translate-y-1/2 items-center justify-center rounded-r-full bg-indigo-500/15 text-indigo-300 transition-colors hover:bg-indigo-600 hover:text-white"
-        >
-          <Plus className="h-4 w-4" />
-        </button>
-
         <Handle
           type="source"
           position={Position.Bottom}
           isConnectable={false}
           className="!h-2 !w-2 !border-[#0d1017] !bg-indigo-400"
         />
-        <Handle
-          type="source"
-          id="connect"
-          position={Position.Right}
-          title="Перетягни до верхнього краю іншої карточки"
-          className="nodrag nopan !right-[-12px] !top-[75%] !h-6 !w-6 !rounded-full !border !border-indigo-400 !bg-[#252d43]"
-        >
-          <Link2 className="pointer-events-none h-3.5 w-3.5 text-indigo-300" />
-        </Handle>
+
+        <div className="absolute -right-3.5 top-1/2 flex -translate-y-1/2 flex-col items-center gap-1.5">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAddChild(card.id);
+            }}
+            title="Додати дочірню карточку"
+            aria-label="Додати дочірню карточку"
+            className="nodrag nopan flex h-7 w-7 items-center justify-center rounded-full border border-[#343d50] bg-[#1e2536] text-indigo-300 shadow-md transition-colors hover:border-indigo-400 hover:bg-indigo-600 hover:text-white"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+
+          <Handle
+            type="source"
+            id="connect"
+            position={Position.Right}
+            style={{ position: 'static', transform: 'none' }}
+            title="Перетягни до верхнього краю іншої карточки"
+            className="nodrag nopan !flex !h-7 !w-7 !items-center !justify-center !rounded-full !border !border-[#343d50] !bg-[#1e2536] !text-indigo-300 !shadow-md transition-colors hover:!border-indigo-400 hover:!bg-indigo-600 hover:!text-white"
+          >
+            <Link2 className="pointer-events-none h-3.5 w-3.5" />
+          </Handle>
+        </div>
       </div>
     </ActionMenu>
   );

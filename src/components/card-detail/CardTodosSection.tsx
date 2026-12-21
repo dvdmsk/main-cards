@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Bell, CheckSquare, Plus, Square, X } from 'lucide-react';
-import type { TaskStats, TodoItem } from '../../types/card';
+import { Bell, CheckSquare, Plus, Square, X, Zap } from 'lucide-react';
+import type { TaskStats, TodoItem, WorkspaceMember } from '../../types/card';
 import { TaskProgressBar } from '../ui/TaskProgressBar';
 
 interface CardTodosSectionProps {
@@ -8,10 +8,14 @@ interface CardTodosSectionProps {
   stats: TaskStats;
   reminders: Record<string, number>;
   reminderError: string;
+  members?: WorkspaceMember[];
+  nudgingTodoId?: string | null;
   onAddTodo: (text: string) => void;
   onToggleTodo: (todoId: string) => void;
   onDeleteTodo: (todoId: string) => void;
   onOpenReminder: (todoId: string) => void;
+  onAssignTodo?: (todoId: string, assigneeId: string | null) => void;
+  onNudgeTodo?: (todo: TodoItem) => void;
 }
 
 export function CardTodosSection({
@@ -19,12 +23,17 @@ export function CardTodosSection({
   stats,
   reminders,
   reminderError,
+  members = [],
+  nudgingTodoId,
   onAddTodo,
   onToggleTodo,
   onDeleteTodo,
   onOpenReminder,
+  onAssignTodo,
+  onNudgeTodo,
 }: CardTodosSectionProps) {
   const [newTodoText, setNewTodoText] = useState('');
+  const isShared = members.length > 1;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,7 +66,7 @@ export function CardTodosSection({
         {todos.map((todo) => (
           <div
             key={todo.id}
-            className="group flex items-center gap-2.5 rounded-lg border border-[#262d3d]/70 bg-[#161b26] px-3 py-2 text-xs transition-colors hover:border-[#364056]"
+            className="group flex flex-wrap items-center gap-2 rounded-lg border border-[#262d3d]/70 bg-[#161b26] px-3 py-2 text-xs transition-colors hover:border-[#364056]"
           >
             <button
               type="button"
@@ -79,6 +88,33 @@ export function CardTodosSection({
             >
               {todo.text}
             </span>
+            {isShared && onAssignTodo && (
+              <select
+                aria-label="Виконавець задачі"
+                value={todo.assigneeId ?? ''}
+                onChange={(e) => onAssignTodo(todo.id, e.target.value || null)}
+                className="max-w-[115px] rounded border border-[#262d3d] bg-[#0f131b] px-1.5 py-0.5 text-[11px] text-slate-300 outline-none focus:border-indigo-500"
+              >
+                <option value="">Без викон.</option>
+                {members.map((member) => (
+                  <option key={member.uid} value={member.uid}>
+                    {member.displayName}
+                  </option>
+                ))}
+              </select>
+            )}
+            {!todo.isCompleted && isShared && onNudgeTodo && (
+              <button
+                type="button"
+                disabled={nudgingTodoId === todo.id}
+                title="Штовхнути користувача зараз"
+                aria-label="Штовхнути користувача зараз"
+                onClick={() => onNudgeTodo(todo)}
+                className="text-slate-400 transition-colors hover:text-amber-300 disabled:opacity-40"
+              >
+                <Zap className="h-4 w-4" />
+              </button>
+            )}
             {!todo.isCompleted && (
               <button
                 type="button"

@@ -1,141 +1,218 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  collection, deleteDoc, doc, onSnapshot, query, setDoc, where,
-} from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../lib/firebase';
-import { readJsonStorage, writeJsonStorage } from '../lib/storage';
+import {
+  acceptWorkspaceInvite,
+  createDefaultWorkspace,
+  createWorkspaceInvite,
+  deleteCloudWorkspace,
+  loadLocalWorkspaces,
+  migrateLegacyUserData,
+  removeCloudWorkspaceMember,
+  saveLocalWorkspaces,
+  subscribeCloudWorkspaces,
+  writeCloudWorkspace,
+} from '../lib/repositories/workspaceRepository';
 import { createId } from '../lib/tree';
-import type { Workspace } from '../types/card';
+import type { Workspace, WorkspaceMember } from '../types/card';
 
-const LOCAL_WORKSPACES_KEY = 'mindcards_local_workspaces_v1';
-const META_PREFIX = 'workspace-meta-';
 export const DEFAULT_WORKSPACE_ID = 'default-workspace';
 
-function createDefaultWorkspace(userId: string): Workspace {
-  return { id: DEFAULT_WORKSPACE_ID, userId, name: 'Основний простір', createdAt: new Date().toISOString() };
-}
-
-function loadLocalWorkspaces(): Workspace[] {
-  const parsed = readJsonStorage<Workspace[]>(LOCAL_WORKSPACES_KEY, () => [createDefaultWorkspace('local-demo')]);
-  return Array.isArray(parsed) && parsed.length ? parsed : [createDefaultWorkspace('local-demo')];
-}
-
-function saveLocalWorkspaces(list: Workspace[]) {
-  writeJsonStorage(LOCAL_WORKSPACES_KEY, list);
-}
-
-type StorageMode = 'workspaces' | 'cards';
-
-export function useWorkspaces(userId: string | null) {
+export function useWorkspaces(member: WorkspaceMember | null) {
+  const userId = member?.uid ?? null;
   const useCloud = isFirebaseConfigured && Boolean(db) && Boolean(userId);
-  const [workspaces, setWorkspaces] = useState<Workspace[]>(() => isFirebaseConfigured ? [] : loadLocalWorkspaces());
+  const [workspaces, setWorkspaces] = useState<Workspace[]>(() =>
+    isFirebaseConfigured ? [] : loadLocalWorkspaces(),
+  );
   const [loading, setLoading] = useState(isFirebaseConfigured);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<StorageMode>('workspaces');
   const pending = useRef(new Map<string, Workspace>());
+  const memberRef = useRef(member);
+  memberRef.current = member;
 
   useEffect(() => {
     pending.current.clear();
-    setMode('workspaces');
     setError(null);
     setWorkspaces(useCloud ? [] : loadLocalWorkspaces());
   }, [useCloud, userId]);
 
   useEffect(() => {
-    if (!useCloud || !db || !userId) { setLoading(false); return; }
+    if (!useCloud || !db || !userId || !memberRef.current) {
+      setLoading(false);
+      return;
+    }
+    const currentMember = memberRef.current;
+    let active = true;
+    let unsub: (() => void) | undefined;
     setLoading(true);
-    const col = collection(db, 'users', userId, mode === 'cards' ? 'cards' : 'workspaces');
-    const source = mode === 'cards' ? query(col, where('kind', '==', 'workspace')) : col;
-    const unsub = onSnapshot(source, (snapshot) => {
-      const list = snapshot.docs.map((item) => {
-        const data = item.data();
-        return { id: mode === 'cards' ? String(data.workspaceId) : item.id,
-          userId, name: String(data.name ?? 'Новий простір'),
-          createdAt: String(data.createdAt ?? '') } satisfies Workspace;
+
+    void migrateLegacyUserData(db, currentMember)
+      .catch(() => undefined)
+      .finally(() => {
+        if (!active || !db) return;
+        unsub = subscribeCloudWorkspaces(
+          db,
+          userId,
+          (list) => {
+            const ids = new Set(list.map((w) => w.id));
+            const combined = [
+              ...list,
+              ...Array.from(pending.current.values()).filter((w) => !ids.has(w.id)),
+            ];
+            if (!combined.length) {
+              const def = createDefaultWorkspace(currentMember);
+              setWorkspaces([def]);
+              void writeCloudWorkspace(db!, def).catch(() =>
+                setError('Не вдалося зберегти основний простір у Firebase.'),
+              );
+            } else {
+              setWorkspaces(combined.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+            }
+            setError(null);
+            setLoading(false);
+          },
+          (cause) => {
+            console.error('Workspaces load error:', cause);
+            const code = typeof cause === 'object' && cause && 'code' in cause ? String(cause.code) : '';
+            setError(
+              code === 'permission-denied'
+                ? 'Немає доступу до колекції workspaces у Firestore. Опублікуй оновлений файл firestore.rules у Firebase Console.'
+                : `Не вдалося завантажити простори з Firebase (${code || 'unknown'}).`,
+            );
+            setLoading(false);
+          },
+        );
       });
-      const ids = new Set(list.map((workspace) => workspace.id));
-      const combined = [...list, ...Array.from(pending.current.values()).filter((workspace) => !ids.has(workspace.id))];
-      if (!combined.length) {
-        const def = createDefaultWorkspace(userId);
-        setWorkspaces([def]);
-        const ref = mode === 'cards'
-          ? doc(db!, 'users', userId, 'cards', META_PREFIX + def.id)
-          : doc(db!, 'users', userId, 'workspaces', def.id);
-        void setDoc(ref, mode === 'cards' ? { ...def, workspaceId: def.id, kind: 'workspace' } : def)
-          .catch(() => setError('Не вдалося зберегти основний простір у Firebase.'));
+
+    return () => {
+      active = false;
+      unsub?.();
+    };
+  }, [useCloud, userId]);
+
+  const addWorkspace = useCallback(
+    async (name: string, onCreated?: (workspace: Workspace) => void) => {
+      const currentMember: WorkspaceMember = memberRef.current ?? {
+        uid: 'local-demo',
+        displayName: 'Локальний користувач',
+      };
+      const ws: Workspace = {
+        id: createId(),
+        userId: currentMember.uid,
+        name: name.trim() || 'Новий простір',
+        createdAt: new Date().toISOString(),
+        memberIds: [currentMember.uid],
+        members: { [currentMember.uid]: currentMember },
+      };
+      if (useCloud && db) {
+        pending.current.set(ws.id, ws);
+        try {
+          await writeCloudWorkspace(db, ws);
+          setWorkspaces((prev) => [...prev.filter((item) => item.id !== ws.id), ws]);
+          onCreated?.(ws);
+          setError(null);
+        } catch (cause) {
+          setWorkspaces((prev) => prev.filter((item) => item.id !== ws.id));
+          setError('Не вдалося зберегти простір у Firebase.');
+          throw cause;
+        } finally {
+          pending.current.delete(ws.id);
+        }
       } else {
-        setWorkspaces(combined.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+        setWorkspaces((prev) => {
+          const next = [...prev, ws];
+          saveLocalWorkspaces(next);
+          return next;
+        });
+        onCreated?.(ws);
       }
-      setError(null);
-      setLoading(false);
-    }, (cause) => {
-      if (mode === 'workspaces' && cause.code === 'permission-denied') {
-        // Older deployments may only allow access to the cards collection.
-        setMode('cards');
-        return;
+      return ws;
+    },
+    [useCloud],
+  );
+
+  const renameWorkspace = useCallback(
+    async (id: string, name: string) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      const previous = workspaces.find((workspace) => workspace.id === id);
+      if (!previous) throw new Error('Workspace not found');
+      const updated = { ...previous, name: trimmed };
+      setWorkspaces((list) => {
+        const next = list.map((item) => (item.id === id ? updated : item));
+        if (!useCloud) saveLocalWorkspaces(next);
+        return next;
+      });
+      if (useCloud && db) {
+        try {
+          await writeCloudWorkspace(db, updated);
+          setError(null);
+        } catch (cause) {
+          setWorkspaces((list) => list.map((item) => (item.id === id ? previous : item)));
+          throw cause;
+        }
       }
-      setError('Не вдалося завантажити простори з Firebase. Перевірте правила доступу Firestore.');
-      setLoading(false);
-    });
-    return unsub;
-  }, [useCloud, userId, mode]);
+    },
+    [useCloud, workspaces],
+  );
 
-  const workspaceRef = useCallback((id: string) => {
-    if (!db || !userId) throw new Error('Firebase unavailable');
-    return mode === 'cards'
-      ? doc(db, 'users', userId, 'cards', META_PREFIX + id)
-      : doc(db, 'users', userId, 'workspaces', id);
-  }, [mode, userId]);
-
-  const writeWorkspace = useCallback((workspace: Workspace) => {
-    return setDoc(workspaceRef(workspace.id), mode === 'cards'
-      ? { ...workspace, workspaceId: workspace.id, kind: 'workspace' } : workspace);
-  }, [mode, workspaceRef]);
-
-  const addWorkspace = useCallback(async (name: string, onCreated?: (workspace: Workspace) => void) => {
-    const ws: Workspace = { id: createId(), userId: userId ?? 'local-demo',
-      name: name.trim() || 'Новий простір', createdAt: new Date().toISOString() };
-    if (useCloud) {
-      pending.current.set(ws.id, ws);
-      setWorkspaces((prev) => [...prev.filter((item) => item.id !== ws.id), ws]);
-      onCreated?.(ws);
-      try { await writeWorkspace(ws); setError(null); }
-      catch (cause) {
-        setWorkspaces((prev) => prev.filter((item) => item.id !== ws.id));
-        setError('Не вдалося зберегти простір у Firebase.');
-        throw cause;
-      } finally { pending.current.delete(ws.id); }
-    } else {
-      setWorkspaces((prev) => { const next = [...prev, ws]; saveLocalWorkspaces(next); return next; });
-      onCreated?.(ws);
-    }
-    return ws;
-  }, [useCloud, userId, writeWorkspace]);
-
-  const renameWorkspace = useCallback(async (id: string, name: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    const previous = workspaces.find((workspace) => workspace.id === id);
-    if (!previous) throw new Error('Workspace not found');
-    const updated = { ...previous, name: trimmed };
-    setWorkspaces((list) => {
-      const next = list.map((item) => item.id === id ? updated : item);
-      if (!useCloud) saveLocalWorkspaces(next);
-      return next;
-    });
-    if (useCloud) {
-      try { await writeWorkspace(updated); setError(null); }
-      catch (cause) {
-        setWorkspaces((list) => list.map((item) => item.id === id ? previous : item));
-        throw cause;
+  const deleteWorkspace = useCallback(
+    async (id: string) => {
+      if (useCloud && db) {
+        await deleteCloudWorkspace(db, id);
+      } else {
+        setWorkspaces((prev) => {
+          const next = prev.filter((item) => item.id !== id);
+          saveLocalWorkspaces(next);
+          return next;
+        });
       }
-    }
-  }, [useCloud, workspaces, writeWorkspace]);
+    },
+    [useCloud],
+  );
 
-  const deleteWorkspace = useCallback(async (id: string) => {
-    if (useCloud) await deleteDoc(workspaceRef(id));
-    else setWorkspaces((prev) => { const next = prev.filter((item) => item.id !== id); saveLocalWorkspaces(next); return next; });
-  }, [useCloud, workspaceRef]);
+  const createInviteLink = useCallback(
+    async (workspaceId: string): Promise<string> => {
+      if (!useCloud || !db || !userId) {
+        throw new Error('Для спільних просторів потрібно увійти через Google.');
+      }
+      const ws = workspaces.find((w) => w.id === workspaceId);
+      if (!ws) throw new Error('Простір не знайдено');
+      const code = await createWorkspaceInvite(db, ws, userId);
+      const url = new URL(window.location.href);
+      url.search = '';
+      url.searchParams.set('invite', code);
+      return url.toString();
+    },
+    [useCloud, userId, workspaces],
+  );
 
-  return { workspaces, loading, error, addWorkspace, renameWorkspace, deleteWorkspace };
+  const joinByInvite = useCallback(
+    async (code: string) => {
+      if (!useCloud || !db || !memberRef.current) {
+        throw new Error('Увійди через Google, щоб приєднатися до простору.');
+      }
+      return acceptWorkspaceInvite(db, code, memberRef.current);
+    },
+    [useCloud],
+  );
+
+  const removeMember = useCallback(
+    async (workspaceId: string, memberUid: string) => {
+      if (!useCloud || !db) return;
+      await removeCloudWorkspaceMember(db, workspaceId, memberUid);
+    },
+    [useCloud],
+  );
+
+  return {
+    workspaces,
+    loading,
+    error,
+    addWorkspace,
+    renameWorkspace,
+    deleteWorkspace,
+    createInviteLink,
+    joinByInvite,
+    removeMember,
+  };
 }

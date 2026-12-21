@@ -95,11 +95,43 @@ export async function registerPush(userId: string) {
   await pushRequest('/subscriptions', 'POST', subscription.toJSON());
 }
 
-export async function saveReminder(userId: string, cardId: string, workspaceId: string, todoId: string, dueAt: number, text: string) {
+export async function saveReminder(
+  userId: string,
+  cardId: string,
+  workspaceId: string,
+  todoId: string,
+  dueAt: number,
+  text: string,
+  targetUid?: string | null,
+) {
   if (!Number.isFinite(dueAt) || dueAt <= Date.now()) throw new Error('Вибери майбутню дату й час.');
   await registerPush(userId);
-  await pushRequest('/reminders/' + encodeURIComponent(cardId) + '/' + encodeURIComponent(todoId), 'PUT',
-    { workspaceId, dueAt, text: text.slice(0, 500) });
+  await pushRequest('/reminders/' + encodeURIComponent(cardId) + '/' + encodeURIComponent(todoId), 'PUT', {
+    workspaceId,
+    dueAt,
+    text: text.slice(0, 500),
+    targetUid: targetUid || undefined,
+  });
+}
+
+export async function sendNudge(
+  userId: string,
+  targetUid: string,
+  cardId: string,
+  workspaceId: string,
+  text: string,
+  senderName: string,
+): Promise<{ ok: boolean; sent?: number; reason?: string }> {
+  if (!auth?.currentUser || auth.currentUser.uid !== userId) {
+    throw new Error('Увійди через Google.');
+  }
+  return pushRequest('/nudge', 'POST', {
+    targetUid,
+    cardId,
+    workspaceId,
+    text: text.slice(0, 500),
+    senderName: senderName.slice(0, 60),
+  }) as Promise<{ ok: boolean; sent?: number; reason?: string }>;
 }
 
 export async function removeReminder(userId: string, cardId: string, todoId: string) {

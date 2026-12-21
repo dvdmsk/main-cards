@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { useCards } from '../../hooks/useCards';
 import { useClipboardPaste } from '../../hooks/useClipboardPaste';
@@ -6,10 +6,12 @@ import { useIsDesktop } from '../../hooks/useIsDesktop';
 import { useMindCardsActions } from '../../hooks/useMindCardsActions';
 import { useReminderNotifications } from '../../hooks/useReminderNotifications';
 import { useToast } from '../../hooks/useToast';
+import { useWorkspaceInvite } from '../../hooks/useWorkspaceInvite';
 import { useWorkspaceSession } from '../../hooks/useWorkspaceSession';
 import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../../hooks/useWorkspaces';
 import { registerPush, unlockReminderSound } from '../../lib/reminders';
 import { computeBranchStats } from '../../lib/tree';
+import type { WorkspaceMember } from '../../types/card';
 import { CanvasGraph } from '../canvas/CanvasGraph';
 import { CardDetailModal } from '../card-detail/CardDetailModal';
 import { MobileListView } from '../list-view/MobileListView';
@@ -19,6 +21,7 @@ import { SidebarTree } from '../sidebar/SidebarTree';
 import { Toast } from '../ui/Toast';
 import { MobileWorkspaceBar } from '../workspace/MobileWorkspaceBar';
 import { RenameWorkspaceModal } from '../workspace/RenameWorkspaceModal';
+import { WorkspaceMembersModal } from '../workspace/WorkspaceMembersModal';
 import { PwaUpdateBanner } from './PwaUpdateBanner';
 import { TopBar } from './TopBar';
 
@@ -38,6 +41,20 @@ export function MindCardsShell({
   const isDesktop = useIsDesktop();
   const { toast, showToast } = useToast();
   const session = useWorkspaceSession();
+  const [membersWorkspaceId, setMembersWorkspaceId] = useState<string | null>(null);
+
+  const currentMember = useMemo<WorkspaceMember | null>(
+    () =>
+      user
+        ? {
+            uid: user.uid,
+            displayName: user.displayName || user.email || 'Користувач',
+            email: user.email ?? undefined,
+            photoURL: user.photoURL ?? undefined,
+          }
+        : null,
+    [user],
+  );
 
   const {
     workspaces,
@@ -46,7 +63,12 @@ export function MindCardsShell({
     addWorkspace,
     deleteWorkspace,
     renameWorkspace,
-  } = useWorkspaces(user?.uid ?? null);
+    createInviteLink,
+    joinByInvite,
+    removeMember,
+  } = useWorkspaces(currentMember);
+
+  const workspaceIds = useMemo(() => workspaces.map((w) => w.id), [workspaces]);
 
   const {
     cards,
@@ -57,7 +79,22 @@ export function MindCardsShell({
     deleteCard,
     deleteWorkspaceCards,
     resetPositions,
-  } = useCards(user?.uid ?? null);
+  } = useCards(user?.uid ?? null, workspaceIds);
+
+  const handleJoinedInvite = useCallback(
+    (workspaceId: string, workspaceName: string) => {
+      session.selectWorkspace(workspaceId);
+      showToast(`Ти приєднався до «${workspaceName}»`);
+    },
+    [session, showToast],
+  );
+
+  useWorkspaceInvite({
+    enabled: Boolean(user),
+    joinByInvite,
+    onJoined: handleJoinedInvite,
+    onError: showToast,
+  });
 
   const resolvedWorkspace = useMemo(
     () => workspaces.find((w) => w.id === session.activeWorkspaceId) ?? workspaces[0] ?? null,
@@ -66,6 +103,10 @@ export function MindCardsShell({
 
   const currentWorkspaceId = resolvedWorkspace?.id ?? DEFAULT_WORKSPACE_ID;
   const currentWorkspaceName = resolvedWorkspace?.name ?? 'Основний простір';
+  const currentWorkspaceMembers = useMemo(
+    () => (resolvedWorkspace ? Object.values(resolvedWorkspace.members) : []),
+    [resolvedWorkspace],
+  );
 
   const workspaceCards = useMemo(
     () => cards.filter((c) => c.workspaceId === currentWorkspaceId),
@@ -116,6 +157,10 @@ export function MindCardsShell({
     showToast,
   });
 
+  const membersModalWorkspace = membersWorkspaceId
+    ? workspaces.find((w) => w.id === membersWorkspaceId) ?? null
+    : null;
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#0d1017] text-slate-100">
       <TopBar
@@ -150,6 +195,17 @@ export function MindCardsShell({
         />
       )}
 
+      {membersModalWorkspace && (
+        <WorkspaceMembersModal
+          workspace={membersModalWorkspace}
+          currentUserId={user?.uid ?? null}
+          onCreateInviteLink={createInviteLink}
+          onRemoveMember={removeMember}
+          onClose={() => setMembersWorkspaceId(null)}
+          onToast={showToast}
+        />
+      )}
+
       {workspacesError && (
         <div
           role="alert"
@@ -168,6 +224,7 @@ export function MindCardsShell({
           onAddWorkspace={actions.handleAddWorkspace}
           onRenameWorkspace={actions.requestRenameWorkspace}
           onDeleteWorkspace={(id) => actions.setDeleteTarget({ kind: 'workspace', id })}
+          onManageMembers={setMembersWorkspaceId}
           onChangeMobileView={session.setMobileView}
         />
       )}
@@ -186,6 +243,7 @@ export function MindCardsShell({
               onAddWorkspace={actions.handleAddWorkspace}
               onDeleteWorkspace={(id) => actions.setDeleteTarget({ kind: 'workspace', id })}
               onRenameWorkspace={actions.requestRenameWorkspace}
+              onManageMembers={setMembersWorkspaceId}
               onSelectCard={session.setSelectedCardId}
               onAddCard={clipboard.handleCreateChild}
               onDeleteCard={(id) => actions.setDeleteTarget({ kind: 'card', id })}
@@ -193,7 +251,7 @@ export function MindCardsShell({
           </div>
         )}
 
-        <main className="relative min-w-0 flex-1 overflow-hidden">
+        <main className="relative h-full min-w-0 flex-1 overflow-hidden">
           {cardsLoading || workspacesLoading ? (
             <div className="flex h-full items-center justify-center text-xs text-slate-400">
               Завантаження...
@@ -228,14 +286,17 @@ export function MindCardsShell({
         <CardDetailModal
           card={selectedCard}
           userId={user?.uid ?? null}
+          currentUserName={currentMember?.displayName}
           workspaceName={currentWorkspaceName}
           workspaceCards={workspaceCards}
+          workspaceMembers={currentWorkspaceMembers}
           blockEscapeClose={clipboard.pasteModalOpen}
           onClose={() => session.setSelectedCardId(null)}
           onUpdate={updateCard}
           onAddChild={clipboard.handleCreateChild}
           onDelete={actions.handleDeleteCard}
           onSelectCard={session.setSelectedCardId}
+          onToast={showToast}
         />
       )}
 

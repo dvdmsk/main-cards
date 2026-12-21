@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FolderPlus, Layers, Pencil, Trash2 } from 'lucide-react';
+import { FolderPlus, Layers, Pencil, Trash2, Users } from 'lucide-react';
 import type { Workspace } from '../../types/card';
 import { ActionMenu } from '../ui/ActionMenu';
 
@@ -11,6 +11,7 @@ interface WorkspaceListSectionProps {
   onAddWorkspace: (name: string) => void;
   onRenameWorkspace: (workspaceId: string, name: string) => void;
   onDeleteWorkspace: (workspaceId: string) => void;
+  onManageMembers: (workspaceId: string) => void;
 }
 
 export function WorkspaceListSection({
@@ -21,6 +22,7 @@ export function WorkspaceListSection({
   onAddWorkspace,
   onRenameWorkspace,
   onDeleteWorkspace,
+  onManageMembers,
 }: WorkspaceListSectionProps) {
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
@@ -73,11 +75,17 @@ export function WorkspaceListSection({
         {workspaces.map((ws) => {
           const isActive = ws.id === activeWorkspaceId;
           const count = countByWorkspace.get(ws.id) ?? 0;
+          const isShared = ws.memberIds.length > 1;
           return (
             <ActionMenu
               key={ws.id}
               label="Дії з простором"
               actions={[
+                {
+                  label: 'Спільний доступ',
+                  icon: <Users className="h-4 w-4" />,
+                  onSelect: () => onManageMembers(ws.id),
+                },
                 {
                   label: 'Перейменувати',
                   icon: <Pencil className="h-4 w-4" />,
@@ -101,11 +109,19 @@ export function WorkspaceListSection({
                 onClick={() => onSelectWorkspace(ws.id)}
                 className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
               >
-                <Layers
-                  className={`h-3.5 w-3.5 shrink-0 ${
-                    isActive ? 'text-indigo-400' : 'text-slate-500'
-                  }`}
-                />
+                {isShared ? (
+                  <Users
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      isActive ? 'text-indigo-400' : 'text-emerald-400/80'
+                    }`}
+                  />
+                ) : (
+                  <Layers
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      isActive ? 'text-indigo-400' : 'text-slate-500'
+                    }`}
+                  />
+                )}
                 <span className="truncate">{ws.name}</span>
               </button>
               <span className="shrink-0 text-[10px] text-slate-500">{count}</span>

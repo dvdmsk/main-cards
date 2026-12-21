@@ -1,14 +1,25 @@
+export interface WorkspaceMember {
+  uid: string;
+  displayName: string;
+  email?: string;
+  photoURL?: string;
+}
+
 export interface Workspace {
   id: string;
   userId: string;
   name: string;
   createdAt: string;
+  memberIds: string[];
+  members: Record<string, WorkspaceMember>;
+  inviteCode?: string;
 }
 
 export interface TodoItem {
   id: string;
   text: string;
   isCompleted: boolean;
+  assigneeId?: string | null;
 }
 
 export interface CardLink {

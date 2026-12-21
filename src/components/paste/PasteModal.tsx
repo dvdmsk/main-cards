@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import { MarkdownContent } from '../ui/MarkdownContent';
+import { ImageInsertButton } from '../ui/ImageInsertButton';
 import { usePasteModalForm } from '../../hooks/usePasteModalForm';
 import type { ParsedClipboard } from '../../lib/clipboard';
 import type { CardImage, CardItem, Workspace } from '../../types/card';
@@ -50,6 +53,11 @@ export function PasteModal({
     onClose,
     onSave,
   });
+
+  const [preview, setPreview] = useState(false);
+  useEffect(() => {
+    if (open) setPreview(Boolean(clipboardMode && clipboardPayload));
+  }, [open, clipboardMode, clipboardPayload]);
 
   if (!open) return null;
 
@@ -121,16 +129,24 @@ export function PasteModal({
           </label>
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <label htmlFor="new-card-content" className="text-sm text-slate-300">
-                Текст
-              </label>
-              <PasteTextButton
-                onText={form.insertText}
-                onFallback={() => form.textRef.current?.focus()}
-              />
+              <span className="text-sm text-slate-300">Текст</span>
+              <div className="flex items-center gap-1">
+                <ImageInsertButton onFile={file => { void form.addImage(file); setPreview(false); }} />
+                <PasteTextButton onText={text => { form.insertText(text); setPreview(false); }}
+                  onFallback={() => { setPreview(false); requestAnimationFrame(() => form.textRef.current?.focus()); }} />
+                <button type="button" onClick={() => setPreview(value => !value)}
+                  className="min-h-9 rounded-lg px-2 text-xs text-indigo-300 hover:bg-indigo-500/15">
+                  {preview ? 'Редагувати' : 'Перегляд'}
+                </button>
+              </div>
             </div>
-            <textarea
+            {preview ? (
+              <div className="markdown-card prose prose-invert prose-sm min-h-40 max-w-none rounded-xl border border-[#262d3d] bg-[#0f131b] p-3 text-slate-200">
+                <MarkdownContent text={form.markdown} images={form.images} />
+              </div>
+            ) : <textarea
               id="new-card-content"
+              aria-label="Текст"
               ref={form.textRef}
               value={form.markdown}
               onChange={(event) => form.updateMarkdown(event.target.value)}
@@ -138,7 +154,7 @@ export function PasteModal({
               rows={7}
               placeholder="Напиши нотатки або встав текст із буфера..."
               className="w-full rounded-xl border border-[#262d3d] bg-[#0f131b] p-3 text-base text-slate-100 outline-none focus:border-indigo-500"
-            />
+            />}
           </div>
         </fieldset>
         {form.error && (

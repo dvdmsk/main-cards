@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, Copy, Trash2, X } from 'lucide-react';
+import { OptionPicker } from '../ui/OptionPicker';
 import type { CardItem } from '../../types/card';
 
 interface CardDetailHeaderProps {
@@ -75,19 +76,11 @@ export function CardDetailHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <select
-          value={card.parentId ?? ''}
-          onChange={(e) => onChangeParent(e.target.value ? e.target.value : null)}
-          title="Батьківська сторінка"
-          className="hidden h-8 max-w-[170px] rounded-lg border border-[#262d3d] bg-[#161b26] px-2 text-xs text-slate-300 outline-none focus:border-indigo-500/60 md:block"
-        >
-          <option value="">Корінь полотна</option>
-          {availableParents.map((p) => (
-            <option key={p.id} value={p.id}>
-              ↳ {p.title}
-            </option>
-          ))}
-        </select>
+        <OptionPicker label="Батьківська сторінка" value={card.parentId ?? ''}
+          onChange={value => onChangeParent(value || null)}
+          options={[{ value: '', label: 'Корінь полотна' }, ...availableParents.map(parent => ({
+            value: parent.id, label: parent.title,
+          }))]} className="max-w-[180px]" />
 
         <button
           type="button"

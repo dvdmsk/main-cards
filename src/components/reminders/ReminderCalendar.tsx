@@ -7,6 +7,7 @@ import {
   getMonthGridMeta,
   getStartOfDayTimestamp,
 } from '../../lib/calendar';
+import { StyledSelect } from '../ui/StyledSelect';
 import { TimeStepper } from './TimeStepper';
 
 interface ReminderCalendarProps {
@@ -52,19 +53,19 @@ export function ReminderCalendar({ value, onChange }: ReminderCalendarProps) {
             <ChevronLeft className="h-4 w-4" />
           </button>
           <div className="flex items-center gap-1 text-sm font-semibold text-white">
-            <select
+            <StyledSelect
               aria-label="Місяць"
               value={index}
               onChange={(event) => selectMonth(year, Number(event.target.value))}
-              className="max-w-32 rounded bg-[#10141d] p-1 capitalize outline-indigo-400"
+              className="max-w-36"
             >
               {UK_MONTHS.map((name, i) => (
                 <option key={i} value={i} disabled={new Date(year, i + 1, 0).getTime() < todayStart}>
                   {name}
                 </option>
               ))}
-            </select>
-            <select
+            </StyledSelect>
+            <StyledSelect
               aria-label="Рік"
               value={year}
               onChange={(event) => {
@@ -74,14 +75,14 @@ export function ReminderCalendar({ value, onChange }: ReminderCalendarProps) {
                   nextYear === today.getFullYear() ? Math.max(index, today.getMonth()) : index,
                 );
               }}
-              className="rounded bg-[#10141d] p-1 outline-indigo-400"
+              className="w-24"
             >
               {Array.from({ length: 11 }, (_, i) => today.getFullYear() + i).map((option) => (
                 <option key={option} value={option}>
                   {option}
                 </option>
               ))}
-            </select>
+            </StyledSelect>
           </div>
           <button
             type="button"

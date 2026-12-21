@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { CheckCircle2, CheckSquare, Image as ImageIcon, Link2 } from 'lucide-react';
 import { useCardReminders } from '../../hooks/useCardReminders';
 import { formatTimestamp } from '../../lib/clipboard';
+import { removeImageReferences } from '../../lib/inlineImages';
 import { sendNudge } from '../../lib/reminders';
 import {
   computeCardStats,
@@ -165,8 +166,11 @@ export function CardDetailPanel({
             </div>
 
             <CardContentSection
+              key={card.id}
               contentMarkdown={card.contentMarkdown}
               contentHtml={card.contentHtml}
+              images={card.images}
+              onSaveImages={(contentMarkdown, images) => onUpdate(card.id, { contentMarkdown, contentHtml: '', images })}
               onSaveMarkdown={(contentMarkdown) =>
                 onUpdate(card.id, { contentMarkdown, contentHtml: '' })
               }
@@ -292,6 +296,8 @@ export function CardDetailPanel({
                   onDeleteImage={(imgId) =>
                     onUpdate(card.id, {
                       images: card.images.filter((img) => img.id !== imgId),
+                      contentMarkdown: removeImageReferences(card.contentMarkdown, imgId),
+                      contentHtml: '', 
                     })
                   }
                 />

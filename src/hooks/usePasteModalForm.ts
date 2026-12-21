@@ -5,6 +5,7 @@ import {
   type ParsedClipboard,
 } from '../lib/clipboard';
 import { createId } from '../lib/tree';
+import { imageReference, insertImageReference } from '../lib/inlineImages';
 import type { CardImage } from '../types/card';
 
 interface UsePasteModalFormOptions {
@@ -48,7 +49,9 @@ export function usePasteModalForm({
     setParentId(defaultParentId ?? '');
     setWorkspaceId(defaultWorkspaceId);
     setTitle(clipboardPayload?.title ?? '');
-    setMarkdown(clipboardPayload?.contentMarkdown ?? '');
+    const initialImages = clipboardPayload?.images ?? [];
+    const initialText = clipboardPayload?.contentMarkdown ?? '';
+    setMarkdown([initialText, ...initialImages.map(imageReference)].filter(Boolean).join('\n\n'));
     setHtml(clipboardPayload?.contentHtml ?? '');
     setImages(clipboardPayload?.images ?? []);
     setError('');
@@ -65,19 +68,29 @@ export function usePasteModalForm({
     requestAnimationFrame(() => input?.setSelectionRange(start + text.length, start + text.length));
   };
 
+  const addImage = async (file: File) => {
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      const image = { id: createId(), dataUrl, name: file.name };
+      const input = textRef.current;
+      const start = input?.selectionStart ?? markdown.length;
+      const end = input?.selectionEnd ?? start;
+      setImages(previous => [...previous, image]);
+      setMarkdown(previous => insertImageReference(previous, image, start, end));
+      setHtml('');
+      if (!title.trim()) setTitle('Зображення');
+      requestAnimationFrame(() => {
+        input?.focus();
+        input?.setSelectionRange(start + imageReference(image).length, start + imageReference(image).length);
+      });
+    } catch { setError('Не вдалося прочитати зображення.'); }
+  };
+
   const handlePaste = async (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const image = Array.from(event.clipboardData.files).find((file) =>
-      file.type.startsWith('image/'),
-    );
+    const image = Array.from(event.clipboardData.files).find((file) => file.type.startsWith('image/'));
     if (image) {
       event.preventDefault();
-      try {
-        const dataUrl = await compressImageToDataUrl(image);
-        setImages((previous) => [...previous, { id: createId(), dataUrl, name: image.name }]);
-        if (!title.trim()) setTitle('Зображення');
-      } catch {
-        setError('Не вдалося прочитати зображення.');
-      }
+      await addImage(image);
       return;
     }
     const rawHtml = event.clipboardData.getData('text/html');
@@ -118,6 +131,7 @@ export function usePasteModalForm({
 
   const removeImage = (id: string) => {
     setImages((previous) => previous.filter((item) => item.id !== id));
+    setMarkdown(previous => previous.replaceAll(imageReference(images.find(image => image.id === id) ?? { id, dataUrl: '' }), ''));
   };
 
   const updateMarkdown = (next: string) => {
@@ -134,6 +148,7 @@ export function usePasteModalForm({
     markdown,
     updateMarkdown,
     images,
+    addImage,
     removeImage,
     saving,
     error,

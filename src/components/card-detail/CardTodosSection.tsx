@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Bell, CheckSquare, Plus, Square, X, Zap } from 'lucide-react';
 import type { TaskStats, TodoItem, WorkspaceMember } from '../../types/card';
+import { OptionPicker } from '../ui/OptionPicker';
 import { TaskProgressBar } from '../ui/TaskProgressBar';
 
 interface CardTodosSectionProps {
@@ -66,7 +67,7 @@ export function CardTodosSection({
         {todos.map((todo) => (
           <div
             key={todo.id}
-            className="group flex flex-wrap items-center gap-2 rounded-lg border border-[#262d3d]/70 bg-[#161b26] px-3 py-2 text-xs transition-colors hover:border-[#364056]"
+            className="flex flex-wrap items-center gap-2 rounded-lg border border-[#262d3d]/70 bg-[#161b26] px-3 py-2 text-xs transition-colors hover:border-[#364056]"
           >
             <button
               type="button"
@@ -89,19 +90,11 @@ export function CardTodosSection({
               {todo.text}
             </span>
             {isShared && onAssignTodo && (
-              <select
-                aria-label="Виконавець задачі"
-                value={todo.assigneeId ?? ''}
-                onChange={(e) => onAssignTodo(todo.id, e.target.value || null)}
-                className="max-w-[115px] rounded border border-[#262d3d] bg-[#0f131b] px-1.5 py-0.5 text-[11px] text-slate-300 outline-none focus:border-indigo-500"
-              >
-                <option value="">Без викон.</option>
-                {members.map((member) => (
-                  <option key={member.uid} value={member.uid}>
-                    {member.displayName}
-                  </option>
-                ))}
-              </select>
+              <OptionPicker label="Виконавець задачі" value={todo.assigneeId ?? ''}
+                onChange={value => onAssignTodo(todo.id, value || null)}
+                options={[{ value: '', label: 'Без виконавця' }, ...members.map(member => ({
+                  value: member.uid, label: member.displayName, avatar: member.photoURL, person: true,
+                }))]} className="max-w-[180px]" />
             )}
             {!todo.isCompleted && isShared && onNudgeTodo && (
               <button
@@ -110,9 +103,9 @@ export function CardTodosSection({
                 title="Штовхнути користувача зараз"
                 aria-label="Штовхнути користувача зараз"
                 onClick={() => onNudgeTodo(todo)}
-                className="text-slate-400 transition-colors hover:text-amber-300 disabled:opacity-40"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300 transition-colors hover:bg-amber-500/20 disabled:opacity-40"
               >
-                <Zap className="h-4 w-4" />
+                <Zap className="h-5 w-5" />
               </button>
             )}
             {!todo.isCompleted && (
@@ -122,17 +115,17 @@ export function CardTodosSection({
                 aria-label="Запланувати нагадування"
                 onClick={() => onOpenReminder(todo.id)}
                 className={
-                  reminders[todo.id] ? 'text-amber-400' : 'text-slate-400 hover:text-indigo-300'
+                  'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ' + (reminders[todo.id] ? 'bg-amber-500/10 text-amber-400' : 'text-slate-400 hover:bg-[#262d3d] hover:text-indigo-300')
                 }
               >
-                <Bell className="h-4 w-4" />
+                <Bell className="h-5 w-5" />
               </button>
             )}
             <button
               type="button"
               aria-label="Видалити задачу"
               onClick={() => onDeleteTodo(todo.id)}
-              className="hidden text-slate-500 transition-colors hover:text-rose-400 group-hover:block"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-rose-500/10 hover:text-rose-400"
             >
               <X className="h-3.5 w-3.5" />
             </button>

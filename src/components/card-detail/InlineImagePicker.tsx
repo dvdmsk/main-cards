@@ -1,0 +1,27 @@
+import { useState } from 'react';
+import { Images } from 'lucide-react';
+import type { CardImage } from '../../types/card';
+
+export function InlineImagePicker({ images, onSelect }: { images: CardImage[]; onSelect: (image: CardImage) => void }) {
+  const [open, setOpen] = useState(false);
+  if (!images.length) return null;
+  return (
+    <>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}
+        className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs text-indigo-300 hover:bg-indigo-500/15">
+        <Images className="h-4 w-4" /> З наявних
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-20 mt-1 flex max-w-xs flex-wrap gap-2 rounded-xl border border-[#343d50] bg-[#161b26] p-2 shadow-xl">
+          {images.map(image => (
+            <button key={image.id} type="button" onClick={() => { onSelect(image); setOpen(false); }}
+              aria-label={`Вставити: ${image.name || 'зображення'}`}
+              className="rounded-lg border border-[#343d50] p-1 hover:border-indigo-400">
+              <img src={image.dataUrl} alt="" className="h-14 w-20 rounded object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}

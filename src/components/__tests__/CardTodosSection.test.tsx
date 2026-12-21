@@ -66,7 +66,8 @@ describe('CardTodosSection', () => {
     );
 
     const select = screen.getByLabelText('Виконавець задачі');
-    await user.selectOptions(select, 'u1');
+    await user.click(select);
+    await user.click(screen.getByRole('option', { name: 'Alice' }));
     expect(onAssignTodo).toHaveBeenCalledWith('t1', 'u1');
 
     await user.click(screen.getByRole('button', { name: 'Штовхнути користувача зараз' }));

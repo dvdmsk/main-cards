@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import {
   CheckCircle2,
   ChevronRight,
+  FolderTree,
   Image as ImageIcon,
   Link2,
   Pencil,
@@ -107,16 +108,18 @@ export function MobileListView({
                 label="Дії з карточкою"
                 onSurfaceClick={() => onOpenCard(card.id)}
                 actions={[
+                  ...(childCount > 0 ? [{ label: 'Дочірні карточки', icon: <FolderTree className="h-4 w-4" />, onSelect: () => onNavigateParent(card.id) }] : []),
                   { label: 'Редагувати', icon: <Pencil className="h-4 w-4" />, onSelect: () => onOpenCard(card.id) },
                   { label: 'Додати дочірню', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddCard(card.id) },
                   { label: 'Видалити', icon: <Trash2 className="h-4 w-4" />, onSelect: () => onDeleteCard(card.id), danger: true },
                 ]}
-                className="flex items-stretch gap-2 rounded-xl border border-[#262d3d] bg-[#161b26] p-3 transition active:scale-[0.99]"
+                className="relative rounded-xl border border-[#262d3d] bg-[#161b26] p-3 transition active:scale-[0.99]"
+                buttonClassName="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-[#262d3d] hover:text-white"
               >
                 <button
                   type="button"
                   onClick={() => onOpenCard(card.id)}
-                  className="min-w-0 flex-1 text-left"
+                  className="block w-full min-w-0 pr-9 text-left"
                 >
                   <div className="mb-1 flex items-center justify-between gap-2">
                     <h3 className="truncate text-sm font-semibold text-slate-100">{card.title}</h3>
@@ -158,14 +161,7 @@ export function MobileListView({
                   </div>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => onNavigateParent(card.id)}
-                  title="Відкрити дочірні карточки"
-                  className="flex w-9 shrink-0 items-center justify-center rounded-lg border border-[#262d3d] bg-[#0f131b] text-slate-400 transition hover:border-indigo-500/50 hover:text-indigo-300"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
+
               </ActionMenu>
             );
           })

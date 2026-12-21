@@ -17,6 +17,7 @@ interface ActionMenuProps {
   style?: CSSProperties;
   label: string;
   showButton?: boolean;
+  buttonClassName?: string;
   onSurfaceClick?: () => void;
 }
 
@@ -27,6 +28,7 @@ export function ActionMenu({
   style,
   label,
   showButton = true,
+  buttonClassName,
   onSurfaceClick,
 }: ActionMenuProps) {
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
@@ -87,7 +89,7 @@ export function ActionMenu({
             if (position) setPosition(null);
             else open(rect.right - 192, rect.bottom + 4);
           }}
-          className="nodrag nopan flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-[#262d3d] hover:text-white"
+          className={buttonClassName ?? "nodrag nopan flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-[#262d3d] hover:text-white"}
         >
           <MoreVertical className="h-5 w-5" />
         </button>

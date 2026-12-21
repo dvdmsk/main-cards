@@ -21,14 +21,12 @@ export default defineConfig({
         background_color: '#0d1017',
         theme_color: '#0d1017',
         orientation: 'portrait-primary',
-        icons: [
-          {
-            src: '/icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
-            purpose: 'any maskable',
-          },
-        ],
+        icons: [192, 512].map(size => ({
+          src: `/icons/mindcards-${size}.png`,
+          sizes: `${size}x${size}`,
+          type: 'image/png',
+          purpose: 'any maskable',
+        })),
       },
       workbox: {
         importScripts: ['/push-handler.js'],

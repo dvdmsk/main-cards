@@ -5,7 +5,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
     await self.registration.showNotification('MindCards · Нагадування', {
       body: payload.text || 'Час виконати задачу',
-      icon: '/icon.svg',
+      icon: '/icons/mindcards-192.png',
+      badge: '/icons/notification-badge.png',
       tag: payload.tag,
       data: { cardId: payload.cardId, workspaceId: payload.workspaceId },
     });

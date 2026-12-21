@@ -7,9 +7,14 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 
+// Only the production site proxies /__/auth to this Firebase project.
+const useAuthProxy =
+  window.location.origin === 'https://main-cards.vercel.app' &&
+  import.meta.env.VITE_FIREBASE_PROJECT_ID === 'main-cards';
+
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  authDomain: useAuthProxy ? window.location.host : import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,

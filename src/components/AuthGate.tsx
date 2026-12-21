@@ -2,10 +2,11 @@ import { GitFork } from 'lucide-react';
 
 interface AuthGateProps {
   onSignIn: () => void;
+  signingIn: boolean;
   error: string | null;
 }
 
-export function AuthGate({ onSignIn, error }: AuthGateProps) {
+export function AuthGate({ onSignIn, signingIn, error }: AuthGateProps) {
   return (
     <div className="flex h-full min-h-screen items-center justify-center bg-[#0d1017] p-4">
       <div className="w-full max-w-sm rounded-2xl border border-[#262d3d] bg-[#161b26] p-7 text-center shadow-2xl">
@@ -21,13 +22,14 @@ export function AuthGate({ onSignIn, error }: AuthGateProps) {
         <button
           type="button"
           onClick={onSignIn}
-          className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500"
+          disabled={signingIn}
+          className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-70"
         >
-          Увійти через Google
+          {signingIn ? 'Вхід через Google…' : 'Увійти через Google'}
         </button>
 
         {error && (
-          <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 p-2 text-[11px] text-rose-300">
+          <p role="alert" className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 p-2 text-[11px] text-rose-300">
             {error}
           </p>
         )}

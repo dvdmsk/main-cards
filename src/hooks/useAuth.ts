@@ -11,9 +11,28 @@ import {
 } from 'firebase/auth';
 import { auth, googleProvider, isFirebaseConfigured } from '../lib/firebase';
 
+const redirectKey = 'mindcards:google-redirect';
+
+function consumeRedirectFlag() {
+  try {
+    const pending = sessionStorage.getItem(redirectKey);
+    sessionStorage.removeItem(redirectKey);
+    return pending;
+  } catch {
+    // Storage may be disabled even when popup login is available.
+    return null;
+  }
+}
+
+function authMessage(error: unknown) {
+  if (error instanceof Error && error.name !== 'SecurityError') return error.message;
+  return 'Не вдалося увійти через Google. Перевір, чи дозволено зберігати дані сайту в браузері.';
+}
+
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(isFirebaseConfigured);
+  const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -22,34 +41,49 @@ export function useAuth() {
       return;
     }
 
+    const firebaseAuth = auth;
     let unsub: (() => void) | undefined;
     let cancelled = false;
 
     const init = async () => {
       try {
-        await setPersistence(auth!, browserLocalPersistence);
+        await setPersistence(firebaseAuth, browserLocalPersistence);
       } catch {
         // Ignore persistence fallback errors
       }
 
+      // StrictMode unmounts the first effect. Only consume the redirect once.
+      if (cancelled) return;
+      const returning = consumeRedirectFlag();
       try {
-        await getRedirectResult(auth!);
-      } catch (err) {
-        if (!cancelled && err instanceof Error) {
-          setAuthError(err.message);
+        const result = await getRedirectResult(firebaseAuth);
+        if (cancelled) return;
+        if (returning && !result && !firebaseAuth.currentUser) {
+          setAuthError('Вхід не завершено. Відкрий сайт у звичайній вкладці браузера й спробуй ще раз.');
         }
+      } catch (err) {
+        if (!cancelled) setAuthError(authMessage(err));
       }
 
       if (cancelled) return;
-      unsub = onAuthStateChanged(auth!, (firebaseUser) => {
+      unsub = onAuthStateChanged(firebaseAuth, (firebaseUser) => {
         setUser(firebaseUser);
         setLoading(false);
       });
     };
 
+    // The browser can restore the login screen from its back/forward cache.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        consumeRedirectFlag();
+        setSigningIn(false);
+      }
+    };
+    window.addEventListener('pageshow', onPageShow);
     void init();
 
     return () => {
+      window.removeEventListener('pageshow', onPageShow);
       cancelled = true;
       unsub?.();
     };
@@ -60,24 +94,30 @@ export function useAuth() {
       setAuthError('Firebase ще не налаштований (.env). Працюєте в локальному режимі.');
       return;
     }
+    setAuthError(null);
+    setSigningIn(true);
     try {
-      setAuthError(null);
-      await signInWithPopup(auth, googleProvider);
+      // A same-origin handler works even when third-party storage is blocked.
+      if (`https://${auth.config.authDomain}` !== window.location.origin) {
+        try {
+          await signInWithPopup(auth, googleProvider);
+          return;
+        } catch (err) {
+          const code = (err as { code?: string })?.code;
+          if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+          if (code !== 'auth/popup-blocked' && code !== 'auth/operation-not-supported-in-this-environment') {
+            throw err;
+          }
+        }
+      }
+
+      sessionStorage.setItem(redirectKey, '1');
+      await signInWithRedirect(auth, googleProvider);
     } catch (err) {
-      const code = (err as { code?: string })?.code ?? '';
-      if (code === 'auth/popup-blocked') {
-        setAuthError(
-          'Браузер заблокував вікно входу Google. Дозволь спливаючі вікна для цього сайту в адресному рядку й натисни ще раз.',
-        );
-        return;
-      }
-      if (code === 'auth/operation-not-supported-in-this-environment') {
-        await signInWithRedirect(auth, googleProvider);
-        return;
-      }
-      setAuthError(
-        err instanceof Error ? err.message : 'Не вдалося увійти через Google.',
-      );
+      consumeRedirectFlag();
+      setAuthError(authMessage(err));
+    } finally {
+      setSigningIn(false);
     }
   }, []);
 
@@ -90,6 +130,7 @@ export function useAuth() {
     user,
     loading,
     authError,
+    signingIn,
     isFirebaseConfigured,
     signInWithGoogle,
     logout,

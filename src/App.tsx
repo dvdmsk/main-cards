@@ -20,6 +20,7 @@ export default function App() {
     user,
     loading: authLoading,
     authError,
+    signingIn,
     isFirebaseConfigured,
     signInWithGoogle,
     logout,
@@ -224,7 +225,7 @@ export default function App() {
   if (isFirebaseConfigured && !user) {
     return (
       <>
-        <AuthGate onSignIn={signInWithGoogle} error={authError} />
+        <AuthGate onSignIn={signInWithGoogle} signingIn={signingIn} error={authError} />
         <PwaUpdateBanner />
       </>
     );

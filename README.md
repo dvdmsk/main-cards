@@ -31,6 +31,15 @@
 3. Створіть **Firestore Database** і вставте правила з [`firestore.rules`](./firestore.rules).
 4. Скопіюйте `.env.example` у `.env` і заповніть ключі `VITE_FIREBASE_*`.
 
+### Вхід на main-cards.vercel.app
+
+Перед публікацією перевірте обидва налаштування проєкту `main-cards`.
+
+- У Firebase Authentication → Settings → Authorized domains має бути `main-cards.vercel.app`.
+- У Google Cloud → Google Auth Platform → Clients відкрийте вебклієнт Firebase. До **Authorized redirect URIs** додайте `https://main-cards.vercel.app/__/auth/handler`. Збережіть також адресу `https://main-cards.firebaseapp.com/__/auth/handler` для локального входу.
+
+На цьому домені Google відкривається в поточній вкладці. Vercel проксіює `/__/auth/` до Firebase, а сервіс-воркер пропускає ці запити. Для локальної розробки залиште `VITE_FIREBASE_AUTH_DOMAIN=main-cards.firebaseapp.com` у `.env`.
+
 ## Збірка десктопу (Tauri v2)
 Після встановлення Rust та Tauri CLI (`npm i -D @tauri-apps/cli`):
 ```bash

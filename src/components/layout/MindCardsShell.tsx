@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { useCards } from '../../hooks/useCards';
 import { useClipboardPaste } from '../../hooks/useClipboardPaste';
@@ -12,7 +12,7 @@ import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../../hooks/useWorkspaces';
 import { registerPush, unlockReminderSound } from '../../lib/reminders';
 import { computeBranchStats } from '../../lib/tree';
 import type { WorkspaceMember } from '../../types/card';
-import { CanvasGraph } from '../canvas/CanvasGraph';
+import { AssetLoadBoundary } from './AssetLoadBoundary';
 import { CardDetailModal } from '../card-detail/CardDetailModal';
 import { MobileListView } from '../list-view/MobileListView';
 import { DeleteConfirmModal } from '../modals/DeleteConfirmModal';
@@ -22,8 +22,9 @@ import { Toast } from '../ui/Toast';
 import { MobileWorkspaceBar } from '../workspace/MobileWorkspaceBar';
 import { RenameWorkspaceModal } from '../workspace/RenameWorkspaceModal';
 import { WorkspaceMembersModal } from '../workspace/WorkspaceMembersModal';
-import { PwaUpdateBanner } from './PwaUpdateBanner';
 import { TopBar } from './TopBar';
+
+const CanvasGraph = lazy(() => import('../canvas/CanvasGraph').then(module => ({ default: module.CanvasGraph })));
 
 interface MindCardsShellProps {
   user: User | null;
@@ -268,6 +269,8 @@ export function MindCardsShell({
               onDeleteCard={(id) => actions.setDeleteTarget({ kind: 'card', id })}
             />
           ) : (
+            <AssetLoadBoundary>
+            <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-slate-400">Завантаження полотна...</div>}>
             <CanvasGraph
               cards={workspaceCards}
               selectedCardId={null}
@@ -279,6 +282,8 @@ export function MindCardsShell({
               onMoveNode={updatePosition}
               onResetLayout={() => resetPositions(currentWorkspaceId)}
             />
+            </Suspense>
+            </AssetLoadBoundary>
           )}
         </main>
       </div>
@@ -333,7 +338,6 @@ export function MindCardsShell({
       )}
 
       <Toast message={toast} />
-      <PwaUpdateBanner />
     </div>
   );
 }

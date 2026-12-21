@@ -14,6 +14,8 @@ export default function App() {
     logout,
   } = useAuth();
 
+  const banner = <PwaUpdateBanner />;
+
   if (isFirebaseConfigured && authLoading) {
     return (
       <div className="flex h-screen items-center justify-center bg-[#0d1017] text-xs text-slate-400">
@@ -26,17 +28,20 @@ export default function App() {
     return (
       <>
         <AuthGate onSignIn={signInWithGoogle} signingIn={signingIn} error={authError} />
-        <PwaUpdateBanner />
+        {banner}
       </>
     );
   }
 
   return (
-    <MindCardsShell
-      user={user}
-      isFirebaseConfigured={isFirebaseConfigured}
-      onSignIn={signInWithGoogle}
-      onLogout={logout}
-    />
+    <>
+      <MindCardsShell
+        user={user}
+        isFirebaseConfigured={isFirebaseConfigured}
+        onSignIn={signInWithGoogle}
+        onLogout={logout}
+      />
+    {banner}
+    </>
   );
 }

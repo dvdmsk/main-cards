@@ -43,6 +43,24 @@ async function body(request) {
   return JSON.parse(raw);
 }
 
+// Cross-user notifications must be authorized against the shared workspace.
+export async function canNotifyMember(request, env, uid, targetUid, workspaceId, cardId, fetchDoc = fetch) {
+  const token = request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1];
+  if (!token || !idPattern.test(workspaceId) || !idPattern.test(cardId)) return false;
+  const base = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(env.FIREBASE_PROJECT_ID) +
+    '/databases/(default)/documents/workspaces/' + encodeURIComponent(workspaceId);
+  const options = { headers: { Authorization: 'Bearer ' + token }, redirect: 'error' };
+  try {
+    const workspace = await fetchDoc(base, options);
+    if (!workspace.ok) return false;
+    const data = await workspace.json();
+    const members = data.fields?.memberIds?.arrayValue?.values ?? [];
+    if (![uid, targetUid].every(id => members.some(value => value.stringValue === id))) return false;
+    const card = await fetchDoc(base + '/cards/' + encodeURIComponent(cardId), options);
+    return card.ok;
+  } catch { return false; }
+}
+
 async function digest(value) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -84,6 +102,7 @@ async function handle(request, env) {
           !idPattern.test(data.workspaceId ?? '') || typeof data.text !== 'string' || !data.text.trim()) {
         return reply({ error: 'Invalid nudge' }, 400);
       }
+      if (!await canNotifyMember(request, env, uid, data.targetUid, data.workspaceId, data.cardId)) return reply({ error: 'Forbidden' }, 403);
       const subs = await env.DB.prepare('SELECT id,subscription FROM subscriptions WHERE uid=?')
         .bind(data.targetUid).all();
       if (subs.results.length === 0) {
@@ -138,6 +157,7 @@ async function handle(request, env) {
             !data.text.trim() || data.text.length > 500 || !Number.isSafeInteger(data.dueAt) ||
             data.dueAt <= Date.now()) return reply({ error: 'Invalid reminder' }, 400);
         const targetUid = data.targetUid && idPattern.test(data.targetUid) ? data.targetUid : uid;
+        if (targetUid !== uid && !await canNotifyMember(request, env, uid, targetUid, data.workspaceId, cardId)) return reply({ error: 'Forbidden' }, 403);
         await env.DB.prepare('INSERT OR REPLACE INTO reminders (uid,card_id,todo_id,workspace_id,text,due_at,created_by) VALUES (?,?,?,?,?,?,?)')
           .bind(targetUid, cardId, todoId, data.workspaceId, data.text.trim(), data.dueAt, uid).run();
         return reply({ ok: true });

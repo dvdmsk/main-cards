@@ -8,7 +8,8 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
+      injectRegister: false,
       devOptions: { enabled: process.env.VITE_PWA_DEV === 'true', type: 'classic', suppressWarnings: true },
       includeAssets: ['icon.svg'],
       manifest: {
@@ -32,7 +33,7 @@ export default defineConfig({
       workbox: {
         importScripts: ['/push-handler.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-        skipWaiting: true,
+        skipWaiting: false,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         navigateFallbackDenylist: [/^\/__\/auth/],

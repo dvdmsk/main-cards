@@ -9,6 +9,7 @@ import {
   getDocs,
   onSnapshot,
   query,
+  runTransaction,
   setDoc,
   updateDoc,
   where,
@@ -106,17 +107,33 @@ export async function createWorkspaceInvite(
   workspace: Workspace,
   createdBy: string,
 ): Promise<string> {
-  const code = workspace.inviteCode || createId();
-  await setDoc(doc(db, 'invites', code), {
-    workspaceId: workspace.id,
-    workspaceName: workspace.name,
-    createdBy,
-    createdAt: new Date().toISOString(),
+  const workspaceRef = doc(db, 'workspaces', workspace.id);
+  // Read the current code inside the transaction so simultaneous clicks share one invite.
+  const newCode = createId();
+  return runTransaction(db, async (transaction) => {
+    const current = await transaction.get(workspaceRef);
+    if (!current.exists()) throw new Error('Простір не знайдено.');
+    const data = current.data() as Partial<Workspace>;
+    const code = data.inviteCode || newCode;
+    const inviteRef = doc(db, 'invites', code);
+    const invite = await transaction.get(inviteRef);
+    if (invite.exists()) {
+      if (invite.data().workspaceId !== workspace.id) {
+        throw new Error('Код запрошення вже використовується іншим простором.');
+      }
+    } else {
+      transaction.set(inviteRef, {
+        workspaceId: workspace.id,
+        workspaceName: data.name || workspace.name,
+        createdBy,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    if (!data.inviteCode) {
+      transaction.update(workspaceRef, { inviteCode: code });
+    }
+    return code;
   });
-  if (workspace.inviteCode !== code) {
-    await updateDoc(doc(db, 'workspaces', workspace.id), { inviteCode: code });
-  }
-  return code;
 }
 
 export async function acceptWorkspaceInvite(

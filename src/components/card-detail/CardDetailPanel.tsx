@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { CheckCircle2, CheckSquare, Image as ImageIcon, Link2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, CheckSquare, FileText, Paperclip, Plus } from 'lucide-react';
 import { useCardReminders } from '../../hooks/useCardReminders';
 import { formatTimestamp } from '../../lib/clipboard';
 import { removeImageReferences } from '../../lib/inlineImages';
@@ -52,7 +52,8 @@ export function CardDetailPanel({
 }: CardDetailPanelProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [nudgingTodoId, setNudgingTodoId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'todos' | 'links' | 'images' | null>(null);
+  const [activeTab, setActiveTab] = useState<'content' | 'todos' | 'attachments'>('content');
+  useEffect(() => { setActiveTab('content'); }, [card.id]);
 
   const {
     reminders,
@@ -165,71 +166,53 @@ export function CardDetailPanel({
               </div>
             </div>
 
-            <CardContentSection
-              key={card.id}
-              contentMarkdown={card.contentMarkdown}
-              contentHtml={card.contentHtml}
-              images={card.images}
-              onSaveImages={(contentMarkdown, images) => onUpdate(card.id, { contentMarkdown, contentHtml: '', images })}
-              onSaveMarkdown={(contentMarkdown) =>
-                onUpdate(card.id, { contentMarkdown, contentHtml: '' })
-              }
-            />
-
-            <div className="space-y-3">
-              <div role="tablist" aria-label="Вкладення карточки" className="flex flex-wrap gap-2">
-                {(
-                  [
-                    {
-                      id: 'todos',
-                      label: 'Задачі',
-                      count: stats.total > 0 ? `${stats.completed}/${stats.total}` : '0',
-                      icon: <CheckSquare className="h-4 w-4" />,
-                    },
-                    {
-                      id: 'links',
-                      label: 'Посилання',
-                      count: String(card.links.length),
-                      icon: <Link2 className="h-4 w-4" />,
-                    },
-                    {
-                      id: 'images',
-                      label: 'Зображення',
-                      count: String(card.images.length),
-                      icon: <ImageIcon className="h-4 w-4" />,
-                    },
-                  ] as const
-                ).map((tab) => {
-                  const isActive = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => setActiveTab((prev) => (prev === tab.id ? null : tab.id))}
-                      className={`inline-flex h-9 items-center gap-2 rounded-xl border px-3.5 text-xs font-medium transition-colors ${
-                        isActive
-                          ? 'border-indigo-500/60 bg-indigo-600/20 text-indigo-200'
-                          : 'border-[#262d3d] bg-[#121620] text-slate-400 hover:border-[#343d50] hover:text-slate-200'
-                      }`}
-                    >
-                      {tab.icon}
-                      <span>{tab.label}</span>
-                      <span
-                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
-                          isActive ? 'bg-indigo-500/30 text-indigo-100' : 'bg-[#1b2230] text-slate-400'
-                        }`}
-                      >
-                        {tab.count}
-                      </span>
-                    </button>
-                  );
-                })}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262d3d] pb-3">
+              <div role="tablist" aria-label="Розділи картки" className="flex flex-wrap gap-1.5">
+                {([
+                  { id: 'content', label: 'Вміст', icon: FileText },
+                  { id: 'todos', label: 'Задачі', icon: CheckSquare },
+                  { id: 'attachments', label: 'Вкладення', icon: Paperclip },
+                ] as const).map(({ id, label, icon: Icon }) => (
+                  <button key={id} type="button" role="tab" aria-selected={activeTab === id}
+                    onClick={() => setActiveTab(id)}
+                    className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors ${activeTab === id
+                      ? 'border-indigo-500/60 bg-indigo-600/20 text-indigo-200'
+                      : 'border-[#262d3d] bg-[#121620] text-slate-400 hover:text-white'}`}>
+                    <Icon className="h-4 w-4" /> {label}
+                    {id === 'todos' && stats.total > 0 && <span className="text-xs">{stats.completed}/{stats.total}</span>}
+                    {id === 'attachments' && card.links.length + card.images.length > 0 &&
+                      <span className="text-xs">{card.links.length + card.images.length}</span>}
+                  </button>
+                ))}
               </div>
+              <button type="button" onClick={() => onAddChild(card.id)}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-500">
+                <Plus className="h-4 w-4" /> Додати підсторінку
+              </button>
+            </div>
+
+            {activeTab === 'content' && (
+              <>
+                <CardContentSection
+                  key={card.id}
+                  contentMarkdown={card.contentMarkdown}
+                  contentHtml={card.contentHtml}
+                  images={card.images}
+                  onSaveImages={(contentMarkdown, images) => onUpdate(card.id, { contentMarkdown, contentHtml: '', images })}
+                  onSaveMarkdown={contentMarkdown => onUpdate(card.id, { contentMarkdown, contentHtml: '' })}
+                />
+                {childCards.length > 0 && (
+                  <CardChildrenSection childCards={childCards} workspaceCards={workspaceCards} onSelectCard={onSelectCard} />
+                )}
+              </>
+            )}
 
               {activeTab === 'todos' && (
                 <CardTodosSection
+                  key={card.id}
+                  strictOrder={card.strictTaskOrder ?? false}
+                  onStrictOrderChange={strictTaskOrder => onUpdate(card.id, { strictTaskOrder })}
+                  onReorder={todos => onUpdate(card.id, { todos })}
                   todos={card.todos}
                   stats={stats}
                   reminders={reminders}
@@ -269,7 +252,8 @@ export function CardDetailPanel({
                 />
               )}
 
-              {activeTab === 'links' && (
+              {activeTab === 'attachments' && (
+              <div className="space-y-3">
                 <CardLinksSection
                   links={card.links}
                   onAddLink={(url, label) =>
@@ -283,9 +267,6 @@ export function CardDetailPanel({
                     })
                   }
                 />
-              )}
-
-              {activeTab === 'images' && (
                 <CardImagesSection
                   images={card.images}
                   onAddImage={(dataUrl, name) =>
@@ -301,16 +282,8 @@ export function CardDetailPanel({
                     })
                   }
                 />
-              )}
-            </div>
-
-            <CardChildrenSection
-              parentId={card.id}
-              childCards={childCards}
-              workspaceCards={workspaceCards}
-              onSelectCard={onSelectCard}
-              onAddChild={onAddChild}
-            />
+              </div>
+            )}
           </div>
         </div>
 

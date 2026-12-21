@@ -1,22 +1,18 @@
-import { CheckCircle2, Image as ImageIcon, Link2, Plus } from 'lucide-react';
+import { CheckCircle2, Image as ImageIcon, Link2 } from 'lucide-react';
 import { formatShortTimestamp, stripMarkdownPreview } from '../../lib/clipboard';
 import { computeCardStats, countDirectChildren } from '../../lib/tree';
 import type { CardItem } from '../../types/card';
 
 interface CardChildrenSectionProps {
-  parentId: string;
   childCards: CardItem[];
   workspaceCards: CardItem[];
   onSelectCard: (id: string) => void;
-  onAddChild: (parentId: string) => void;
 }
 
 export function CardChildrenSection({
-  parentId,
   childCards,
   workspaceCards,
   onSelectCard,
-  onAddChild,
 }: CardChildrenSectionProps) {
   return (
     <section className="border-t border-[#262d3d] pt-6">
@@ -24,14 +20,7 @@ export function CardChildrenSection({
         <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
           Пов&apos;язані сторінки ({childCards.length})
         </h4>
-        <button
-          type="button"
-          onClick={() => onAddChild(parentId)}
-          className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-indigo-500"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Додати підсторінку
-        </button>
+
       </div>
 
       <div className="flex gap-3 overflow-x-auto pb-3">
@@ -94,14 +83,7 @@ export function CardChildrenSection({
           );
         })}
 
-        <button
-          type="button"
-          onClick={() => onAddChild(parentId)}
-          className="flex min-h-[120px] w-52 shrink-0 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#262d3d] bg-[#121620]/60 p-4 text-xs font-medium text-slate-400 transition-colors hover:border-indigo-500/60 hover:bg-[#161b26] hover:text-indigo-300"
-        >
-          <Plus className="h-5 w-5 text-indigo-400" />
-          Нова пов&apos;язана сторінка
-        </button>
+
       </div>
     </section>
   );

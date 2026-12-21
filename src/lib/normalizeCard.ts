@@ -18,6 +18,7 @@ export function normalizeCard(data: Partial<CardItem>, id: string, defaultWorksp
     contentMarkdown: typeof data.contentMarkdown === 'string' ? data.contentMarkdown : '',
     contentHtml: typeof data.contentHtml === 'string' ? data.contentHtml : '',
     todos: records<TodoItem>(data.todos),
+    strictTaskOrder: data.strictTaskOrder === true,
     links: records<CardLink>(data.links),
     images: records<CardImage>(data.images),
     copiedAt,

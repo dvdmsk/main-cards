@@ -50,6 +50,7 @@ export interface CardItem {
   contentMarkdown: string;
   contentHtml: string;
   todos: TodoItem[];
+  strictTaskOrder?: boolean;
   links: CardLink[];
   images: CardImage[];
   copiedAt: string; // ISO timestamp

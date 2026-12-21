@@ -34,6 +34,7 @@ interface CardDetailPanelProps {
   onDelete: (id: string, mode: 'subtree' | 'reparent') => void;
   onSelectCard: (id: string) => void;
   onToast?: (message: string) => void;
+  saveAction?: { dirty: boolean; saving: boolean; onSave: () => void };
 }
 
 export function CardDetailPanel({
@@ -49,6 +50,7 @@ export function CardDetailPanel({
   onDelete,
   onSelectCard,
   onToast,
+  saveAction,
 }: CardDetailPanelProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [nudgingTodoId, setNudgingTodoId] = useState<string | null>(null);
@@ -61,7 +63,6 @@ export function CardDetailPanel({
     reminderTodoId,
     setReminderTodoId,
     refreshReminders,
-    clearTodoReminder,
   } = useCardReminders(userId, card.id);
 
   const stats = useMemo(() => computeCardStats(card), [card]);
@@ -143,6 +144,7 @@ export function CardDetailPanel({
           onSelectCard={onSelectCard}
           onChangeParent={(parentId) => onUpdate(card.id, { parentId, position: undefined })}
           onRequestDelete={() => setShowDeleteConfirm(true)}
+          saveAction={saveAction}
         />
 
         <div className="flex-1 overflow-y-auto px-4 py-6 md:px-10 md:py-8">
@@ -170,7 +172,7 @@ export function CardDetailPanel({
               <div role="tablist" aria-label="Розділи картки" className="flex flex-wrap gap-1.5">
                 {([
                   { id: 'content', label: 'Вміст', icon: FileText },
-                  { id: 'todos', label: 'Задачі', icon: CheckSquare },
+                  { id: 'todos', label: card.taskListMode === 'list' ? 'Список' : 'Задачі', icon: CheckSquare },
                   { id: 'attachments', label: 'Вкладення', icon: Paperclip },
                 ] as const).map(({ id, label, icon: Icon }) => (
                   <button key={id} type="button" role="tab" aria-selected={activeTab === id}
@@ -210,6 +212,15 @@ export function CardDetailPanel({
               {activeTab === 'todos' && (
                 <CardTodosSection
                   key={card.id}
+                  listMode={card.taskListMode === 'list'}
+                  onListModeChange={listMode => onUpdate(card.id, { taskListMode: listMode ? 'list' : 'checklist' })}
+                  onClearTodos={() => onUpdate(card.id, { todos: [] })}
+                  onAddMany={texts => onUpdate(card.id, {
+                    todos: [...card.todos, ...texts.map(text => ({ id: createId(), text, isCompleted: false }))],
+                  })}
+                  onAssignAll={assigneeId => onUpdate(card.id, {
+                    todos: card.todos.map(todo => ({ ...todo, assigneeId })),
+                  })}
                   strictOrder={card.strictTaskOrder ?? false}
                   onStrictOrderChange={strictTaskOrder => onUpdate(card.id, { strictTaskOrder })}
                   onReorder={todos => onUpdate(card.id, { todos })}
@@ -225,9 +236,6 @@ export function CardDetailPanel({
                     })
                   }
                   onToggleTodo={(todoId) => {
-                    if (!card.todos.find((todo) => todo.id === todoId)?.isCompleted) {
-                      clearTodoReminder(todoId);
-                    }
                     onUpdate(card.id, {
                       todos: card.todos.map((t) =>
                         t.id === todoId ? { ...t, isCompleted: !t.isCompleted } : t,
@@ -235,7 +243,6 @@ export function CardDetailPanel({
                     });
                   }}
                   onDeleteTodo={(todoId) => {
-                    clearTodoReminder(todoId);
                     onUpdate(card.id, {
                       todos: card.todos.filter((t) => t.id !== todoId),
                     });

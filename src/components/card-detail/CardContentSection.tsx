@@ -1,4 +1,6 @@
-import { Edit3 } from 'lucide-react';
+import { useState } from 'react';
+import { ClearConfirmModal } from './ClearConfirmModal';
+import { Edit3, Trash2 } from 'lucide-react';
 import { useCardContentEditor } from '../../hooks/useCardContentEditor';
 import { sanitizeHtml } from '../../lib/clipboard';
 import { IMAGE_REF_PREFIX } from '../../lib/inlineImages';
@@ -17,14 +19,25 @@ interface CardContentSectionProps {
 }
 
 export function CardContentSection(props: CardContentSectionProps) {
+  const [confirmClear, setConfirmClear] = useState(false);
   const editor = useCardContentEditor(props);
   const { isEditing, draft } = editor;
 
   return (
     <section>
+      {confirmClear && <ClearConfirmModal title="Очистити вміст?"
+        description="Текст буде очищено в чернетці. Зміна застосовується після збереження картки."
+        onCancel={() => setConfirmClear(false)} onConfirm={() => {
+          editor.changeDraft('');
+          props.onSaveMarkdown('');
+          setConfirmClear(false);
+        }} />}
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Вміст сторінки</h4>
         <div className="relative flex flex-wrap items-center gap-2">
+          <button type="button" disabled={!draft && !props.contentHtml} onClick={() => setConfirmClear(true)} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs text-rose-300 hover:bg-rose-500/10 disabled:opacity-40">
+            <Trash2 className="h-4 w-4" /> Очистити
+          </button>
           <InlineImagePicker images={props.images} onSelect={image => editor.insertImage(image)} />
           <ImageInsertButton onFile={file => void editor.insertFile(file)} />
           <PasteTextButton onText={editor.insertText} onFallback={editor.focusEditor} />
@@ -37,7 +50,10 @@ export function CardContentSection(props: CardContentSectionProps) {
       {editor.imageError && <p role="alert" className="text-xs text-rose-400">{editor.imageError}</p>}
       {isEditing ? (
         <textarea ref={editor.contentRef} value={draft} autoFocus rows={12}
-          onChange={event => editor.changeDraft(event.target.value)}
+          onChange={event => {
+            editor.changeDraft(event.target.value);
+            props.onSaveMarkdown(event.target.value);
+          }}
           onBlur={editor.save}
           onPaste={event => {
             const file = Array.from(event.clipboardData.files).find(item => item.type.startsWith('image/'));

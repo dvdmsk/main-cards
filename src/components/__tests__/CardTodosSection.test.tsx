@@ -27,7 +27,7 @@ describe('CardTodosSection', () => {
       />,
     );
 
-    expect(screen.getByText('To-Do задачі (1/2)')).toBeInTheDocument();
+    expect(screen.getByText('Чекліст (1/2)')).toBeInTheDocument();
     expect(screen.getByText('50%')).toBeInTheDocument();
 
     const input = screen.getByPlaceholderText('Додати задачу...');

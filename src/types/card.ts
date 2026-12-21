@@ -51,6 +51,7 @@ export interface CardItem {
   contentHtml: string;
   todos: TodoItem[];
   strictTaskOrder?: boolean;
+  taskListMode?: 'checklist' | 'list';
   links: CardLink[];
   images: CardImage[];
   copiedAt: string; // ISO timestamp

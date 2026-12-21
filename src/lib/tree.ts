@@ -58,6 +58,7 @@ export function getAncestorsPath(cards: CardItem[], cardId: string | null): Card
 }
 
 export function computeCardStats(card: CardItem): TaskStats {
+  if (card.taskListMode === 'list') return { total: 0, completed: 0, remaining: 0, percent: 0 };
   const total = card.todos.length;
   const completed = card.todos.filter((t) => t.isCompleted).length;
   const remaining = total - completed;
@@ -73,6 +74,7 @@ export function computeBranchStats(cards: CardItem[], rootId: string | null): Ta
   let total = 0;
   let completed = 0;
   for (const card of targetCards) {
+    if (card.taskListMode === 'list') continue;
     total += card.todos.length;
     completed += card.todos.filter((t) => t.isCompleted).length;
   }

@@ -19,6 +19,11 @@ export function useCardContentEditor({ contentMarkdown, images, onSaveMarkdown, 
   const latest = useRef(contentMarkdown);
   const lastSaved = useRef(contentMarkdown);
   const imageList = useRef(images);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const editing = useRef(false);
   editing.current = isEditing;
 
@@ -92,9 +97,10 @@ export function useCardContentEditor({ contentMarkdown, images, onSaveMarkdown, 
     const range = selection();
     try {
       const image = { id: createId(), dataUrl: await compressImageToDataUrl(file), name: file.name };
+      if (!mounted.current) return;
       insertImage(image, range, true);
       setImageError('');
-    } catch { setImageError('Не вдалося прочитати зображення.'); }
+    } catch { if (mounted.current) setImageError('Не вдалося прочитати зображення.'); }
   }
 
   return {

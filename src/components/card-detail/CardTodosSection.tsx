@@ -1,7 +1,11 @@
-import { useState } from 'react';
-import { ArrowDown, ArrowUp, Bell, CheckSquare, Plus, Square, X, Zap } from 'lucide-react';
+import { ClearConfirmModal } from './ClearConfirmModal';
+import { useEffect, useRef, useState } from 'react';
+import { Bell, CheckSquare, Plus, Square, X, Zap } from 'lucide-react';
 import type { TaskStats, TodoItem, WorkspaceMember } from '../../types/card';
+import { parseTaskList } from '../../lib/parseTaskList';
+import { PasteTextButton } from '../ui/PasteTextButton';
 import { canCompleteInOrder, moveTodo } from '../../lib/todoOrder';
+import { useTodoDrag } from '../../hooks/useTodoDrag';
 import { TodoOrderHandle } from './TodoOrderHandle';
 import { OptionPicker } from '../ui/OptionPicker';
 import { TaskProgressBar } from '../ui/TaskProgressBar';
@@ -13,6 +17,11 @@ interface CardTodosSectionProps {
   reminderError: string;
   members?: WorkspaceMember[];
   nudgingTodoId?: string | null;
+  listMode?: boolean;
+  onListModeChange?: (listMode: boolean) => void;
+  onAddMany?: (texts: string[]) => void;
+  onClearTodos?: () => void;
+  onAssignAll?: (assigneeId: string | null) => void;
   strictOrder?: boolean;
   onStrictOrderChange?: (strict: boolean) => void;
   onReorder?: (todos: TodoItem[]) => void;
@@ -31,6 +40,11 @@ export function CardTodosSection({
   reminderError,
   members = [],
   nudgingTodoId,
+  listMode = false,
+  onListModeChange,
+  onAddMany,
+  onClearTodos,
+  onAssignAll,
   strictOrder = false,
   onStrictOrderChange,
   onReorder,
@@ -42,47 +56,93 @@ export function CardTodosSection({
   onNudgeTodo,
 }: CardTodosSectionProps) {
   const [newTodoText, setNewTodoText] = useState('');
-  const strict = strictOrder;
-  const [dragTarget, setDragTarget] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const strict = strictOrder && !listMode;
+  const [pasteHint, setPasteHint] = useState('');
+  function importList(text: string, html = '') {
+    const items = parseTaskList(text, html);
+    if (!items.length || !onAddMany) return false;
+    onAddMany(items);
+    setPasteHint(`Додано елементів: ${items.length}`);
+    return true;
+  }
+  const pasteListRef = useRef(importList);
+  pasteListRef.current = importList;
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target;
+      if (!(target === document.body || (target instanceof Element && target.closest('[role="tab"]')))) return;
+      if (pasteListRef.current(event.clipboardData?.getData('text/plain') ?? '',
+        event.clipboardData?.getData('text/html') ?? '')) event.preventDefault();
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, []);
   const isShared = members.length > 1;
   function move(from: string, to: string) {
     const next = moveTodo(todos, from, to);
     if (next !== todos) onReorder?.(next);
   }
 
+  const drag = useTodoDrag(move);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const text = newTodoText.trim();
     if (!text) return;
-    onAddTodo(text);
+    if (!importList(text)) onAddTodo(text);
     setNewTodoText('');
   };
 
   return (
-    <section className="rounded-2xl border border-[#262d3d] bg-[#121620] p-4">
-      <div className="mb-2.5 flex items-center justify-between">
+    <section className="rounded-2xl border border-[#262d3d] bg-[#121620] p-4"
+      onPaste={event => {
+        const text = event.clipboardData.getData('text/plain');
+        const html = event.clipboardData.getData('text/html');
+        if (importList(text, html)) event.preventDefault();
+      }}>
+      {confirmClear && <ClearConfirmModal title="Очистити задачі?"
+        description="Усі задачі цієї картки буде очищено в чернетці. Зміна застосовується після збереження."
+        onCancel={() => setConfirmClear(false)} onConfirm={() => { onClearTodos?.(); setConfirmClear(false); }} />}
+      <div className="mb-3 flex min-h-9 items-center justify-between gap-2">
         <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-          To-Do задачі ({stats.completed}/{stats.total})
+          {listMode ? `Список (${todos.length})` : `Чекліст (${stats.completed}/${stats.total})`}
         </h4>
-        {stats.total > 0 && (
-          <span className="text-xs font-semibold text-emerald-400">{stats.percent}%</span>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          <span className={`w-9 text-right text-xs font-semibold text-emerald-400 ${listMode || !stats.total ? 'invisible' : ''}`}>{stats.percent}%</span>
+          <PasteTextButton onText={text => { if (!importList(text)) setNewTodoText(text); }}
+            onFallback={() => setPasteHint('Встав список у поле нижче через Ctrl+V або команду «Вставити».')} />
+        </div>
       </div>
 
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+      {onListModeChange && (
+        <div className="inline-flex h-10 shrink-0 items-center rounded-xl border border-[#343d50] bg-[#10141d] p-1">
+          {([false, true] as const).map(mode => (
+            <button key={String(mode)} type="button" aria-pressed={listMode === mode}
+              onClick={() => onListModeChange(mode)}
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium ${listMode === mode ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`}>
+              {mode ? 'Список' : 'Чекліст'}
+            </button>
+          ))}
+        </div>
+      )}
       {onStrictOrderChange && (
-        <button type="button" role="switch" aria-checked={strict} onClick={() => onStrictOrderChange(!strict)}
-          className={`mb-3 inline-flex min-h-10 cursor-pointer items-center gap-2.5 rounded-xl border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 ${strict
+        <button type="button" role="switch" aria-checked={strict} disabled={listMode} onClick={() => onStrictOrderChange(!strict)}
+          className={`inline-flex h-10 shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 items-center gap-2.5 rounded-xl border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 ${strict
             ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-200'
             : 'border-[#343d50] bg-[#161b26] text-slate-300 hover:border-indigo-500/50'}`}>
-          <span aria-hidden="true" className={`relative h-5 w-9 rounded-full transition-colors ${strict ? 'bg-indigo-500' : 'bg-slate-600'}`}>
-            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${strict ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
+          <span aria-hidden="true" className={`relative block h-5 w-9 shrink-0 rounded-full transition-colors ${strict ? 'bg-indigo-500' : 'bg-slate-600'}`}>
+            <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${strict ? 'translate-x-4' : 'translate-x-0'}`} />
           </span>
           Строгий порядок
         </button>
       )}
 
-      {stats.total > 0 && <TaskProgressBar percent={stats.percent} className="mb-3 h-1.5 w-full" />}
+      </div>
+      <div className={listMode || !stats.total ? 'invisible' : ''} aria-hidden={listMode || !stats.total}>
+        <TaskProgressBar percent={stats.percent} className="mb-3 h-1.5 w-full" />
+      </div>
 
       {reminderError && (
         <p role="alert" className="text-xs text-rose-400">
@@ -90,34 +150,45 @@ export function CardTodosSection({
         </p>
       )}
 
-      <div className="space-y-1.5">
+      {isShared && onAssignAll && todos.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-slate-400">Масове призначення</span>
+          <OptionPicker label="Призначити всім елементам" value="__choose"
+            onChange={value => onAssignAll(value === '__none' ? null : value)}
+            options={[{ value: '__choose', label: 'Обрати виконавця' }, { value: '__none', label: 'Без виконавця' },
+              ...members.map(member => ({ value: member.uid, label: member.displayName, avatar: member.photoURL, person: true }))]}
+          />
+        </div>
+      )}
+
+      <div data-todo-list className="space-y-1.5">
         {todos.map((todo, index) => (
           <div
             key={todo.id}
             data-todo-id={todo.id}
-            className={`flex flex-wrap items-center gap-2 rounded-lg border bg-[#161b26] px-3 py-2 text-xs transition-colors ${dragging && dragTarget === todo.id ? 'border-indigo-400' : 'border-[#262d3d]/70 hover:border-[#364056]'}`}
+            style={drag.rowStyle(todo.id)}
+            className={`flex flex-wrap items-center gap-2 rounded-lg border bg-[#161b26] px-3 py-2 text-xs transition-colors ${drag.draggingId === todo.id ? 'border-indigo-400' : 'border-[#262d3d]/70 hover:border-[#364056]'}`}
           >
             {onReorder && (
               <>
-                <TodoOrderHandle id={todo.id} onMove={move} onTarget={target => { setDragTarget(target); setDragging(target !== null); }} />
+                <TodoOrderHandle onStart={drag.start} onMove={drag.move} onFinish={drag.finish} />
                 <span className="text-slate-400">{index + 1}.</span>
-                <div className="flex">
-                  <button type="button" aria-label="Перемістити вгору" disabled={index === 0}
-                    onClick={() => move(todo.id, todos[index - 1].id)}
-                    className="p-1 text-slate-400 disabled:opacity-25"><ArrowUp className="h-4 w-4" /></button>
-                  <button type="button" aria-label="Перемістити вниз" disabled={index === todos.length - 1}
-                    onClick={() => move(todo.id, todos[index + 1].id)}
-                    className="p-1 text-slate-400 disabled:opacity-25"><ArrowDown className="h-4 w-4" /></button>
-                </div>
               </>
             )}
+            {listMode ? (
+              <>
+                <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center text-slate-500">•</span>
+                <span className="min-w-0 flex-1 text-slate-200">{todo.text}</span>
+              </>
+            ) : (
+            <>
             <button
               type="button"
               aria-label={todo.isCompleted ? 'Позначити невиконаною' : 'Позначити виконаною'}
               disabled={strict && !todo.isCompleted && !canCompleteInOrder(todos, todo.id)}
               title={strict && !todo.isCompleted && !canCompleteInOrder(todos, todo.id) ? 'Спочатку виконай попередню задачу' : undefined}
               onClick={() => onToggleTodo(todo.id)}
-              className="disabled:opacity-35 shrink-0 text-slate-400 transition-colors hover:text-emerald-400"
+              className="flex h-5 w-5 shrink-0 items-center justify-center disabled:opacity-35 text-slate-400 transition-colors hover:text-emerald-400"
             >
               {todo.isCompleted ? (
                 <CheckSquare className="h-4 w-4 text-emerald-400" />
@@ -135,6 +206,8 @@ export function CardTodosSection({
             >
               {todo.text}
             </span>
+            </>
+            )}
             {isShared && onAssignTodo && (
               <OptionPicker label="Виконавець задачі" value={todo.assigneeId ?? ''}
                 onChange={value => onAssignTodo(todo.id, value || null)}
@@ -161,11 +234,10 @@ export function CardTodosSection({
                 aria-label="Запланувати нагадування"
                 onClick={() => onOpenReminder(todo.id)}
                 className={
-                  'inline-flex h-9 shrink-0 items-center justify-center rounded-lg ' + (strict ? 'px-2 ' : 'w-9 ') + (reminders[todo.id] ? 'bg-amber-500/10 text-amber-400' : 'text-slate-400 hover:bg-[#262d3d] hover:text-indigo-300')
+                  'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ' + (reminders[todo.id] ? 'bg-amber-500/10 text-amber-400' : 'text-slate-400 hover:bg-[#262d3d] hover:text-indigo-300')
                 }
               >
                 <Bell className="h-5 w-5" />
-                {strict && <span className="ml-1 text-xs">Час</span>}
               </button>
             )}
             {reminders[todo.id] && !todo.isCompleted && (
@@ -186,12 +258,18 @@ export function CardTodosSection({
         ))}
       </div>
 
+      {pasteHint && <p role="status" className="mt-2 text-xs text-emerald-400">{pasteHint}</p>}
+      {onClearTodos && todos.length > 0 && (
+        <button type="button" onClick={() => setConfirmClear(true)} className="mt-3 rounded-lg px-2 py-1.5 text-xs text-rose-300 hover:bg-rose-500/10">
+          Очистити задачі
+        </button>
+      )}
       <form onSubmit={handleSubmit} className="mt-2.5 flex gap-1.5">
         <input
           type="text"
           value={newTodoText}
           onChange={(e) => setNewTodoText(e.target.value)}
-          placeholder="Додати задачу..."
+          placeholder={listMode ? "Додати елемент..." : "Додати задачу..."}
           className="h-9 min-w-0 flex-1 rounded-lg border border-[#262d3d] bg-[#161b26] px-3 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-indigo-500/60"
         />
         <button

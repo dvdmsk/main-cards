@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, Copy, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Copy, Save, Trash2, X } from 'lucide-react';
 import { OptionPicker } from '../ui/OptionPicker';
 import type { CardItem } from '../../types/card';
 
@@ -12,6 +12,7 @@ interface CardDetailHeaderProps {
   onSelectCard: (id: string) => void;
   onChangeParent: (parentId: string | null) => void;
   onRequestDelete: () => void;
+  saveAction?: { dirty: boolean; saving: boolean; onSave: () => void };
 }
 
 export function CardDetailHeader({
@@ -23,6 +24,7 @@ export function CardDetailHeader({
   onSelectCard,
   onChangeParent,
   onRequestDelete,
+  saveAction,
 }: CardDetailHeaderProps) {
   const [copiedFlag, setCopiedFlag] = useState(false);
 
@@ -110,6 +112,14 @@ export function CardDetailHeader({
           <span className="hidden sm:inline">Видалити карточку</span>
         </button>
 
+        {saveAction && (
+          <button type="button" onClick={saveAction.onSave} disabled={!saveAction.dirty || saveAction.saving}
+            aria-label="Зберегти"
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-emerald-800 disabled:text-emerald-200">
+            <Save className="h-3.5 w-3.5" />
+            <span>{saveAction.saving ? 'Збереження…' : 'Зберегти'}</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onClose}

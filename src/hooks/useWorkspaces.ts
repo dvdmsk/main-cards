@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { db, isFirebaseConfigured } from '../lib/firebase';
+import { auth, db, isFirebaseConfigured } from '../lib/firebase';
 import {
   acceptWorkspaceInvite,
   createDefaultWorkspace,
@@ -43,11 +43,14 @@ export function useWorkspaces(member: WorkspaceMember | null) {
     const currentMember = memberRef.current;
     let active = true;
     let unsub: (() => void) | undefined;
+    let refreshedToken = false;
     setLoading(true);
 
     void migrateLegacyUserData(db, currentMember)
       .catch(() => undefined)
       .finally(() => {
+        if (!active || !db) return;
+        const subscribe = () => {
         if (!active || !db) return;
         unsub = subscribeCloudWorkspaces(
           db,
@@ -73,6 +76,21 @@ export function useWorkspaces(member: WorkspaceMember | null) {
           (cause) => {
             console.error('Workspaces load error:', cause);
             const code = typeof cause === 'object' && cause && 'code' in cause ? String(cause.code) : '';
+            if (code === 'permission-denied' && !refreshedToken && auth?.currentUser?.uid === userId) {
+              refreshedToken = true;
+              const currentUser = auth.currentUser;
+              void currentUser.getIdToken(true).then(() => {
+                if (!active || auth?.currentUser?.uid !== userId) return;
+                unsub?.();
+                subscribe();
+              }).catch(() => {
+                if (active) {
+                  setError('Не вдалося оновити сесію. Увійди знову.');
+                  setLoading(false);
+                }
+              });
+              return;
+            }
             setError(
               code === 'permission-denied'
                 ? 'Немає доступу до колекції workspaces у Firestore. Опублікуй оновлений файл firestore.rules у Firebase Console.'
@@ -81,6 +99,8 @@ export function useWorkspaces(member: WorkspaceMember | null) {
             setLoading(false);
           },
         );
+        };
+        subscribe();
       });
 
     return () => {

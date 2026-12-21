@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+import { RefreshAppButton } from './RefreshAppButton';
 import {
   Bell,
   ClipboardPaste,
@@ -42,6 +44,21 @@ export function TopBar({
   onSignIn,
   onLogout,
 }: TopBarProps) {
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!accountOpen) return;
+    const close = (event: PointerEvent) => {
+      if (!accountRef.current?.contains(event.target as Node)) setAccountOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setAccountOpen(false); };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [accountOpen]);
   return (
     <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[#262d3d] bg-[#0d1017] px-3 md:px-4">
       <div className="flex items-center gap-2.5">
@@ -118,17 +135,20 @@ export function TopBar({
               >
                 <Bell className="h-4 w-4" />
               </button>
-              {user.photoURL ? (
-                <img
-                  src={user.photoURL}
-                  alt={user.displayName ?? 'Профіль'}
-                  className="h-7 w-7 rounded-full border border-[#262d3d] object-cover"
-                />
-              ) : (
-                <div className="flex h-7 w-7 items-center justify-center rounded-full border border-[#262d3d] bg-[#161b26] text-slate-300">
-                  <UserIcon className="h-3.5 w-3.5" />
-                </div>
-              )}
+              <div ref={accountRef} className="relative">
+                <button type="button" aria-label="Меню акаунта" aria-expanded={accountOpen}
+                  onClick={() => setAccountOpen(open => !open)}
+                  className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-[#343d50] bg-[#161b26] text-slate-300 hover:border-indigo-400">
+                  {user.photoURL
+                    ? <img src={user.photoURL} alt="" className="h-full w-full object-cover" />
+                    : <UserIcon className="h-4 w-4" />}
+                </button>
+                {accountOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-[#343d50] bg-[#161b26] p-1.5 shadow-xl">
+                    <RefreshAppButton menuItem />
+                  </div>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={onLogout}

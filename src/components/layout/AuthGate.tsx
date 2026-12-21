@@ -1,4 +1,5 @@
 import { GitFork } from 'lucide-react';
+import { RefreshAppButton } from './RefreshAppButton';
 
 interface AuthGateProps {
   onSignIn: () => void;
@@ -27,6 +28,8 @@ export function AuthGate({ onSignIn, signingIn, error }: AuthGateProps) {
         >
           {signingIn ? 'Вхід через Google…' : 'Увійти через Google'}
         </button>
+
+        <RefreshAppButton disabled={signingIn} />
 
         {error && (
           <p

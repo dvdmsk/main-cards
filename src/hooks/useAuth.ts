@@ -26,6 +26,9 @@ function consumeRedirectFlag() {
 }
 
 function authMessage(error: unknown) {
+  if (error instanceof Error && /missing initial state/i.test(error.message)) {
+    return 'Не вдалося відновити сесію входу Google. Онови застосунок і спробуй увійти у звичайній вкладці браузера.';
+  }
   if (error instanceof Error && error.name !== 'SecurityError') return error.message;
   return 'Не вдалося увійти через Google. Перевір, чи дозволено зберігати дані сайту в браузері.';
 }
@@ -98,20 +101,17 @@ export function useAuth() {
     setAuthError(null);
     setSigningIn(true);
     try {
-      // A same-origin handler works even when third-party storage is blocked.
-      if (`https://${auth.config.authDomain}` !== window.location.origin) {
-        try {
-          await signInWithPopup(auth, googleProvider);
-          return;
-        } catch (err) {
-          const code = (err as { code?: string })?.code;
-          if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
-          if (code !== 'auth/popup-blocked' && code !== 'auth/operation-not-supported-in-this-environment') {
-            throw err;
-          }
-        }
+      // Prefer the popup on all origins. Redirects depend on browser session state.
+      try {
+        await signInWithPopup(auth, googleProvider);
+        return;
+      } catch (err) {
+        const code = (err as { code?: string })?.code;
+        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+        if (code !== 'auth/popup-blocked' && code !== 'auth/operation-not-supported-in-this-environment') throw err;
       }
 
+      // Redirect is available only with working session storage.
       sessionStorage.setItem(redirectKey, '1');
       await signInWithRedirect(auth, googleProvider);
     } catch (err) {

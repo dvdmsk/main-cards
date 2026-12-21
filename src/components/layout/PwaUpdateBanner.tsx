@@ -15,11 +15,32 @@ export function PwaUpdateBanner() {
         }
       };
       document.addEventListener('visibilitychange', checkUpdate);
+      window.addEventListener('focus', checkUpdate);
+      window.addEventListener('online', checkUpdate);
       setInterval(() => {
         registration.update().catch(() => undefined);
-      }, 30 * 60 * 1000);
+      }, 5 * 60 * 1000);
     },
   });
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    let hadController = Boolean(navigator.serviceWorker.controller);
+    let reloading = false;
+    const onControllerChange = () => {
+      if (!hadController) {
+        hadController = true;
+        return;
+      }
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    return () => {
+      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

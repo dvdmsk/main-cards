@@ -97,3 +97,20 @@
 .markdown-card th {
   background: #1f2635;
 }
+
+/* Disabled actions share a neutral appearance throughout the app. */
+button:disabled {
+  background-color: #161b26;
+  border-color: #343d50;
+  color: #718096;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+button[role="switch"]:disabled > span {
+  background-color: #343d50;
+}
+
+button[role="switch"]:disabled > span > span {
+  background-color: #94a3b8;
+}

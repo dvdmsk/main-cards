@@ -115,7 +115,7 @@ export function CardDetailHeader({
         {saveAction && (
           <button type="button" onClick={saveAction.onSave} disabled={!saveAction.dirty || saveAction.saving}
             aria-label="Зберегти"
-            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-emerald-800 disabled:text-emerald-200">
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 text-xs font-semibold text-white transition-colors enabled:hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-[#161b26] disabled:text-slate-500">
             <Save className="h-3.5 w-3.5" />
             <span>{saveAction.saving ? 'Збереження…' : 'Зберегти'}</span>
           </button>

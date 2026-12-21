@@ -107,7 +107,7 @@ function CardDraftSession(props: CardDetailModalProps) {
           {error && <p role="alert" className="mr-auto text-xs text-rose-300">{error}</p>}
           <span className="mr-auto text-xs text-slate-400">{dirty ? 'Є незбережені зміни' : 'Усі зміни збережено'}</span>
           {dirty && <button type="button" disabled={saving} onClick={() => { setPatch({}); setRevision(value => value + 1); setError(''); }}
-            className="rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-[#262d3d]">Очистити зміни</button>}
+            className="rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-[#262d3d]">Відмінити зміни</button>}
 
         </div>}
       </div>
@@ -120,7 +120,7 @@ function CardDraftSession(props: CardDetailModalProps) {
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <button type="button" onClick={() => setPending(null)} disabled={saving} className="px-3 py-2 text-sm">Скасувати</button>
               <button type="button" disabled={saving} onClick={() => { const action = pending; setPatch({}); setRevision(value => value + 1); setPending(null); action(); }}
-                className="rounded-lg px-3 py-2 text-sm text-rose-300">Відкинути</button>
+                className="rounded-lg px-3 py-2 text-sm text-rose-300">Відмінити зміни</button>
               <button type="button" disabled={saving} onClick={() => void save(pending)}
                 className="rounded-lg bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500">Зберегти</button>
             </div>

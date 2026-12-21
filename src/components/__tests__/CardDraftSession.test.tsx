@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { CardItem } from '../../types/card';
@@ -50,7 +50,7 @@ describe('card draft', () => {
     await user.click(screen.getByText('Текст'));
     await user.click(screen.getByText('Закрити'));
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
-    await user.click(screen.getByText('Відкинути'));
+    await user.click(within(screen.getByRole('alertdialog')).getByText('Відмінити зміни'));
     expect(onClose).toHaveBeenCalledOnce();
     expect(onUpdate).not.toHaveBeenCalled();
   });

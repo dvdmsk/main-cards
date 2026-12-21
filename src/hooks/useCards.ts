@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { db, isFirebaseConfigured } from '../lib/firebase';
 import {
   createCloudCard,
   deleteCloudCardIds,
   loadLocalCards,
+  loadCloudWorkspaceCards,
   reparentAndDeleteCloudCard,
   resetCloudCardPositions,
   saveLocalCards,
@@ -15,14 +16,26 @@ import { createId, getSubtreeIds } from '../lib/tree';
 import { DEFAULT_WORKSPACE_ID } from './useWorkspaces';
 import type { CardImage, CardItem, CardPosition } from '../types/card';
 
-export function useCards(userId: string | null, workspaceIds: string[] = []) {
+export function useCards(userId: string | null, workspaceIds: string[] = [], activeWorkspaceId?: string) {
   const useCloud = isFirebaseConfigured && Boolean(db) && Boolean(userId);
   const [cards, setCards] = useState<CardItem[]>(() =>
     isFirebaseConfigured ? [] : loadLocalCards(DEFAULT_WORKSPACE_ID),
   );
   const [loading, setLoading] = useState<boolean>(isFirebaseConfigured);
 
-  const workspaceIdsKey = useMemo(() => [...workspaceIds].sort().join(','), [workspaceIds]);
+  // Keep up to three recently opened workspaces live. Switching between them
+  // does not recreate listeners or fetch their documents again.
+  const cache = useRef(new Map<string, { cards: CardItem[]; unsubscribe: () => void }>());
+  const workspaceKey = [...workspaceIds].sort().join(',');
+  const allowedIds = useRef(new Set(workspaceIds));
+  allowedIds.current = new Set(workspaceIds);
+  useEffect(() => {
+    const entries = cache.current;
+    return () => {
+      for (const entry of entries.values()) entry.unsubscribe();
+      entries.clear();
+    };
+  }, [userId, useCloud]);
 
   useEffect(() => {
     if (!useCloud || !db || !userId) {
@@ -30,25 +43,44 @@ export function useCards(userId: string | null, workspaceIds: string[] = []) {
       setLoading(false);
       return;
     }
-
-    const ids = workspaceIdsKey ? workspaceIdsKey.split(',') : [];
-    if (ids.length === 0) {
-      setCards([]);
+    const entries = cache.current;
+    for (const [id, entry] of entries) {
+      if (!allowedIds.current.has(id)) { entry.unsubscribe(); entries.delete(id); }
+    }
+    const publish = () => setCards([...entries.values()].flatMap((entry) => entry.cards));
+    if (!activeWorkspaceId || !allowedIds.current.has(activeWorkspaceId)) {
+      publish();
       setLoading(false);
       return;
     }
-
+    const cached = entries.get(activeWorkspaceId);
+    if (cached) {
+      entries.delete(activeWorkspaceId);
+      entries.set(activeWorkspaceId, cached);
+      publish();
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    return subscribeWorkspacesCards(
-      db,
-      ids,
-      (next) => {
-        setCards(next);
-        setLoading(false);
-      },
-      () => setLoading(false),
-    );
-  }, [useCloud, userId, workspaceIdsKey]);
+    const entry = { cards: [] as CardItem[], unsubscribe: () => {} };
+    entries.set(activeWorkspaceId, entry);
+    entry.unsubscribe = subscribeWorkspacesCards(db, [activeWorkspaceId], (next) => {
+      entry.cards = next;
+      publish();
+      setLoading(false);
+    }, () => {
+      entries.delete(activeWorkspaceId);
+      publish();
+      setLoading(false);
+    });
+    while (entries.size > 3) {
+      const oldest = entries.keys().next().value;
+      if (!oldest || oldest === activeWorkspaceId) break;
+      entries.get(oldest)?.unsubscribe();
+      entries.delete(oldest);
+    }
+    publish();
+  }, [useCloud, userId, activeWorkspaceId, workspaceKey]);
 
   const persistLocal = useCallback((updater: (prev: CardItem[]) => CardItem[]) => {
     setCards((prev) => {
@@ -180,12 +212,16 @@ export function useCards(userId: string | null, workspaceIds: string[] = []) {
 
   const deleteWorkspaceCards = useCallback(
     async (workspaceId: string) => {
-      const ids = cards.filter((card) => card.workspaceId === workspaceId).map((card) => card.id);
+      const workspaceCards = useCloud && db && userId
+        ? await loadCloudWorkspaceCards(db, workspaceId)
+        : cards.filter((card) => card.workspaceId === workspaceId);
+      const ids = workspaceCards.map((card) => card.id);
       if (useCloud && db && userId) {
         await deleteCloudCardIds(db, workspaceId, ids);
       } else {
         persistLocal((previous) => previous.filter((card) => card.workspaceId !== workspaceId));
       }
+      return ids;
     },
     [cards, persistLocal, useCloud, userId],
   );

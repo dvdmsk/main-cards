@@ -95,6 +95,10 @@ export async function registerPush(userId: string) {
   await pushRequest('/subscriptions', 'POST', subscription.toJSON());
 }
 
+const reminderCache = new Map<string, { expires: number; value: Promise<Record<string, number>> }>();
+function reminderCacheKey(cardId: string) { return (auth?.currentUser?.uid ?? '') + ':' + cardId; }
+function invalidateReminders(cardId: string) { reminderCache.delete(reminderCacheKey(cardId)); }
+
 export async function saveReminder(
   userId: string,
   cardId: string,
@@ -137,18 +141,30 @@ export async function sendNudge(
 export async function removeReminder(userId: string, cardId: string, todoId: string) {
   if (auth?.currentUser?.uid !== userId) return;
   await pushRequest('/reminders/' + encodeURIComponent(cardId) + '/' + encodeURIComponent(todoId), 'DELETE');
+  invalidateReminders(cardId);
 }
 
 export async function removeCardReminders(cardId: string) {
   if (import.meta.env.VITE_PUSH_API_URL && auth?.currentUser) {
     await pushRequest('/reminders/' + encodeURIComponent(cardId), 'DELETE');
+    invalidateReminders(cardId);
   }
 }
 
-export async function loadReminders(cardId: string): Promise<Record<string, number>> {
-  const result = await pushRequest('/reminders/' + encodeURIComponent(cardId));
-  return Object.fromEntries((result.reminders as { todo_id: string; due_at: number }[])
-    .map((item) => [item.todo_id, item.due_at]));
+export function loadReminders(cardId: string): Promise<Record<string, number>> {
+  const key = reminderCacheKey(cardId);
+  const cached = reminderCache.get(key);
+  if (cached && cached.expires > Date.now()) return cached.value;
+  const value = pushRequest('/reminders/' + encodeURIComponent(cardId)).then((result) =>
+    Object.fromEntries((result.reminders as { todo_id: string; due_at: number }[])
+      .map((item) => [item.todo_id, item.due_at])),
+  ).catch((error: unknown) => {
+    if (reminderCache.get(key)?.value === value) reminderCache.delete(key);
+    throw error;
+  });
+  if (reminderCache.size >= 100) reminderCache.delete(reminderCache.keys().next().value!);
+  reminderCache.set(key, { expires: Date.now() + 60000, value });
+  return value;
 }
 
 export function localDateTime(timestamp: number) {
@@ -159,6 +175,7 @@ export function localDateTime(timestamp: number) {
 }
 
 export async function unregisterPush(userId: string) {
+  reminderCache.clear();
   if (auth?.currentUser?.uid !== userId || !('serviceWorker' in navigator)) return;
   const registration = await Promise.race([
     navigator.serviceWorker.ready,

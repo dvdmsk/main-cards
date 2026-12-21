@@ -79,7 +79,8 @@ export function MindCardsShell({
     deleteCard,
     deleteWorkspaceCards,
     resetPositions,
-  } = useCards(user?.uid ?? null, workspaceIds);
+  } = useCards(user?.uid ?? null, workspaceIds,
+    workspaces.find((w) => w.id === session.activeWorkspaceId)?.id ?? workspaces[0]?.id);
 
   const handleJoinedInvite = useCallback(
     (workspaceId: string, workspaceName: string) => {

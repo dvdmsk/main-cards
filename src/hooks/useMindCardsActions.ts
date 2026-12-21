@@ -18,7 +18,7 @@ interface UseMindCardsActionsOptions {
   deleteWorkspace: (id: string) => Promise<void>;
   updateCard: (id: string, patch: Partial<CardItem>) => Promise<void>;
   deleteCard: (id: string, mode: 'subtree' | 'reparent') => Promise<void>;
-  deleteWorkspaceCards: (workspaceId: string) => Promise<void>;
+  deleteWorkspaceCards: (workspaceId: string) => Promise<string[]>;
   showToast: (msg: string) => void;
 }
 
@@ -85,9 +85,9 @@ export function useMindCardsActions({
       let remaining = workspaces.find((workspace) => workspace.id !== wsId);
       try {
         if (!remaining) remaining = await addWorkspace('Основний простір');
-        await deleteWorkspaceCards(wsId);
+        const removedIds = await deleteWorkspaceCards(wsId);
         await Promise.all(
-          cards.filter((card) => card.workspaceId === wsId).map((card) => removeCardReminders(card.id)),
+          removedIds.map((id) => removeCardReminders(id)),
         ).catch(() => showToast('Не вдалося скасувати частину нагадувань'));
         await deleteWorkspace(wsId);
       } catch {
@@ -99,7 +99,7 @@ export function useMindCardsActions({
       }
       showToast('Простір видалено');
     },
-    [addWorkspace, cards, currentWorkspaceId, deleteWorkspace, deleteWorkspaceCards, selectWorkspace, showToast, workspaces],
+    [addWorkspace, currentWorkspaceId, deleteWorkspace, deleteWorkspaceCards, selectWorkspace, showToast, workspaces],
   );
 
   const handleConnectCards = useCallback(

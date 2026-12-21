@@ -3,6 +3,7 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  getDocs,
   onSnapshot,
   setDoc,
   updateDoc,
@@ -75,6 +76,11 @@ export function subscribeWorkspacesCards(
   return () => {
     for (const unsub of unsubs) unsub();
   };
+}
+
+export async function loadCloudWorkspaceCards(db: Firestore, workspaceId: string): Promise<CardItem[]> {
+  const snapshot = await getDocs(collection(db, 'workspaces', workspaceId, 'cards'));
+  return snapshot.docs.map((d) => normalizeCard({ ...d.data(), workspaceId }, d.id, workspaceId));
 }
 
 export async function createCloudCard(db: Firestore, card: CardItem): Promise<void> {

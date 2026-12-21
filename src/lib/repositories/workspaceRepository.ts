@@ -154,7 +154,9 @@ export async function removeCloudWorkspaceMember(
  * One-time migration of legacy `/users/{uid}/workspaces` & `/users/{uid}/cards` into
  * top-level `/workspaces/{id}/cards/{cardId}` so existing users keep all data.
  */
-export async function migrateLegacyUserData(
+const migrationsInFlight = new Map<string, Promise<void>>();
+
+async function runLegacyMigration(
   db: Firestore,
   member: WorkspaceMember,
 ): Promise<void> {
@@ -246,4 +248,12 @@ export async function migrateLegacyUserData(
   }
 
   localStorage?.setItem(migrationFlagKey, '1');
+}
+
+export function migrateLegacyUserData(db: Firestore, member: WorkspaceMember): Promise<void> {
+  const existing = migrationsInFlight.get(member.uid);
+  if (existing) return existing;
+  const migration = runLegacyMigration(db, member).finally(() => migrationsInFlight.delete(member.uid));
+  migrationsInFlight.set(member.uid, migration);
+  return migration;
 }

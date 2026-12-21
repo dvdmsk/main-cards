@@ -1,4 +1,4 @@
-import { FolderPlus, List, Network, Users } from 'lucide-react';
+import { FolderPlus, List, Network } from 'lucide-react';
 import type { MobileViewMode, Workspace } from '../../types/card';
 import { WorkspacePicker } from './WorkspacePicker';
 
@@ -36,15 +36,6 @@ export function MobileWorkspaceBar({
           onDelete={onDeleteWorkspace}
           onManageMembers={onManageMembers}
         />
-        <button
-          type="button"
-          onClick={() => onManageMembers(selectedWorkspaceId)}
-          title="Спільний доступ"
-          aria-label="Спільний доступ"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#262d3d] bg-[#161b26] text-slate-300"
-        >
-          <Users className="h-3.5 w-3.5" />
-        </button>
         <button
           type="button"
           onClick={() => {

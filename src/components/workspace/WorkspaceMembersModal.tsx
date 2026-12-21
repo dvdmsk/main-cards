@@ -30,15 +30,32 @@ export function WorkspaceMembersModal({
     try {
       const link = await onCreateInviteLink(workspace.id);
       setInviteUrl(link);
-      await navigator.clipboard?.writeText(link).catch(() => undefined);
-      setCopied(true);
-      onToast('Інвайт-посилання скопійовано');
-      setTimeout(() => setCopied(false), 2200);
+      try {
+        await navigator.clipboard.writeText(link);
+        setCopied(true);
+        onToast('Інвайт-посилання скопійовано');
+        setTimeout(() => setCopied(false), 2200);
+      } catch {
+        setCopied(false);
+        onToast('Посилання створено — натисни «Копіювати» нижче');
+      }
     } catch (cause) {
       onToast(cause instanceof Error ? cause.message : 'Не вдалося створити посилання');
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleCopyExisting = () => {
+    if (!inviteUrl) return;
+    void navigator.clipboard
+      ?.writeText(inviteUrl)
+      .then(() => {
+        setCopied(true);
+        onToast('Інвайт-посилання скопійовано');
+        setTimeout(() => setCopied(false), 2200);
+      })
+      .catch(() => onToast('Виділи посилання та скопіюй вручну'));
   };
 
   const handleRemove = async (memberUid: string) => {
@@ -96,13 +113,22 @@ export function WorkspaceMembersModal({
         </button>
 
         {inviteUrl && (
-          <input
-            readOnly
-            value={inviteUrl}
-            onFocus={(e) => e.currentTarget.select()}
-            aria-label="Інвайт-посилання"
-            className="w-full rounded-lg border border-[#262d3d] bg-[#0f131b] px-3 py-2 text-xs text-slate-300 outline-none"
-          />
+          <div className="flex gap-1.5">
+            <input
+              readOnly
+              value={inviteUrl}
+              onFocus={(e) => e.currentTarget.select()}
+              aria-label="Інвайт-посилання"
+              className="min-w-0 flex-1 rounded-lg border border-[#262d3d] bg-[#0f131b] px-3 py-2 text-xs text-slate-300 outline-none"
+            />
+            <button
+              type="button"
+              onClick={handleCopyExisting}
+              className="shrink-0 rounded-lg border border-[#262d3d] bg-[#1f2635] px-3 py-2 text-xs font-medium text-slate-200 hover:border-indigo-500/50 hover:text-white"
+            >
+              Копіювати
+            </button>
+          </div>
         )}
       </div>
 

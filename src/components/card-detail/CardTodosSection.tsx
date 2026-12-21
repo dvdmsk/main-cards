@@ -2,7 +2,7 @@ import { ClearConfirmModal } from './ClearConfirmModal';
 import { useEffect, useRef, useState } from 'react';
 import { Bell, CheckSquare, Plus, Square, X, Zap } from 'lucide-react';
 import type { TaskStats, TodoItem, WorkspaceMember } from '../../types/card';
-import { parseTaskList } from '../../lib/parseTaskList';
+import { parseTaskList, plainTaskText } from '../../lib/parseTaskList';
 import { PasteTextButton } from '../ui/PasteTextButton';
 import { canCompleteInOrder, moveTodo } from '../../lib/todoOrder';
 import { useTodoDrag } from '../../hooks/useTodoDrag';
@@ -90,7 +90,7 @@ export function CardTodosSection({
     e.preventDefault();
     const text = newTodoText.trim();
     if (!text) return;
-    if (!importList(text)) onAddTodo(text);
+    if (!importList(text)) onAddTodo(plainTaskText(text));
     setNewTodoText('');
   };
 
@@ -178,7 +178,7 @@ export function CardTodosSection({
             {listMode ? (
               <>
                 <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center text-slate-500">•</span>
-                <span className="min-w-0 flex-1 text-slate-200">{todo.text}</span>
+                <span className="min-w-0 flex-1 text-slate-200">{plainTaskText(todo.text)}</span>
               </>
             ) : (
             <>
@@ -204,7 +204,7 @@ export function CardTodosSection({
                 todo.isCompleted ? 'text-slate-500 line-through' : 'text-slate-200'
               }`}
             >
-              {todo.text}
+              {plainTaskText(todo.text)}
             </span>
             </>
             )}

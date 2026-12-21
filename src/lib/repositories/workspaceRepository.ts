@@ -149,6 +149,7 @@ export async function acceptWorkspaceInvite(
   await updateDoc(doc(db, 'workspaces', data.workspaceId), {
     memberIds: arrayUnion(member.uid),
     [`members.${member.uid}`]: member,
+    joinCode: code,
   });
   return {
     workspaceId: data.workspaceId,

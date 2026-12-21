@@ -10,6 +10,18 @@ service cloud.firestore {
         request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.memberIds;
     }
 
+    function isValidInviteJoin(workspaceId) {
+      let code = request.resource.data.joinCode;
+      let uid = request.auth.uid;
+      return code is string &&
+        exists(/databases/$(database)/documents/invites/$(code)) &&
+        get(/databases/$(database)/documents/invites/$(code)).data.workspaceId == workspaceId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'members', 'joinCode']) &&
+        request.resource.data.memberIds == resource.data.memberIds.concat([uid]) &&
+        request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([uid]) &&
+        request.resource.data.members[uid].uid == uid;
+    }
+
     // Legacy per-user collections (kept readable/writable for migration & backwards compatibility)
     match /users/{userId}/cards/{cardId} {
       allow read, write: if isSignedIn() && request.auth.uid == userId;
@@ -24,12 +36,7 @@ service cloud.firestore {
       allow read, delete: if isSignedIn() && request.auth.uid in resource.data.memberIds;
       allow update: if isSignedIn() && (
         request.auth.uid in resource.data.memberIds ||
-        (
-          // Allow joining a workspace via invite by adding own uid to memberIds and members
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'members']) &&
-          request.auth.uid in request.resource.data.memberIds &&
-          resource.data.memberIds.toSet().difference(request.resource.data.memberIds.toSet()).size() == 0
-        )
+        isValidInviteJoin(workspaceId)
       );
 
       match /cards/{cardId} {
@@ -39,7 +46,7 @@ service cloud.firestore {
 
     // Invite links
     match /invites/{inviteId} {
-      allow read: if isSignedIn();
+      allow get: if isSignedIn();
       allow create: if isSignedIn() && isWorkspaceMember(request.resource.data.workspaceId);
       allow delete: if isSignedIn() && isWorkspaceMember(resource.data.workspaceId);
     }

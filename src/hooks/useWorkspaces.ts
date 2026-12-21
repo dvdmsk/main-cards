@@ -178,8 +178,8 @@ export function useWorkspaces(member: WorkspaceMember | null) {
       const ws = workspaces.find((w) => w.id === workspaceId);
       if (!ws) throw new Error('Простір не знайдено');
       const code = await createWorkspaceInvite(db, ws, userId);
-      const url = new URL(window.location.href);
-      url.search = '';
+      const baseUrl = import.meta.env.VITE_PUBLIC_APP_URL?.trim() || window.location.origin;
+      const url = new URL('/', baseUrl);
       url.searchParams.set('invite', code);
       return url.toString();
     },

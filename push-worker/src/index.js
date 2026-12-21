@@ -49,7 +49,7 @@ export async function canNotifyMember(request, env, uid, targetUid, workspaceId,
   if (!token || !idPattern.test(workspaceId) || !idPattern.test(cardId)) return false;
   const base = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(env.FIREBASE_PROJECT_ID) +
     '/databases/(default)/documents/workspaces/' + encodeURIComponent(workspaceId);
-  const options = { headers: { Authorization: 'Bearer ' + token }, redirect: 'error' };
+  const options = { headers: { Authorization: 'Bearer ' + token }, redirect: 'manual' };
   try {
     const workspace = await fetchDoc(base, options);
     if (!workspace.ok) return false;
@@ -131,7 +131,7 @@ async function handle(request, env) {
             publicKey: env.VAPID_PUBLIC_KEY,
             privateKey: env.VAPID_PRIVATE_KEY,
           });
-          const result = await fetch(subscription.endpoint, { ...payload, redirect: 'error' });
+          const result = await fetch(subscription.endpoint, { ...payload, redirect: 'manual' });
           if (result.ok) sent += 1;
           else if (result.status === 404 || result.status === 410) {
             await env.DB.prepare('DELETE FROM subscriptions WHERE uid=? AND id=?').bind(data.targetUid, sub.id).run();

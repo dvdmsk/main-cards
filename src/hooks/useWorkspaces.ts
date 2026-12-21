@@ -3,6 +3,7 @@ import {
   collection, deleteDoc, doc, onSnapshot, query, setDoc, where,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../lib/firebase';
+import { readJsonStorage, writeJsonStorage } from '../lib/storage';
 import { createId } from '../lib/tree';
 import type { Workspace } from '../types/card';
 
@@ -15,20 +16,12 @@ function createDefaultWorkspace(userId: string): Workspace {
 }
 
 function loadLocalWorkspaces(): Workspace[] {
-  try {
-    const raw = localStorage.getItem(LOCAL_WORKSPACES_KEY);
-    const parsed = raw ? JSON.parse(raw) as Workspace[] : [];
-    if (Array.isArray(parsed) && parsed.length) return parsed;
-    const initial = [createDefaultWorkspace('local-demo')];
-    localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(initial));
-    return initial;
-  } catch {
-    return [createDefaultWorkspace('local-demo')];
-  }
+  const parsed = readJsonStorage<Workspace[]>(LOCAL_WORKSPACES_KEY, () => [createDefaultWorkspace('local-demo')]);
+  return Array.isArray(parsed) && parsed.length ? parsed : [createDefaultWorkspace('local-demo')];
 }
 
 function saveLocalWorkspaces(list: Workspace[]) {
-  try { localStorage.setItem(LOCAL_WORKSPACES_KEY, JSON.stringify(list)); } catch { /* Storage unavailable */ }
+  writeJsonStorage(LOCAL_WORKSPACES_KEY, list);
 }
 
 type StorageMode = 'workspaces' | 'cards';

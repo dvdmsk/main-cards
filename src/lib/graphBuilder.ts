@@ -1,0 +1,97 @@
+import { MarkerType } from '@xyflow/react';
+import type { MindCardNode } from '../components/canvas/MindCardNode';
+import type { SmartEdgeType } from '../components/canvas/SmartEdge';
+import type { CardItem } from '../types/card';
+import { getAutoLayoutedElements } from './graphLayout';
+import { sortCardsByOrder } from './tree';
+
+interface BuildGraphHandlers {
+  onAddChild: (parentId: string) => void;
+  onSelectCard: (id: string) => void;
+  onDeleteCard: (id: string) => void;
+}
+
+/**
+ * Transforms a flat list of cards into React Flow nodes and edges, applying Dagre auto-layout
+ * for any cards without saved positions.
+ */
+export function buildGraphElements(
+  cards: CardItem[],
+  selectedCardId: string | null,
+  handlers: BuildGraphHandlers,
+): { nodes: MindCardNode[]; edges: SmartEdgeType[] } {
+  const childCounts = new Map<string, number>();
+  for (const c of cards) {
+    if (c.parentId) {
+      childCounts.set(c.parentId, (childCounts.get(c.parentId) ?? 0) + 1);
+    }
+  }
+
+  const validIds = new Set(cards.map((c) => c.id));
+  const rawNodes: MindCardNode[] = cards.map((card) => ({
+    id: card.id,
+    type: 'mindCard',
+    position: card.position ?? { x: 0, y: 0 },
+    data: {
+      card,
+      isSelected: card.id === selectedCardId,
+      childCount: childCounts.get(card.id) ?? 0,
+      onAddChild: handlers.onAddChild,
+      onSelectCard: handlers.onSelectCard,
+      onDeleteCard: handlers.onDeleteCard,
+    },
+  }));
+
+  const childrenByParent = new Map<string, CardItem[]>();
+  for (const c of cards) {
+    if (c.parentId && validIds.has(c.parentId)) {
+      const list = childrenByParent.get(c.parentId) ?? [];
+      list.push(c);
+      childrenByParent.set(c.parentId, list);
+    }
+  }
+  for (const list of childrenByParent.values()) {
+    list.sort(sortCardsByOrder);
+  }
+
+  const rawEdges: SmartEdgeType[] = [];
+  for (const [parentId, siblings] of childrenByParent.entries()) {
+    siblings.forEach((c, idx) => {
+      const isHighlighted = c.id === selectedCardId || parentId === selectedCardId;
+      const strokeColor = isHighlighted ? '#818cf8' : '#475569';
+      rawEdges.push({
+        id: `e-${parentId}-${c.id}`,
+        source: parentId,
+        target: c.id,
+        type: 'smart',
+        data: {
+          siblingIndex: idx,
+          siblingCount: siblings.length,
+          isHighlighted,
+        },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          width: 14,
+          height: 14,
+          color: strokeColor,
+        },
+        style: {
+          stroke: strokeColor,
+          strokeWidth: isHighlighted ? 2.2 : 1.6,
+        },
+      });
+    });
+  }
+
+  const hasMissingPositions = cards.some((c) => !c.position);
+  if (hasMissingPositions && rawNodes.length > 0) {
+    const auto = getAutoLayoutedElements(rawNodes, rawEdges, 'TB');
+    const mergedNodes = auto.nodes.map((n) => {
+      const saved = cards.find((c) => c.id === n.id)?.position;
+      return saved ? { ...n, position: saved } : n;
+    });
+    return { nodes: mergedNodes, edges: auto.edges };
+  }
+
+  return { nodes: rawNodes, edges: rawEdges };
+}

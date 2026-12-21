@@ -1,5 +1,9 @@
 import type { CardItem, TaskStats } from '../types/card';
 
+export function sortCardsByOrder(a: CardItem, b: CardItem): number {
+  return a.order - b.order || a.copiedAt.localeCompare(b.copiedAt);
+}
+
 export function getChildrenMap(cards: CardItem[]): Map<string | null, CardItem[]> {
   const map = new Map<string | null, CardItem[]>();
   for (const card of cards) {
@@ -9,9 +13,18 @@ export function getChildrenMap(cards: CardItem[]): Map<string | null, CardItem[]
     map.set(key, list);
   }
   for (const list of map.values()) {
-    list.sort((a, b) => a.order - b.order || a.copiedAt.localeCompare(b.copiedAt));
+    list.sort(sortCardsByOrder);
   }
   return map;
+}
+
+/**
+ * Returns true if connecting `parentId -> childId` is valid and does not create a cycle.
+ */
+export function isValidCardConnection(cards: CardItem[], parentId: string, childId: string): boolean {
+  if (!parentId || !childId || parentId === childId) return false;
+  if (!cards.some((c) => c.id === parentId) || !cards.some((c) => c.id === childId)) return false;
+  return !getSubtreeIds(cards, childId).has(parentId);
 }
 
 export function getSubtreeIds(cards: CardItem[], rootId: string): Set<string> {

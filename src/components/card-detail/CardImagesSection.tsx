@@ -1,0 +1,99 @@
+import { useRef, useState } from 'react';
+import { ImagePlus, X } from 'lucide-react';
+import { compressImageToDataUrl } from '../../lib/clipboard';
+import type { CardImage } from '../../types/card';
+
+interface CardImagesSectionProps {
+  images: CardImage[];
+  onAddImage: (dataUrl: string, name: string) => void;
+  onDeleteImage: (imgId: string) => void;
+}
+
+export function CardImagesSection({
+  images,
+  onAddImage,
+  onDeleteImage,
+}: CardImagesSectionProps) {
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      onAddImage(dataUrl, file.name);
+    } catch {
+      // ignore invalid file
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  return (
+    <>
+      <section className="rounded-2xl border border-[#262d3d] bg-[#121620] p-4">
+        <div className="mb-2.5 flex items-center justify-between">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Зображення ({images.length})
+          </h4>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-indigo-400 hover:bg-indigo-500/10"
+          >
+            <ImagePlus className="h-3.5 w-3.5" />
+            Завантажити
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => void handleImageFile(e)}
+          />
+        </div>
+
+        {images.length > 0 ? (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {images.map((img) => (
+              <div
+                key={img.id}
+                className="group relative overflow-hidden rounded-lg border border-[#262d3d] bg-[#161b26]"
+              >
+                <img
+                  src={img.dataUrl}
+                  alt={img.name ?? 'Вкладення'}
+                  onClick={() => setLightboxImage(img.dataUrl)}
+                  className="h-24 w-full cursor-pointer object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => onDeleteImage(img.id)}
+                  className="absolute right-1.5 top-1.5 rounded-full bg-black/75 p-1 text-slate-200 opacity-0 transition-opacity hover:bg-rose-600 group-hover:opacity-100"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-500">Немає прикріплених зображень.</p>
+        )}
+      </section>
+
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+        >
+          <img
+            src={lightboxImage}
+            alt="Перегляд зображення"
+            className="max-h-[90vh] max-w-[90vw] rounded-xl border border-[#262d3d] object-contain"
+          />
+        </div>
+      )}
+    </>
+  );
+}

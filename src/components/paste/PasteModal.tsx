@@ -1,0 +1,168 @@
+import { X } from 'lucide-react';
+import { usePasteModalForm } from '../../hooks/usePasteModalForm';
+import type { ParsedClipboard } from '../../lib/clipboard';
+import type { CardImage, CardItem, Workspace } from '../../types/card';
+import { Modal } from '../ui/Modal';
+import { PasteTextButton } from '../ui/PasteTextButton';
+import { PasteImageStrip } from './PasteImageStrip';
+import { PasteWorkspaceSelector } from './PasteWorkspaceSelector';
+
+interface PasteModalProps {
+  open: boolean;
+  defaultParentId: string | null;
+  cards: CardItem[];
+  workspaces: Workspace[];
+  defaultWorkspaceId: string;
+  clipboardMode: boolean;
+  readingClipboard: boolean;
+  onManualPaste: () => void;
+  clipboardPayload: ParsedClipboard | null;
+  onClose: () => void;
+  onSave: (payload: {
+    workspaceId: string;
+    parentId: string | null;
+    title: string;
+    contentMarkdown: string;
+    contentHtml: string;
+    images?: CardImage[];
+  }) => Promise<void>;
+}
+
+export function PasteModal({
+  open,
+  defaultParentId,
+  cards,
+  workspaces,
+  defaultWorkspaceId,
+  clipboardMode,
+  readingClipboard,
+  onManualPaste,
+  clipboardPayload,
+  onClose,
+  onSave,
+}: PasteModalProps) {
+  const form = usePasteModalForm({
+    open,
+    defaultParentId,
+    defaultWorkspaceId,
+    clipboardMode,
+    clipboardPayload,
+    onClose,
+    onSave,
+  });
+
+  if (!open) return null;
+
+  return (
+    <Modal
+      open={open}
+      onClose={() => {
+        if (!form.saving) onClose();
+      }}
+      ariaLabel={clipboardMode ? 'Зберегти з буфера' : 'Нова карточка'}
+      backdropClassName="bg-black/75 p-3 sm:p-5"
+      panelClassName="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl border border-[#262d3d] bg-[#161b26] p-5 shadow-2xl"
+    >
+      <form onSubmit={(event) => void form.handleSubmit(event)}>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-white">
+            {clipboardMode ? 'Зберегти з буфера' : 'Нова карточка'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрити"
+            className="rounded-lg p-2 text-slate-400 hover:bg-[#1f2635]"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        {readingClipboard && (
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span role="status" className="text-sm text-slate-400">
+              Читаємо буфер обміну…
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                onManualPaste();
+                requestAnimationFrame(() => form.textRef.current?.focus());
+              }}
+              className="text-sm text-indigo-300 hover:text-white"
+            >
+              Вставити вручну
+            </button>
+          </div>
+        )}
+        <fieldset disabled={readingClipboard} className="space-y-4">
+          {clipboardMode ? (
+            <PasteWorkspaceSelector
+              workspaces={workspaces}
+              selectedId={form.workspaceId}
+              onSelect={form.setWorkspaceId}
+              showEmptyHint={!readingClipboard && !clipboardPayload}
+            />
+          ) : (
+            <p className="text-sm text-slate-400">
+              {form.parentId
+                ? 'Батьківська карточка: ' + (cards.find((card) => card.id === form.parentId)?.title ?? '')
+                : 'Корінь поточного простору'}
+            </p>
+          )}
+          <PasteImageStrip images={form.images} onRemove={form.removeImage} />
+          <label className="block text-sm text-slate-300">
+            Заголовок
+            <input
+              value={form.title}
+              onChange={(event) => form.setTitle(event.target.value)}
+              placeholder="Назва карточки"
+              className="mt-1 w-full rounded-lg border border-[#262d3d] bg-[#0f131b] p-2.5 text-base text-white"
+            />
+          </label>
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <label htmlFor="new-card-content" className="text-sm text-slate-300">
+                Текст
+              </label>
+              <PasteTextButton
+                onText={form.insertText}
+                onFallback={() => form.textRef.current?.focus()}
+              />
+            </div>
+            <textarea
+              id="new-card-content"
+              ref={form.textRef}
+              value={form.markdown}
+              onChange={(event) => form.updateMarkdown(event.target.value)}
+              onPaste={form.handlePaste}
+              rows={7}
+              placeholder="Напиши нотатки або встав текст із буфера..."
+              className="w-full rounded-xl border border-[#262d3d] bg-[#0f131b] p-3 text-base text-slate-100 outline-none focus:border-indigo-500"
+            />
+          </div>
+        </fieldset>
+        {form.error && (
+          <p role="alert" className="mt-2 text-sm text-rose-400">
+            {form.error}
+          </p>
+        )}
+        <div className="mt-4 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg px-3 py-2 text-sm text-slate-300"
+          >
+            Скасувати
+          </button>
+          <button
+            type="submit"
+            disabled={form.saving || readingClipboard}
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            {form.saving ? 'Збереження…' : 'Зберегти карточку'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

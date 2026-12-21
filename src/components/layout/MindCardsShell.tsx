@@ -1,0 +1,277 @@
+import { useMemo } from 'react';
+import type { User } from 'firebase/auth';
+import { useCards } from '../../hooks/useCards';
+import { useClipboardPaste } from '../../hooks/useClipboardPaste';
+import { useIsDesktop } from '../../hooks/useIsDesktop';
+import { useMindCardsActions } from '../../hooks/useMindCardsActions';
+import { useReminderNotifications } from '../../hooks/useReminderNotifications';
+import { useToast } from '../../hooks/useToast';
+import { useWorkspaceSession } from '../../hooks/useWorkspaceSession';
+import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../../hooks/useWorkspaces';
+import { registerPush, unlockReminderSound } from '../../lib/reminders';
+import { computeBranchStats } from '../../lib/tree';
+import { CanvasGraph } from '../canvas/CanvasGraph';
+import { CardDetailModal } from '../card-detail/CardDetailModal';
+import { MobileListView } from '../list-view/MobileListView';
+import { DeleteConfirmModal } from '../modals/DeleteConfirmModal';
+import { PasteModal } from '../paste/PasteModal';
+import { SidebarTree } from '../sidebar/SidebarTree';
+import { Toast } from '../ui/Toast';
+import { MobileWorkspaceBar } from '../workspace/MobileWorkspaceBar';
+import { RenameWorkspaceModal } from '../workspace/RenameWorkspaceModal';
+import { PwaUpdateBanner } from './PwaUpdateBanner';
+import { TopBar } from './TopBar';
+
+interface MindCardsShellProps {
+  user: User | null;
+  isFirebaseConfigured: boolean;
+  onSignIn: () => void;
+  onLogout: () => void;
+}
+
+export function MindCardsShell({
+  user,
+  isFirebaseConfigured,
+  onSignIn,
+  onLogout,
+}: MindCardsShellProps) {
+  const isDesktop = useIsDesktop();
+  const { toast, showToast } = useToast();
+  const session = useWorkspaceSession();
+
+  const {
+    workspaces,
+    loading: workspacesLoading,
+    error: workspacesError,
+    addWorkspace,
+    deleteWorkspace,
+    renameWorkspace,
+  } = useWorkspaces(user?.uid ?? null);
+
+  const {
+    cards,
+    loading: cardsLoading,
+    addCard,
+    updateCard,
+    updatePosition,
+    deleteCard,
+    deleteWorkspaceCards,
+    resetPositions,
+  } = useCards(user?.uid ?? null);
+
+  const resolvedWorkspace = useMemo(
+    () => workspaces.find((w) => w.id === session.activeWorkspaceId) ?? workspaces[0] ?? null,
+    [workspaces, session.activeWorkspaceId],
+  );
+
+  const currentWorkspaceId = resolvedWorkspace?.id ?? DEFAULT_WORKSPACE_ID;
+  const currentWorkspaceName = resolvedWorkspace?.name ?? 'Основний простір';
+
+  const workspaceCards = useMemo(
+    () => cards.filter((c) => c.workspaceId === currentWorkspaceId),
+    [cards, currentWorkspaceId],
+  );
+
+  const selectedCard = useMemo(
+    () => workspaceCards.find((c) => c.id === session.selectedCardId) ?? null,
+    [workspaceCards, session.selectedCardId],
+  );
+
+  const stats = useMemo(
+    () =>
+      computeBranchStats(
+        workspaceCards,
+        session.statsScope === 'branch' && selectedCard ? selectedCard.id : null,
+      ),
+    [workspaceCards, selectedCard, session.statsScope],
+  );
+
+  const clipboard = useClipboardPaste({
+    disabled: Boolean(session.selectedCardId),
+    onError: showToast,
+  });
+
+  useReminderNotifications({
+    cards,
+    onSelectWorkspace: session.setActiveWorkspaceId,
+    onSelectCard: session.setSelectedCardId,
+  });
+
+  const actions = useMindCardsActions({
+    cards,
+    workspaceCards,
+    workspaces,
+    currentWorkspaceId,
+    selectedCardId: session.selectedCardId,
+    mobileParentId: session.mobileParentId,
+    setSelectedCardId: session.setSelectedCardId,
+    setMobileParentId: session.setMobileParentId,
+    selectWorkspace: session.selectWorkspace,
+    addWorkspace,
+    renameWorkspace,
+    deleteWorkspace,
+    updateCard,
+    deleteCard,
+    deleteWorkspaceCards,
+    showToast,
+  });
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-[#0d1017] text-slate-100">
+      <TopBar
+        stats={stats}
+        statsScope={session.statsScope}
+        onToggleStatsScope={session.toggleStatsScope}
+        hasSelectedCard={Boolean(selectedCard)}
+        searchQuery={session.searchQuery}
+        onSearchChange={session.setSearchQuery}
+        onToggleSidebar={session.toggleSidebar}
+        onOpenPaste={clipboard.handleOpenPaste}
+        onEnableNotifications={() => {
+          if (!user) return;
+          unlockReminderSound();
+          void registerPush(user.uid)
+            .then(() => showToast('Push увімкнено на цьому пристрої'))
+            .catch((cause: unknown) =>
+              showToast(cause instanceof Error ? cause.message : 'Не вдалося увімкнути push'),
+            );
+        }}
+        user={user}
+        isFirebaseConfigured={isFirebaseConfigured}
+        onSignIn={onSignIn}
+        onLogout={onLogout}
+      />
+
+      {actions.renameTarget && (
+        <RenameWorkspaceModal
+          initialName={actions.renameTarget.name}
+          onCancel={() => actions.setRenameTarget(null)}
+          onSave={(name) => void actions.handleRenameWorkspace(name)}
+        />
+      )}
+
+      {workspacesError && (
+        <div
+          role="alert"
+          className="shrink-0 border-b border-amber-700/50 bg-amber-950/60 px-4 py-2 text-sm text-amber-100"
+        >
+          {workspacesError}
+        </div>
+      )}
+
+      {!isDesktop && (
+        <MobileWorkspaceBar
+          workspaces={workspaces}
+          selectedWorkspaceId={currentWorkspaceId}
+          mobileView={session.mobileView}
+          onSelectWorkspace={session.selectWorkspace}
+          onAddWorkspace={actions.handleAddWorkspace}
+          onRenameWorkspace={actions.requestRenameWorkspace}
+          onDeleteWorkspace={(id) => actions.setDeleteTarget({ kind: 'workspace', id })}
+          onChangeMobileView={session.setMobileView}
+        />
+      )}
+
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {session.sidebarOpen && isDesktop && (
+          <div className="hidden h-full md:flex">
+            <SidebarTree
+              workspaces={workspaces}
+              activeWorkspaceId={currentWorkspaceId}
+              allCards={cards}
+              workspaceCards={workspaceCards}
+              selectedCardId={session.selectedCardId}
+              searchQuery={session.searchQuery}
+              onSelectWorkspace={session.selectWorkspace}
+              onAddWorkspace={actions.handleAddWorkspace}
+              onDeleteWorkspace={(id) => actions.setDeleteTarget({ kind: 'workspace', id })}
+              onRenameWorkspace={actions.requestRenameWorkspace}
+              onSelectCard={session.setSelectedCardId}
+              onAddCard={clipboard.handleCreateChild}
+              onDeleteCard={(id) => actions.setDeleteTarget({ kind: 'card', id })}
+            />
+          </div>
+        )}
+
+        <main className="relative min-w-0 flex-1 overflow-hidden">
+          {cardsLoading || workspacesLoading ? (
+            <div className="flex h-full items-center justify-center text-xs text-slate-400">
+              Завантаження...
+            </div>
+          ) : !isDesktop && session.mobileView === 'list' ? (
+            <MobileListView
+              cards={workspaceCards}
+              currentParentId={session.mobileParentId}
+              stats={stats}
+              onNavigateParent={session.setMobileParentId}
+              onOpenCard={session.setSelectedCardId}
+              onAddCard={clipboard.handleCreateChild}
+              onDeleteCard={(id) => actions.setDeleteTarget({ kind: 'card', id })}
+            />
+          ) : (
+            <CanvasGraph
+              cards={workspaceCards}
+              selectedCardId={null}
+              onSelectCard={session.setSelectedCardId}
+              onAddChild={clipboard.handleCreateChild}
+              onDeleteCard={(id) => actions.setDeleteTarget({ kind: 'card', id })}
+              onConnectCards={actions.handleConnectCards}
+              onDisconnectCards={actions.handleDisconnectCards}
+              onMoveNode={updatePosition}
+              onResetLayout={() => resetPositions(currentWorkspaceId)}
+            />
+          )}
+        </main>
+      </div>
+
+      {selectedCard && (
+        <CardDetailModal
+          card={selectedCard}
+          userId={user?.uid ?? null}
+          workspaceName={currentWorkspaceName}
+          workspaceCards={workspaceCards}
+          blockEscapeClose={clipboard.pasteModalOpen}
+          onClose={() => session.setSelectedCardId(null)}
+          onUpdate={updateCard}
+          onAddChild={clipboard.handleCreateChild}
+          onDelete={actions.handleDeleteCard}
+          onSelectCard={session.setSelectedCardId}
+        />
+      )}
+
+      <PasteModal
+        open={clipboard.pasteModalOpen}
+        defaultParentId={clipboard.pasteDefaultParentId}
+        cards={workspaceCards}
+        workspaces={workspaces}
+        defaultWorkspaceId={currentWorkspaceId}
+        clipboardMode={clipboard.clipboardMode}
+        readingClipboard={clipboard.readingClipboard}
+        onManualPaste={clipboard.handleManualPaste}
+        clipboardPayload={clipboard.clipboardPayload}
+        onClose={clipboard.handleCloseCreate}
+        onSave={async (payload) => {
+          const created = await addCard({
+            ...payload,
+            workspaceId: payload.workspaceId,
+          });
+          session.selectWorkspace(payload.workspaceId);
+          session.setSelectedCardId(created.id);
+          showToast('Сторінку збережено');
+        }}
+      />
+
+      {actions.deleteTarget && (
+        <DeleteConfirmModal
+          kind={actions.deleteTarget.kind}
+          deleting={actions.deleting}
+          onCancel={() => actions.setDeleteTarget(null)}
+          onConfirm={() => void actions.confirmDelete()}
+        />
+      )}
+
+      <Toast message={toast} />
+      <PwaUpdateBanner />
+    </div>
+  );
+}

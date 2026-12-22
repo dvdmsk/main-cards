@@ -78,7 +78,7 @@ export const SidebarTree = memo(function SidebarTree({
   const displayedCards = filteredCards ?? rootCards;
 
   return (
-    <aside className="animate-slide-right-in flex h-full w-64 shrink-0 flex-col border-r border-[#262d3d] bg-[#0f131b]">
+    <aside className="animate-slide-right-in flex h-full w-64 shrink-0 flex-col border-r border-[#39545a] bg-[#1b2b33]">
       <WorkspaceListSection
         workspaces={workspaces}
         currentUserId={currentUserId}
@@ -97,7 +97,7 @@ export const SidebarTree = memo(function SidebarTree({
           Сторінки полотна
         </span>
         <div className="flex items-center gap-2">
-          <span className="rounded bg-[#161b26] px-1.5 py-0.5 text-[10px] text-slate-400">
+          <span className="rounded bg-[#263940] px-1.5 py-0.5 text-[10px] text-slate-400">
             {workspaceCards.length}
           </span>
           <button
@@ -138,11 +138,11 @@ export const SidebarTree = memo(function SidebarTree({
         )}
       </div>
 
-      <div className="border-t border-[#262d3d] p-2.5">
+      <div className="border-t border-[#39545a] p-2.5">
         <button
           type="button"
           onClick={() => onAddCard(null)}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#262d3d] bg-[#161b26] px-3 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-indigo-500/50 hover:bg-[#1c2331] hover:text-white"
+          className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#39545a] bg-[#263940] px-3 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-indigo-500/50 hover:bg-[#1c2331] hover:text-white"
         >
           <Plus className="h-5 w-5 text-indigo-400" />
           Нова нотатка

@@ -5,9 +5,9 @@ interface TaskProgressBarProps {
 
 export function TaskProgressBar({ percent, className = 'h-1.5 w-full' }: TaskProgressBarProps) {
   return (
-    <div className={`overflow-hidden rounded-full bg-[#262d3d] ${className}`}>
+    <div className={`overflow-hidden rounded-full bg-[#39545a] ${className}`}>
       <div
-        className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+        className="h-full rounded-full bg-gradient-to-r from-indigo-400 via-teal-400 to-violet-400 transition-all duration-300"
         style={{ width: `${percent}%` }}
       />
     </div>

@@ -15,7 +15,7 @@ export function CardChildrenSection({
   onSelectCard,
 }: CardChildrenSectionProps) {
   return (
-    <section className="border-t border-[#262d3d] pt-6">
+    <section className="border-t border-[#39545a] pt-6">
       <div className="mb-3 flex items-center justify-between">
         <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
           Пов&apos;язані сторінки ({childCards.length})
@@ -32,7 +32,7 @@ export function CardChildrenSection({
               key={child.id}
               type="button"
               onClick={() => onSelectCard(child.id)}
-              className="flex w-64 shrink-0 flex-col justify-between rounded-xl border border-[#262d3d] bg-[#161b26] p-3.5 text-left transition-colors hover:border-indigo-500/60 hover:bg-[#1a2030]"
+              className="flex w-64 shrink-0 flex-col justify-between rounded-xl border border-[#39545a] bg-[#263940] p-3.5 text-left transition-colors hover:border-indigo-500/60 hover:bg-[#1a2030]"
             >
               <div>
                 <div className="mb-1.5 flex items-start justify-between gap-2">
@@ -73,7 +73,7 @@ export function CardChildrenSection({
                     </span>
                   )}
                   {subCount > 0 && (
-                    <span className="rounded bg-[#1f2635] px-1.5 py-0.5 text-[10px] text-indigo-300">
+                    <span className="rounded bg-[#304650] px-1.5 py-0.5 text-[10px] text-indigo-300">
                       +{subCount}
                     </span>
                   )}

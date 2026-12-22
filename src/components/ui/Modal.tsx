@@ -23,7 +23,7 @@ export function Modal({
   role = 'dialog',
   zIndexClass = 'z-50',
   backdropClassName = 'bg-black/70 p-4',
-  panelClassName = 'w-full max-w-sm rounded-2xl border border-[#343d50] bg-[#161b26] p-5 shadow-2xl',
+  panelClassName = 'w-full max-w-sm rounded-2xl border border-[#4b636d] bg-[#263940] p-5 shadow-2xl',
   children,
 }: ModalProps) {
   useDismissable({ open, onDismiss: onClose });

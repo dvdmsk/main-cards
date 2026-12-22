@@ -34,7 +34,7 @@ export function DeleteConfirmModal({
           type="button"
           disabled={deleting}
           onClick={onCancel}
-          className="rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-[#262d3d]"
+          className="rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-[#39545a]"
         >
           Скасувати
         </button>

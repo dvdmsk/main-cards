@@ -77,7 +77,7 @@ export function ReminderDialog({
       ariaLabel="Нагадування"
       zIndexClass="z-[120]"
       backdropClassName="bg-black/65 p-4"
-      panelClassName="max-h-[95dvh] w-full max-w-sm overflow-y-auto rounded-2xl border border-[#343d50] bg-[#161b26] p-5 text-slate-100 shadow-2xl"
+      panelClassName="max-h-[95dvh] w-full max-w-sm overflow-y-auto rounded-2xl border border-[#4b636d] bg-[#263940] p-5 text-slate-100 shadow-2xl"
     >
       <form
         onSubmit={(e) => {
@@ -112,7 +112,7 @@ export function ReminderDialog({
             {error}
           </p>
         )}
-        <div className="sticky bottom-0 mt-4 flex flex-wrap justify-end gap-2 border-t border-[#343d50] bg-[#161b26] py-3">
+        <div className="sticky bottom-0 mt-4 flex flex-wrap justify-end gap-2 border-t border-[#4b636d] bg-[#263940] py-3">
           {dueAt && (
             <button
               type="button"

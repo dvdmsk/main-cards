@@ -34,7 +34,7 @@ export function MobileWorkspaceBar({
       setCreating(false);
       onAddWorkspace(name);
     }} />}
-    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#262d3d] bg-[#0d1017] px-3 py-2 md:hidden">
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#39545a] bg-[#18272e] px-3 py-2 md:hidden">
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
         <WorkspacePicker
           workspaces={workspaces}
@@ -51,7 +51,7 @@ export function MobileWorkspaceBar({
           onClick={() => setCreating(true)}
           title="Новий розділ"
           aria-label="Створити новий розділ"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#262d3d] bg-[#161b26] text-slate-300"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#39545a] bg-[#263940] text-slate-300"
         >
           <FolderPlus className="h-3.5 w-3.5" />
         </button>

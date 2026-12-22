@@ -1,13 +1,38 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+@theme {
+  --color-slate-50: #f1faf7;
+  --color-slate-100: #e4f2ef;
+  --color-slate-200: #cbdedb;
+  --color-slate-300: #b2c9c6;
+  --color-slate-400: #a7bcc5;
+  --color-slate-500: #859da7;
+  --color-slate-600: #557572;
+  --color-slate-700: #395b59;
+  --color-slate-800: #294341;
+  --color-slate-900: #1c3332;
+  --color-slate-950: #102322;
+  --color-indigo-50: #effff9;
+  --color-indigo-100: #d1faec;
+  --color-indigo-200: #a7f3d7;
+  --color-indigo-300: #6ee7c2;
+  --color-indigo-400: #2dd4b3;
+  --color-indigo-500: #14a890;
+  --color-indigo-600: #087c70;
+  --color-indigo-700: #0f625c;
+  --color-indigo-800: #11504b;
+  --color-indigo-900: #123f3c;
+  --color-indigo-950: #092b29;
+}
+
 @layer base {
   html,
   body,
   #root {
     height: 100%;
     margin: 0;
-    background-color: #0d1017;
+    background-color: #18272e;
     color: #e2e8f0;
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
@@ -26,7 +51,7 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #262d3d;
+    background: #39545a;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
@@ -36,22 +61,22 @@
 
 /* React Flow dark mode polish */
 .react-flow__controls {
-  background: #161b26 !important;
-  border: 1px solid #262d3d !important;
+  background: #263940 !important;
+  border: 1px solid #39545a !important;
   border-radius: 10px !important;
   overflow: hidden;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
 }
 
 .react-flow__controls-button {
-  background: #161b26 !important;
-  border-bottom: 1px solid #262d3d !important;
+  background: #263940 !important;
+  border-bottom: 1px solid #39545a !important;
   fill: #94a3b8 !important;
   color: #94a3b8 !important;
 }
 
 .react-flow__controls-button:hover {
-  background: #1f2635 !important;
+  background: #304650 !important;
   fill: #e2e8f0 !important;
 }
 
@@ -64,8 +89,8 @@
 }
 
 .markdown-card pre {
-  background: #0b0e14 !important;
-  border: 1px solid #262d3d;
+  background: #102126 !important;
+  border: 1px solid #39545a;
   border-radius: 8px;
   padding: 0.75rem 0.9rem;
   overflow-x: auto;
@@ -90,12 +115,12 @@
 
 .markdown-card th,
 .markdown-card td {
-  border: 1px solid #262d3d;
+  border: 1px solid #39545a;
   padding: 0.4rem 0.6rem;
 }
 
 .markdown-card th {
-  background: #1f2635;
+  background: #304650;
 }
 
 @keyframes backdrop-in {
@@ -231,15 +256,15 @@
 
 /* Disabled actions share a neutral appearance throughout the app. */
 button:disabled {
-  background-color: #161b26;
-  border-color: #343d50;
+  background-color: #263940;
+  border-color: #4b636d;
   color: #718096;
   cursor: not-allowed;
   opacity: 1;
 }
 
 button[role="switch"]:disabled > span {
-  background-color: #343d50;
+  background-color: #4b636d;
 }
 
 button[role="switch"]:disabled > span > span {
@@ -304,7 +329,7 @@ button[role="switch"]:disabled > span > span {
   }
   .todo-actions {
     justify-content: flex-end;
-    border-top: 1px solid #262d3d;
+    border-top: 1px solid #39545a;
     padding-top: 0.25rem;
   }
   .todo-main > button[aria-label="Перетягнути задачу"] {
@@ -315,19 +340,18 @@ button[role="switch"]:disabled > span > span {
 
 /* Quiet color accents for notes and task controls. */
 .note-surface {
-  border: 1px solid #303b50;
-  background: linear-gradient(115deg, #1a2231 0%, #161c28 65%, #192335 100%);
+  border: 1px solid #405762;
+  background: linear-gradient(115deg, #263c44, #23353d 65%, #30384a);
 }
 .note-surface:hover { border-color: #58649a; }
 .task-panel {
-  border: 1px solid #303b50;
-  background: linear-gradient(145deg, #171e2c, #121722 65%);
+  border: 1px solid #405762;
+  background: linear-gradient(145deg, #263943, #203039 65%, #303746);
 }
 .accent-button {
   background: linear-gradient(110deg, #5145db, #694be5 65%, #5255d7);
   border: 1px solid #7970f0;
 }
-.accent-button:hover { background: linear-gradient(110deg, #6054eb, #785af0 65%, #6265e5); }
 .task-toolbar {
   display: flex;
   align-items: center;
@@ -355,8 +379,8 @@ button[role="switch"]:disabled > span > span {
 .note-surface {
   border: 1px solid transparent;
   background:
-    linear-gradient(115deg, #1a2231, #161c28 65%, #192335) padding-box,
-    linear-gradient(120deg, #3c4566, #303b50 55%, #354a60) border-box;
+    linear-gradient(115deg, #293e46, #24363f 65%, #30394b) padding-box,
+    linear-gradient(120deg, #53716f, #405762 55%, #555b78) border-box;
   box-shadow: 0 2px 12px #080b151c;
 }
 .note-surface:hover {
@@ -399,4 +423,191 @@ button[role="switch"]:disabled > span > span {
 .todo-main > button[aria-label="Перетягнути задачу"] {
   width: 1.5rem;
   height: 2rem;
+}
+
+/* Interactive highlights stay still until a control is hovered or focused. */
+@property --mind-highlight-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes mind-border-rotate {
+  to { --mind-highlight-angle: 360deg; }
+}
+
+@keyframes mind-color-flow {
+  0%, 100% { background-position: 0% 50%, 0 0; }
+  50% { background-position: 100% 50%, 0 0; }
+}
+
+.accent-button,
+button.bg-indigo-600:enabled {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(115deg, #087c70, #116e77, #087c70, #087c70) padding-box,
+    conic-gradient(from var(--mind-highlight-angle), #2dd4b3, #6ee7c2, #38b9bd, #2dd4b3) border-box;
+  background-size: 250% 100%, 100% 100%;
+  background-position: 0% 50%, 0 0;
+  transition: box-shadow 180ms ease, filter 180ms ease, scale 140ms ease;
+}
+
+.accent-button:enabled:focus-visible,
+button.bg-indigo-600:enabled:focus-visible {
+  animation: mind-border-rotate 3s linear infinite, mind-color-flow 4s ease-in-out infinite;
+  box-shadow: 0 0 16px #2dd4b34d;
+}
+
+.note-surface {
+  transition: box-shadow 200ms ease, border-color 200ms ease, translate 200ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .accent-button:enabled:hover,
+  button.bg-indigo-600:enabled:hover {
+    animation: mind-border-rotate 3s linear infinite, mind-color-flow 4s ease-in-out infinite;
+    box-shadow: 0 0 18px #2dd4b350;
+    filter: brightness(1.08);
+  }
+
+  .note-surface:hover,
+  .note-surface:focus-within {
+    border-color: transparent;
+    background:
+      linear-gradient(115deg, #304a50, #293c48 65%, #3b4156) padding-box,
+      conic-gradient(from var(--mind-highlight-angle), #2d776e, #58bca3, #3696a0, #2d776e) border-box;
+    animation: mind-border-rotate 5s linear infinite;
+    box-shadow: 0 4px 18px #2dd4b325;
+  }
+}
+
+.accent-button:enabled:active,
+button.bg-indigo-600:enabled:active {
+  scale: .98;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .accent-button,
+  button.bg-indigo-600:enabled,
+  .note-surface,
+  .note-surface:hover,
+  .note-surface:focus-within {
+    animation: none !important;
+    transition: none !important;
+    scale: 1;
+  }
+}
+
+.accent-button:disabled,
+button.bg-indigo-600:disabled {
+  background: #263940;
+  border-color: #4b636d;
+  box-shadow: none;
+}
+
+/* Mint aurora behind the workspace. The light layers never intercept input. */
+.app-aurora {
+  position: relative;
+  isolation: isolate;
+  background: #11282b;
+}
+.app-aurora::before,
+.app-aurora::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: -18%;
+  will-change: transform;
+}
+.app-aurora::before {
+  background:
+    radial-gradient(ellipse 38% 34% at 20% 30%, #48bfa754 0%, transparent 100%),
+    radial-gradient(ellipse 43% 39% at 70% 24%, #259c9b50 0%, transparent 100%),
+    radial-gradient(ellipse 40% 34% at 55% 82%, #50b59b42 0%, transparent 100%),
+    radial-gradient(ellipse 33% 40% at 92% 62%, #756dbb42 0%, transparent 100%);
+  animation: aurora-drift 14s ease-in-out infinite alternate;
+}
+.app-aurora::after {
+  background:
+    radial-gradient(ellipse 32% 28% at 38% 62%, #78e4cb30 0%, transparent 100%),
+    radial-gradient(ellipse 32% 32% at 80% 45%, #4ac0c43b 0%, transparent 100%),
+    radial-gradient(ellipse 25% 29% at 15% 80%, #b08bb32c 0%, transparent 100%);
+  animation: aurora-drift-soft 19s ease-in-out infinite alternate;
+}
+@keyframes aurora-drift {
+  0% { transform: translate3d(-2%, -2%, 0) rotate(-3deg) scale(1); }
+  50% { transform: translate3d(3%, 2%, 0) rotate(2deg) scale(1.04); }
+  100% { transform: translate3d(-1%, 4%, 0) rotate(5deg) scale(1.02); }
+}
+@keyframes aurora-drift-soft {
+  from { transform: translate3d(3%, 0, 0) scale(1); opacity: .65; }
+  to { transform: translate3d(-4%, -3%, 0) scale(1.05); opacity: 1; }
+}
+.mind-graph .react-flow {
+  background: transparent;
+}
+@media (max-width: 640px) {
+  .app-aurora::before { opacity: .72; }
+  .app-aurora::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-aurora::before,
+  .app-aurora::after {
+    animation: none;
+    will-change: auto;
+  }
+}
+
+/* Diffuse secondary light, with no line pattern. */
+.aurora-detail {
+  position: absolute;
+  inset: -15%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 30% 32% at 78% 28%, #9586d12b, transparent 100%),
+    radial-gradient(ellipse 35% 35% at 25% 72%, #4899b32b, transparent 100%);
+  animation: aurora-detail-drift 13s ease-in-out infinite alternate;
+}
+@keyframes aurora-detail-drift {
+  from { transform: translate3d(-2%, 1%, 0) scale(1); opacity: .65; }
+  to { transform: translate3d(3%, -2%, 0) scale(1.04); opacity: 1; }
+}
+@media (max-width: 640px) {
+  .aurora-detail { opacity: .55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aurora-detail { animation: none; }
+}
+
+/* Keep inactive actions distinct from both the panel and the page. */
+button:disabled,
+.accent-button:disabled,
+button.bg-indigo-600:disabled {
+  background: #34444e;
+  border-color: #536975;
+  color: #aabdc5;
+  box-shadow: none;
+  opacity: 1;
+}
+
+.brand-home {
+  outline: none;
+}
+.brand-home > :first-child {
+  transition: box-shadow 180ms ease, background-color 180ms ease;
+}
+@media (hover: hover) {
+  .brand-home:hover > :first-child {
+    background-color: #20554f;
+    box-shadow: 0 0 12px #2dd4b33b;
+  }
+}
+.brand-home:focus-visible {
+  outline: 2px solid #6ee7c2;
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-home > :first-child { transition: none; }
 }

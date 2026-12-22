@@ -51,7 +51,7 @@ export function TimeStepper({ label, value, max, onChange }: TimeStepperProps) {
       <span className="text-xs text-slate-400">{label}</span>
       <div
         ref={ref}
-        className="flex w-16 flex-col items-center rounded-xl border border-[#343d50] bg-[#0f131b]"
+        className="flex w-16 flex-col items-center rounded-xl border border-[#4b636d] bg-[#1b2b33]"
       >
         <button
           type="button"

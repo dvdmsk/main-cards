@@ -47,7 +47,7 @@ export function CardTreeNode({
         className={`group flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-xs transition-colors ${
           isSelected
             ? 'bg-indigo-500/15 text-indigo-100 ring-1 ring-indigo-500/30'
-            : 'text-slate-300 hover:bg-[#161b26] hover:text-white'
+            : 'text-slate-300 hover:bg-[#263940] hover:text-white'
         }`}
         style={{ paddingLeft: `${depth * 14 + 6}px` }}
       >
@@ -86,7 +86,7 @@ export function CardTreeNode({
             className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
               stats.completed === stats.total
                 ? 'bg-emerald-500/15 text-emerald-400'
-                : 'bg-[#1f2635] text-slate-400'
+                : 'bg-[#304650] text-slate-400'
             }`}
           >
             {stats.completed}/{stats.total}

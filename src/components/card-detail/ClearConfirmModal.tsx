@@ -22,7 +22,7 @@ export function ClearConfirmModal({ title, description, onCancel, onConfirm }: {
       }}
       onClick={event => { event.stopPropagation(); if (event.target === event.currentTarget) onCancel(); }}>
       <div role="alertdialog" aria-modal="true" aria-labelledby="clear-title" aria-describedby="clear-description"
-        className="w-full max-w-sm rounded-2xl border border-[#343d50] bg-[#161b26] p-5 text-slate-100 shadow-2xl">
+        className="w-full max-w-sm rounded-2xl border border-[#4b636d] bg-[#263940] p-5 text-slate-100 shadow-2xl">
         <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/15 text-rose-300">
           <Trash2 className="h-5 w-5" />
         </div>
@@ -30,7 +30,7 @@ export function ClearConfirmModal({ title, description, onCancel, onConfirm }: {
         <p id="clear-description" className="mt-2 text-sm text-slate-400">{description}</p>
         <div className="mt-5 flex justify-end gap-2">
           <button ref={cancelRef} type="button" onClick={onCancel}
-            className="rounded-lg border border-[#343d50] px-3 py-2 text-sm text-slate-200 hover:bg-[#262d3d]">Скасувати</button>
+            className="rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-slate-200 hover:bg-[#39545a]">Скасувати</button>
           <button type="button" onClick={onConfirm}
             className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500">Очистити</button>
         </div>

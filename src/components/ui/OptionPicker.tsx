@@ -83,14 +83,14 @@ export function OptionPicker({ label, value, options, onChange, className = '' }
     <span className={`inline-flex min-w-0 ${className}`}>
       <button ref={trigger} type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={Boolean(position)}
         onClick={() => position ? setPosition(null) : open()}
-        className="flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-[#343d50] bg-[#10141d] px-2 text-xs text-slate-200 hover:border-indigo-500/60 focus-visible:outline-2 focus-visible:outline-indigo-400">
+        className="flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-[#4b636d] bg-[#1b2b33] px-2 text-xs text-slate-200 hover:border-indigo-500/60 focus-visible:outline-2 focus-visible:outline-indigo-400">
         {selected && <Avatar key={selected.value} option={selected} />}
         <span className="min-w-0 flex-1 truncate text-left">{selected?.label ?? 'Обрати'}</span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-indigo-300 transition-transform duration-150 ${position ? 'rotate-180' : ''}`} />
       </button>
       {position && createPortal(
         <div ref={popup} role="listbox" aria-label={label} style={position}
-          className="animate-dropdown-in fixed z-[150] overflow-y-auto rounded-xl border border-[#343d50] bg-[#1b2230] p-1.5 shadow-2xl">
+          className="animate-dropdown-in fixed z-[150] overflow-y-auto rounded-xl border border-[#4b636d] bg-[#293d48] p-1.5 shadow-2xl">
           {options.map(option => (
             <button key={option.value} type="button" role="option" aria-selected={option.value === value}
               onClick={() => { onChange(option.value); setPosition(null); trigger.current?.focus(); }}

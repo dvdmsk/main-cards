@@ -32,7 +32,7 @@ export function CardImagesSection({
 
   return (
     <>
-      <section className="rounded-2xl border border-[#262d3d] bg-[#121620] p-4">
+      <section className="rounded-2xl border border-[#39545a] bg-[#23343d] p-4">
         <div className="mb-2.5 flex items-center justify-between">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Зображення ({images.length})
@@ -59,7 +59,7 @@ export function CardImagesSection({
             {images.map((img) => (
               <div
                 key={img.id}
-                className="group relative overflow-hidden rounded-lg border border-[#262d3d] bg-[#161b26]"
+                className="group relative overflow-hidden rounded-lg border border-[#39545a] bg-[#263940]"
               >
                 <img
                   src={img.dataUrl}
@@ -90,7 +90,7 @@ export function CardImagesSection({
           <img
             src={lightboxImage}
             alt="Перегляд зображення"
-            className="animate-modal-in max-h-[90vh] max-w-[90vw] rounded-xl border border-[#262d3d] object-contain"
+            className="animate-modal-in max-h-[90vh] max-w-[90vw] rounded-xl border border-[#39545a] object-contain"
           />
         </div>
       )}

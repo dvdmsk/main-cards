@@ -40,17 +40,17 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
       ]}
     >
       <div
-        className={`group relative w-[248px] rounded-xl border bg-[#161b26] p-3 text-left transition-colors ${
+        className={`group relative w-[248px] rounded-xl border bg-[#263940] p-3 text-left transition-colors ${
           isSelected
             ? 'border-indigo-500 shadow-[0_0_0_1px_rgba(99,102,241,0.5)]'
-            : 'border-[#262d3d] hover:border-indigo-400/50'
+            : 'border-[#39545a] hover:border-indigo-400/50'
         }`}
       >
         <Handle
           type="target"
           position={Position.Top}
           title="Точка підключення"
-          className="!h-3 !w-6 !rounded-full !border-[#0d1017] !bg-indigo-400"
+          className="!h-3 !w-6 !rounded-full !border-[#18272e] !bg-indigo-400"
         />
 
         <div className="mb-1 flex items-start justify-between gap-2">
@@ -89,7 +89,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
               </span>
             )}
             {childCount > 0 && (
-              <span className="rounded bg-[#1f2635] px-1 py-0.5 text-slate-400">
+              <span className="rounded bg-[#304650] px-1 py-0.5 text-slate-400">
                 +{childCount}
               </span>
             )}
@@ -100,7 +100,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
           type="source"
           position={Position.Bottom}
           isConnectable={false}
-          className="!h-2 !w-2 !border-[#0d1017] !bg-indigo-400"
+          className="!h-2 !w-2 !border-[#18272e] !bg-indigo-400"
         />
 
         <div className="absolute -right-3.5 top-1/2 flex -translate-y-1/2 flex-col items-center gap-1.5">
@@ -112,7 +112,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
             }}
             title="Додати дочірню нотатку"
             aria-label="Додати дочірню нотатку"
-            className="nodrag nopan flex h-7 w-7 items-center justify-center rounded-full border border-[#343d50] bg-[#1e2536] text-indigo-300 shadow-md transition-colors hover:border-indigo-400 hover:bg-indigo-600 hover:text-white"
+            className="nodrag nopan flex h-7 w-7 items-center justify-center rounded-full border border-[#4b636d] bg-[#1e2536] text-indigo-300 shadow-md transition-colors hover:border-indigo-400 hover:bg-indigo-600 hover:text-white"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -123,7 +123,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
             position={Position.Right}
             style={{ position: 'static', transform: 'none' }}
             title="Перетягни до верхнього краю іншої нотатки"
-            className="nodrag nopan !flex !h-7 !w-7 !items-center !justify-center !rounded-full !border !border-[#343d50] !bg-[#1e2536] !text-indigo-300 !shadow-md transition-colors hover:!border-indigo-400 hover:!bg-indigo-600 hover:!text-white"
+            className="nodrag nopan !flex !h-7 !w-7 !items-center !justify-center !rounded-full !border !border-[#4b636d] !bg-[#1e2536] !text-indigo-300 !shadow-md transition-colors hover:!border-indigo-400 hover:!bg-indigo-600 hover:!text-white"
           >
             <Link2 className="pointer-events-none h-3.5 w-3.5" />
           </Handle>

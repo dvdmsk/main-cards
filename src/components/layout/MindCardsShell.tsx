@@ -185,7 +185,8 @@ export function MindCardsShell({
     : null;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#0d1017] text-slate-100">
+    <div className="app-aurora flex h-screen flex-col overflow-hidden text-slate-100">
+      <div aria-hidden="true" className="aurora-detail" />
       <TopBar
         stats={stats}
         statsScope={session.statsScope}
@@ -312,10 +313,10 @@ export function MindCardsShell({
 
         <main className="relative h-full min-w-0 flex-1 overflow-hidden">
           <div className="flex h-full min-h-0 flex-col">
-          <div className="flex shrink-0 items-center gap-1.5 border-b border-[#262d3d] px-3 py-2">
+          <div className="flex shrink-0 items-center gap-1.5 border-b border-[#39545a] px-3 py-2">
             {(['cards', 'tasks'] as const).map(item => (
               <button key={item} type="button" onClick={() => setView(item)} aria-pressed={view === item}
-                className={`rounded-lg px-3 py-2 text-sm ${view === item ? 'bg-indigo-600 text-white' : 'bg-[#161b26] text-slate-400'}`}>
+                className={`rounded-lg px-3 py-2 text-sm ${view === item ? 'bg-indigo-600 text-white' : 'bg-[#263940] text-slate-400'}`}>
                 {item === 'cards' ? 'Нотатки' : 'Задачі'}
               </button>
             ))}
@@ -325,7 +326,7 @@ export function MindCardsShell({
                 if (view === 'graph') setView(previousView);
                 else { setPreviousView(view); setView('graph'); }
               }}
-              className={`ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${view === 'graph' ? 'bg-indigo-600 text-white' : 'bg-[#161b26] text-slate-400 hover:text-white'}`}>
+              className={`ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${view === 'graph' ? 'bg-indigo-600 text-white' : 'bg-[#263940] text-slate-400 hover:text-white'}`}>
               <Network className="h-5 w-5" />
             </button>
           </div>

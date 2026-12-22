@@ -130,7 +130,7 @@ function CanvasGraphInner({
   );
 
   return (
-    <div className="relative h-full w-full bg-[#0d1017]">
+    <div className="mind-graph relative h-full w-full">
       <ActionMenu
         showButton={false}
         className="h-full w-full"
@@ -168,10 +168,10 @@ function CanvasGraphInner({
             proOptions={PRO_OPTIONS}
           >
             <Background
-              variant={BackgroundVariant.Dots}
-              gap={20}
-              size={1.2}
-              color="#1e2534"
+              variant={BackgroundVariant.Lines}
+              gap={32}
+              size={1}
+              color="rgba(80, 168, 151, 0.24)"
             />
             <Controls position="bottom-left" showInteractive={false} />
           </ReactFlow>
@@ -194,7 +194,7 @@ function CanvasGraphInner({
         type="button"
         onClick={handleAutoLayout}
         title="Автоматично вирівняти граф"
-        className="absolute right-3 top-3 z-10 inline-flex h-11 items-center gap-2 rounded-xl border border-[#262d3d] bg-[#161b26] px-3 text-sm font-semibold text-slate-300 transition-colors hover:border-indigo-500/50 hover:text-white"
+        className="absolute right-3 top-3 z-10 inline-flex h-11 items-center gap-2 rounded-xl border border-[#39545a] bg-[#263940] px-3 text-sm font-semibold text-slate-300 transition-colors hover:border-indigo-500/50 hover:text-white"
       >
         <LayoutGrid className="h-5 w-5 text-indigo-400" />
         Вирівняти

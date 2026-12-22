@@ -120,7 +120,7 @@ export function PwaUpdateBanner() {
 
   if (!available) return null;
   return (
-    <div role="status" className="animate-toast-in fixed bottom-4 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-2xl border border-indigo-500/40 bg-[#161b26] px-4 py-3 text-xs text-slate-100 shadow-2xl">
+    <div role="status" className="animate-toast-in fixed bottom-4 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-2xl border border-indigo-500/40 bg-[#263940] px-4 py-3 text-xs text-slate-100 shadow-2xl">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="font-semibold text-white">Доступне оновлення</p>

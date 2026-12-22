@@ -57,7 +57,7 @@ export function RefreshAppButton({ disabled = false, menuItem = false }: { disab
   return (
     <button type="button" disabled={disabled || busy} onClick={() => void refresh()}
       className={menuItem
-        ? "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-200 hover:bg-[#262d3d] disabled:opacity-60"
+        ? "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-200 hover:bg-[#39545a] disabled:opacity-60"
         : "mt-4 inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white disabled:opacity-60"}>
       <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
       {busy ? 'Оновлення…' : 'Оновити версію застосунку'}

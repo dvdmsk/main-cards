@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Layers, LogOut, Pencil, Trash2, Users } from 'lucide-react';
 import { useDismissable } from '../../hooks/useDismissable';
 import type { Workspace } from '../../types/card';
@@ -46,6 +47,8 @@ export function WorkspacePicker({
 }: WorkspacePickerProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const [popupPosition, setPopupPosition] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null);
   const selected = workspaces.find((workspace) => workspace.id === selectedId) ?? workspaces[0];
   const ordered = selected ? [selected, ...workspaces.filter(workspace => workspace.id !== selected.id)] : workspaces;
   const close = useCallback(() => setOpen(false), []);
@@ -54,12 +57,35 @@ export function WorkspacePicker({
     open,
     onDismiss: close,
     containerRef: ref,
-    ignoreSelector: '[data-action-menu]',
+    ignoreSelector: '[data-action-menu], [data-workspace-picker-popup]',
   });
+
+  useLayoutEffect(() => {
+    if (!open) { setPopupPosition(null); return; }
+    const place = () => {
+      const anchor = ref.current?.getBoundingClientRect();
+      if (!anchor) return;
+      const width = Math.min(Math.max(anchor.width, 220), 320, window.innerWidth - 16);
+      const left = Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8));
+      const top = Math.min(anchor.bottom + 4, window.innerHeight - 64);
+      setPopupPosition({ left, top, width, maxHeight: Math.max(48, window.innerHeight - top - 8) });
+    };
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && popupRef.current?.contains(event.target)) return;
+      place();
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [open]);
 
   return (
     <div ref={ref} className="relative min-w-0 flex-1">
-      <div className="flex h-10 items-center gap-1 rounded-lg border border-[#262d3d] bg-[#161b26] px-1">
+      <div className="flex h-10 items-center gap-1 rounded-lg border border-[#39545a] bg-[#263940] px-1">
         <button
           type="button"
           aria-expanded={open}
@@ -75,8 +101,9 @@ export function WorkspacePicker({
           onManageMembers(selected.id);
         }} />}
       </div>
-      {open && (
-        <div className="animate-dropdown-in absolute left-0 top-full z-40 mt-1 max-h-[55vh] w-[min(280px,85vw)] overflow-y-auto rounded-xl border border-[#343d50] bg-[#161b26] p-1.5 shadow-2xl">
+      {open && popupPosition && createPortal(
+        <div ref={popupRef} data-workspace-picker-popup style={popupPosition}
+          className="animate-dropdown-in fixed z-[60] overflow-y-auto rounded-xl border border-[#4b636d] bg-[#263940] p-1.5 shadow-2xl">
           {ordered.map((workspace) => (
             <ActionMenu
               key={workspace.id}
@@ -117,7 +144,7 @@ export function WorkspacePicker({
               }} />
             </ActionMenu>
           ))}
-        </div>
+        </div>, document.body
       )}
     </div>
   );

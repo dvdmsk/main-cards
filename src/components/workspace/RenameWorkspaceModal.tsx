@@ -33,7 +33,7 @@ export function RenameWorkspaceModal({
           value={value}
           onChange={(event) => setValue(event.target.value)}
           aria-label="Назва розділу"
-          className="w-full rounded-lg border border-[#343d50] bg-[#0f131b] px-3 py-2 text-white outline-indigo-500"
+          className="w-full rounded-lg border border-[#4b636d] bg-[#1b2b33] px-3 py-2 text-white outline-indigo-500"
         />
         <div className="mt-4 flex justify-end gap-2">
           <button

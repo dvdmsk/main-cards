@@ -4,8 +4,8 @@
   "description": "Мінімалістичне дерево AI-відповідей і задач із Canvas Graph",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0d1017",
-  "theme_color": "#0d1017",
+  "background_color": "#102025",
+  "theme_color": "#102025",
   "icons": [
     {
       "src": "/icons/mindcards-192.png",

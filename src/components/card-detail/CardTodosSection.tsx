@@ -107,11 +107,11 @@ export function CardTodosSection({
         if (importList(text, html)) event.preventDefault();
       }}>
       {detail && <Modal onClose={() => setDetailId(null)} ariaLabel="Деталі задачі" zIndexClass="z-[110]"
-        panelClassName="max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-2xl border border-[#343d50] bg-[#161b26] p-4 shadow-2xl sm:p-5">
+        panelClassName="max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-2xl border border-[#4b636d] bg-[#263940] p-4 shadow-2xl sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-medium text-slate-400">Деталі задачі</h3>
           <button type="button" onClick={() => setDetailId(null)} aria-label="Закрити" title="Закрити"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-[#262d3d] hover:text-white">
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-[#39545a] hover:text-white">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -124,7 +124,7 @@ export function CardTodosSection({
               value: m.uid, label: m.displayName, avatar: m.photoURL, person: true,
             }))]} />
         </div>}
-        <div className="flex items-center justify-end gap-2 border-t border-[#30384a] pt-3">
+        <div className="flex items-center justify-end gap-2 border-t border-[#365158] pt-3">
           {!detail.isCompleted && onNudgeTodo && <button type="button" onClick={() => onNudgeTodo(detail)}
             disabled={nudgingTodoId === detail.id} aria-label="Надіслати push" title="Надіслати push"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-amber-300 hover:bg-amber-500/15">
@@ -162,7 +162,7 @@ export function CardTodosSection({
         <div className="mt-2 flex flex-wrap items-center gap-2">
       <div className="mb-3 flex flex-wrap items-center gap-2">
       {onListModeChange && (
-        <div className="inline-flex h-10 shrink-0 items-center rounded-xl border border-[#343d50] bg-[#10141d] p-1">
+        <div className="inline-flex h-10 shrink-0 items-center rounded-xl border border-[#4b636d] bg-[#1b2b33] p-1">
           {([false, true] as const).map(mode => (
             <button key={String(mode)} type="button" aria-pressed={listMode === mode}
               onClick={() => onListModeChange(mode)}
@@ -176,7 +176,7 @@ export function CardTodosSection({
         <button type="button" role="switch" aria-checked={strict} disabled={listMode} onClick={() => onStrictOrderChange(!strict)}
           className={`inline-flex h-10 shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 items-center gap-2.5 rounded-xl border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 ${strict
             ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-200'
-            : 'border-[#343d50] bg-[#161b26] text-slate-300 hover:border-indigo-500/50'}`}>
+            : 'border-[#4b636d] bg-[#263940] text-slate-300 hover:border-indigo-500/50'}`}>
           <span aria-hidden="true" className={`relative block h-5 w-9 shrink-0 rounded-full transition-colors ${strict ? 'bg-indigo-500' : 'bg-slate-600'}`}>
             <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${strict ? 'translate-x-4' : 'translate-x-0'}`} />
           </span>
@@ -241,7 +241,7 @@ export function CardTodosSection({
             value={newTodoText}
             onChange={(e) => setNewTodoText(e.target.value)}
             placeholder={listMode ? 'Додати елемент...' : 'Додати задачу...'}
-            className="h-9 min-w-0 flex-1 rounded-lg border border-[#262d3d] bg-[#161b26] px-3 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-indigo-500/60"
+            className="h-9 min-w-0 flex-1 rounded-lg border border-[#39545a] bg-[#263940] px-3 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-indigo-500/60"
           />
           <button
             type="submit"
@@ -260,7 +260,7 @@ export function CardTodosSection({
             key={todo.id}
             data-todo-id={todo.id}
             style={drag.rowStyle(todo.id)}
-            className={`todo-row rounded-lg border bg-[#161b26] px-3 py-2 text-xs transition-colors ${drag.draggingId === todo.id ? 'border-indigo-400' : 'border-[#262d3d]/70 hover:border-[#364056]'}`}
+            className={`todo-row rounded-lg border bg-[#263940] px-3 py-2 text-xs transition-colors ${drag.draggingId === todo.id ? 'border-indigo-400' : 'border-[#39545a]/70 hover:border-[#364056]'}`}
           >
             <div className="todo-main">
             {onReorder && (

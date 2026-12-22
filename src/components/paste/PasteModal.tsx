@@ -69,7 +69,7 @@ export function PasteModal({
       }}
       ariaLabel={clipboardMode ? 'Зберегти з буфера' : 'Нова нотатка'}
       backdropClassName="bg-black/75 p-3 sm:p-5"
-      panelClassName="max-h-[92dvh] w-full max-w-lg overflow-y-auto overflow-x-hidden rounded-2xl border border-[#262d3d] bg-[#161b26] p-4 shadow-2xl sm:p-5"
+      panelClassName="max-h-[92dvh] w-full max-w-lg overflow-y-auto overflow-x-hidden rounded-2xl border border-[#39545a] bg-[#263940] p-4 shadow-2xl sm:p-5"
     >
       <form onSubmit={(event) => void form.handleSubmit(event)}>
         <div className="mb-4 flex items-center justify-between">
@@ -80,7 +80,7 @@ export function PasteModal({
             type="button"
             onClick={onClose}
             aria-label="Закрити"
-            className="rounded-lg p-2 text-slate-400 hover:bg-[#1f2635]"
+            className="rounded-lg p-2 text-slate-400 hover:bg-[#304650]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -124,7 +124,7 @@ export function PasteModal({
               value={form.title}
               onChange={(event) => form.setTitle(event.target.value)}
               placeholder="Назва нотатки"
-              className="mt-1 w-full rounded-lg border border-[#262d3d] bg-[#0f131b] p-2.5 text-base text-white"
+              className="mt-1 w-full rounded-lg border border-[#39545a] bg-[#1b2b33] p-2.5 text-base text-white"
             />
           </label>
           <div className="min-w-0">
@@ -142,7 +142,7 @@ export function PasteModal({
             </div>
             {!preview && form.images.length > 0 && <p className="mb-1 text-xs text-slate-400">▧ — місце зображення</p>}
             {preview ? (
-              <div className="markdown-card prose prose-invert prose-sm min-h-44 max-w-none rounded-xl border border-[#262d3d] bg-[#0f131b] p-3 text-slate-200">
+              <div className="markdown-card prose prose-invert prose-sm min-h-44 max-w-none rounded-xl border border-[#39545a] bg-[#1b2b33] p-3 text-slate-200">
                 <MarkdownContent text={form.rawMarkdown} images={form.images} />
               </div>
             ) : <textarea
@@ -154,7 +154,7 @@ export function PasteModal({
               onPaste={form.handlePaste}
               rows={7}
               placeholder="Напиши нотатки або встав текст із буфера..."
-              className="block min-h-44 w-full resize-y rounded-xl border border-[#262d3d] bg-[#0f131b] p-3 text-base text-slate-100 outline-none focus:border-indigo-500"
+              className="block min-h-44 w-full resize-y rounded-xl border border-[#39545a] bg-[#1b2b33] p-3 text-base text-slate-100 outline-none focus:border-indigo-500"
             />}
           </div>
         </fieldset>

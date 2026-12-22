@@ -13,7 +13,7 @@ export function InstallAppHelp({ open, onClose, isAppleMobile }: {
         <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
           <Download className="h-5 w-5 text-indigo-400" /> Встановити MindCards
         </h2>
-        <button type="button" onClick={onClose} aria-label="Закрити" className="rounded-lg p-2 text-slate-400 hover:bg-[#262d3d]">
+        <button type="button" onClick={onClose} aria-label="Закрити" className="rounded-lg p-2 text-slate-400 hover:bg-[#39545a]">
           <X className="h-4 w-4" />
         </button>
       </div>

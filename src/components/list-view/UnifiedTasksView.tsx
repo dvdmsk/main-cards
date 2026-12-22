@@ -90,13 +90,13 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
         <h1 className="text-xl font-semibold text-white">{history ? 'Історія виконання' : 'Задачі'}</h1>
         <div className="flex items-center gap-2">
           {(['all', 'mine'] as const).map(value => <button key={value} type="button" onClick={() => setFilter(value)}
-            aria-pressed={filter === value} className={`rounded-lg px-3 py-2 text-sm ${filter === value ? 'bg-indigo-600 text-white' : 'bg-[#161b26] text-slate-400'}`}>
+            aria-pressed={filter === value} className={`rounded-lg px-3 py-2 text-sm ${filter === value ? 'bg-indigo-600 text-white' : 'bg-[#263940] text-slate-400'}`}>
             {value === 'all' ? 'Усі' : 'Мої'}
           </button>)}
           <button type="button" onClick={() => setHistory(value => !value)} aria-pressed={history}
             aria-label={history ? 'До активних задач' : 'Історія виконання'}
             title={history ? 'До активних задач' : 'Історія виконання'}
-            className={`ml-auto flex h-9 w-9 items-center justify-center rounded-lg border ${history ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-300' : 'border-[#30384a] bg-[#161b26] text-slate-400 hover:text-white'}`}>
+            className={`ml-auto flex h-9 w-9 items-center justify-center rounded-lg border ${history ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-300' : 'border-[#365158] bg-[#263940] text-slate-400 hover:text-white'}`}>
             {history ? <ArrowLeft className="h-5 w-5" /> : <History className="h-5 w-5" />}
           </button>
         </div>
@@ -105,14 +105,14 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
           if (text.trim()) void run(async () => { await onAdd(text); setText(''); });
         }}>
           <input value={text} onChange={event => setText(event.target.value)} placeholder="Нова задача"
-            aria-label="Нова задача" className="min-h-11 min-w-0 flex-1 rounded-xl border border-[#343d50] bg-[#161b26] px-3 text-base text-white outline-indigo-400" />
+            aria-label="Нова задача" className="min-h-11 min-w-0 flex-1 rounded-xl border border-[#4b636d] bg-[#263940] px-3 text-base text-white outline-indigo-400" />
           <button disabled={busy || !text.trim()} className="rounded-xl bg-indigo-600 px-3 text-white disabled:opacity-50" aria-label="Додати задачу"><Plus className="h-5 w-5" /></button>
         </form>}
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         {!rows.length && <p className="text-sm text-slate-400">{history ? 'Історія поки порожня.' : 'Тут поки немає активних задач.'}</p>}
         <div className="space-y-2">
           {rows.map(row => <div key={(row.card?.id ?? 'standalone') + ':' + row.id}
-            className="flex min-w-0 items-center gap-2 rounded-xl border border-[#262d3d] bg-[#161b26] p-3">
+            className="flex min-w-0 items-center gap-2 rounded-xl border border-[#39545a] bg-[#263940] p-3">
             {!history && <button type="button" disabled={busy || Boolean(row.card?.strictTaskOrder && !row.isCompleted && !canCompleteInOrder(row.card.todos, row.id))} aria-label="Виконати"
               onClick={() => void run(async () => {
                 if (row.card) await onUpdateCard(row.card.id, { todos: row.card.todos.map(t => t.id === row.id ? setTaskCompletion(t, true, userId) : t) });
@@ -194,7 +194,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
         <form onSubmit={event => { event.preventDefault(); void run(async () => { await onSave(editing); setEditing(null); }); }}>
           <h2 className="mb-3 text-lg font-semibold text-white">Деталі задачі</h2>
           <input value={editing.text} onChange={event => setEditing({ ...editing, text: event.target.value })}
-            className="mb-3 w-full rounded-lg bg-[#0f131b] p-3 text-white" aria-label="Текст задачі" />
+            className="mb-3 w-full rounded-lg bg-[#1b2b33] p-3 text-white" aria-label="Текст задачі" />
           <OptionPicker label="Виконавець" value={editing.assigneeId ?? ''} onChange={value => setEditing({ ...editing, assigneeId: value || null })}
             options={[{ value: '', label: 'Без виконавця' }, ...members.map(m => ({ value: m.uid, label: m.displayName, avatar: m.photoURL, person: true }))]} />
           <div className="mt-4 flex justify-between gap-2">

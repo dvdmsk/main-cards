@@ -22,8 +22,8 @@ export default defineConfig({
         lang: 'uk',
         display: 'standalone',
         prefer_related_applications: false,
-        background_color: '#0d1017',
-        theme_color: '#0d1017',
+        background_color: '#102025',
+        theme_color: '#102025',
         icons: [192, 512].map(size => ({
           src: `/icons/mindcards-${size}.png`,
           sizes: `${size}x${size}`,

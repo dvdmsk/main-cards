@@ -73,7 +73,7 @@ export function WorkspaceMembersModal({
       onClose={onClose}
       ariaLabel={`Учасники розділу ${workspace.name}`}
       zIndexClass="z-[110]"
-      panelClassName="w-full max-w-md rounded-2xl border border-[#343d50] bg-[#161b26] p-5 shadow-2xl"
+      panelClassName="w-full max-w-md rounded-2xl border border-[#4b636d] bg-[#263940] p-5 shadow-2xl"
     >
       <div className="mb-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -84,7 +84,7 @@ export function WorkspaceMembersModal({
           type="button"
           onClick={onClose}
           aria-label="Закрити"
-          className="rounded-lg p-1.5 text-slate-400 hover:bg-[#262d3d] hover:text-white"
+          className="rounded-lg p-1.5 text-slate-400 hover:bg-[#39545a] hover:text-white"
         >
           <X className="h-4 w-4" />
         </button>
@@ -119,12 +119,12 @@ export function WorkspaceMembersModal({
               value={inviteUrl}
               onFocus={(e) => e.currentTarget.select()}
               aria-label="Інвайт-посилання"
-              className="min-w-0 flex-1 rounded-lg border border-[#262d3d] bg-[#0f131b] px-3 py-2 text-xs text-slate-300 outline-none"
+              className="min-w-0 flex-1 rounded-lg border border-[#39545a] bg-[#1b2b33] px-3 py-2 text-xs text-slate-300 outline-none"
             />
             <button
               type="button"
               onClick={handleCopyExisting}
-              className="shrink-0 rounded-lg border border-[#262d3d] bg-[#1f2635] px-3 py-2 text-xs font-medium text-slate-200 hover:border-indigo-500/50 hover:text-white"
+              className="shrink-0 rounded-lg border border-[#39545a] bg-[#304650] px-3 py-2 text-xs font-medium text-slate-200 hover:border-indigo-500/50 hover:text-white"
             >
               Копіювати
             </button>
@@ -142,7 +142,7 @@ export function WorkspaceMembersModal({
             return (
               <div
                 key={member.uid}
-                className="flex items-center justify-between gap-2 rounded-xl border border-[#262d3d] bg-[#0f131b] px-3 py-2"
+                className="flex items-center justify-between gap-2 rounded-xl border border-[#39545a] bg-[#1b2b33] px-3 py-2"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   {member.photoURL ? (
@@ -152,7 +152,7 @@ export function WorkspaceMembersModal({
                       className="h-7 w-7 shrink-0 rounded-full object-cover"
                     />
                   ) : (
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1f2635] text-slate-300">
+                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#304650] text-slate-300">
                       <UserIcon className="h-3.5 w-3.5" />
                     </div>
                   )}
@@ -171,7 +171,7 @@ export function WorkspaceMembersModal({
                     onClick={() => void handleRemove(member.uid)}
                     title="Видалити учасника"
                     aria-label={`Видалити ${member.displayName}`}
-                    className="rounded-lg p-1.5 text-slate-500 hover:bg-[#1f2635] hover:text-rose-400"
+                    className="rounded-lg p-1.5 text-slate-500 hover:bg-[#304650] hover:text-rose-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

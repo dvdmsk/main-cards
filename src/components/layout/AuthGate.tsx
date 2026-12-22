@@ -9,8 +9,8 @@ interface AuthGateProps {
 
 export function AuthGate({ onSignIn, signingIn, error }: AuthGateProps) {
   return (
-    <div className="flex h-full min-h-screen items-center justify-center bg-[#0d1017] p-4">
-      <div className="w-full max-w-sm rounded-2xl border border-[#262d3d] bg-[#161b26] p-7 text-center shadow-2xl">
+    <div className="flex h-full min-h-screen items-center justify-center bg-[#18272e] p-4">
+      <div className="w-full max-w-sm rounded-2xl border border-[#39545a] bg-[#263940] p-7 text-center shadow-2xl">
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/15 ring-1 ring-indigo-500/40">
           <GitFork className="h-6 w-6 text-indigo-400" />
         </div>

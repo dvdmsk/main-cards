@@ -41,14 +41,14 @@ export function ReminderCalendar({ value, onChange }: ReminderCalendarProps) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-[#343d50] bg-[#10141d] p-3">
+      <div className="rounded-xl border border-[#4b636d] bg-[#1b2b33] p-3">
         <div className="mb-3 flex items-center justify-between gap-1">
           <button
             type="button"
             aria-label="Попередній місяць"
             disabled={month.getTime() <= currentMonth}
             onClick={() => move(-1)}
-            className="rounded-lg p-2 text-slate-300 hover:bg-[#262d3d]"
+            className="rounded-lg p-2 text-slate-300 hover:bg-[#39545a]"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -88,7 +88,7 @@ export function ReminderCalendar({ value, onChange }: ReminderCalendarProps) {
             type="button"
             aria-label="Наступний місяць"
             onClick={() => move(1)}
-            className="rounded-lg p-2 text-slate-300 hover:bg-[#262d3d]"
+            className="rounded-lg p-2 text-slate-300 hover:bg-[#39545a]"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -119,7 +119,7 @@ export function ReminderCalendar({ value, onChange }: ReminderCalendarProps) {
                 onClick={() => setDay(day)}
                 className={
                   'h-9 rounded-lg text-sm tabular-nums disabled:opacity-25 ' +
-                  (selected ? 'bg-indigo-600 font-semibold text-white' : 'text-slate-200 hover:bg-[#262d3d]')
+                  (selected ? 'bg-indigo-600 font-semibold text-white' : 'text-slate-200 hover:bg-[#39545a]')
                 }
               >
                 {day}

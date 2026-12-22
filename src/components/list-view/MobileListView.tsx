@@ -75,7 +75,7 @@ export function MobileListView({
           className={`rounded px-1.5 py-0.5 transition ${
             currentParentId === null
               ? 'font-semibold text-indigo-300'
-              : 'hover:bg-[#161b26] hover:text-slate-200'
+              : 'hover:bg-[#263940] hover:text-slate-200'
           }`}
         >
           Головна
@@ -89,7 +89,7 @@ export function MobileListView({
               className={`max-w-[140px] truncate rounded px-1.5 py-0.5 transition ${
                 idx === breadcrumbs.length - 1
                   ? 'font-semibold text-indigo-300'
-                  : 'hover:bg-[#161b26] hover:text-slate-200'
+                  : 'hover:bg-[#263940] hover:text-slate-200'
               }`}
             >
               {crumb.title}
@@ -115,7 +115,7 @@ export function MobileListView({
                   { label: 'Видалити', icon: <Trash2 className="h-4 w-4" />, onSelect: () => onDeleteCard(card.id), danger: true },
                 ]}
                 className="note-surface relative rounded-2xl p-4 transition-colors"
-                buttonClassName="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-[#262d3d] hover:text-white"
+                buttonClassName="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-[#39545a] hover:text-white"
               >
                 <button
                   type="button"
@@ -167,7 +167,7 @@ export function MobileListView({
             );
           })
         ) : (
-          <div className="rounded-xl border border-dashed border-[#262d3d] bg-[#161b26]/40 px-4 py-10 text-center text-xs text-slate-500">
+          <div className="rounded-xl border border-dashed border-[#39545a] bg-[#263940]/40 px-4 py-10 text-center text-xs text-slate-500">
             На цьому рівні поки немає нотаток.
           </div>
         )}

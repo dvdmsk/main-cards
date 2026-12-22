@@ -91,7 +91,7 @@ function CardDraftSession(props: CardDetailModalProps) {
       }}
       onClick={event => { if (event.target === event.currentTarget) guard(onClose); }}>
       <div role="dialog" aria-modal="true" aria-label="Редагування нотатки" inert={saving}
-        className="animate-modal-in flex h-full w-full flex-col overflow-hidden bg-[#0d1017] shadow-2xl sm:h-[min(90vh,900px)] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-[#262d3d]">
+        className="animate-modal-in flex h-full w-full flex-col overflow-hidden bg-[#18272e] shadow-2xl sm:h-[min(90vh,900px)] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-[#39545a]">
         <div className={`min-h-0 flex-1 ${saving ? 'pointer-events-none opacity-80' : ''}`}>
           <CardDetailPanel key={revision} {...props} card={draft} onUpdate={update}
             saveAction={{ dirty, saving, onSave: () => void save() }}
@@ -102,7 +102,7 @@ function CardDraftSession(props: CardDetailModalProps) {
           />
         </div>
         {(dirty || error) && (
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[#262d3d] bg-[#121620] px-4 py-3">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[#39545a] bg-[#23343d] px-4 py-3">
             {error && <p role="alert" className="mr-auto text-xs text-rose-300">{error}</p>}
             <span className="mr-auto text-xs text-slate-400">
               {dirty ? 'Зміни збережуться при виході' : 'Усі зміни збережено'}
@@ -110,7 +110,7 @@ function CardDraftSession(props: CardDetailModalProps) {
             {dirty && (
               <button type="button" disabled={saving}
                 onClick={() => { setPatch({}); setRevision(value => value + 1); setError(''); }}
-                className="rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-[#262d3d]">
+                className="rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-[#39545a]">
                 Відмінити зміни
               </button>
             )}

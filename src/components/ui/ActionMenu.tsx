@@ -98,7 +98,7 @@ export function ActionMenu({
             if (position) setPosition(null);
             else open(rect.right - Math.min(256, window.innerWidth - 16), rect.bottom + 4, rect.top - 4);
           }}
-          className={buttonClassName ?? "nodrag nopan flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-[#262d3d] hover:text-white"}
+          className={buttonClassName ?? "nodrag nopan flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-[#39545a] hover:text-white"}
         >
           <MoreVertical className="h-5 w-5" />
         </button>
@@ -124,7 +124,7 @@ export function ActionMenu({
               aria-label={label}
               style={{ left: position.x, top: position.y }}
               onClick={(event) => event.stopPropagation()}
-              className="animate-dropdown-in fixed max-h-[calc(100dvh-16px)] w-64 max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-[#343d50] bg-[#1b2230] p-1.5 shadow-2xl"
+              className="animate-dropdown-in fixed max-h-[calc(100dvh-16px)] w-64 max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-[#4b636d] bg-[#293d48] p-1.5 shadow-2xl"
             >
               {actions.map((action) => (
                 <button

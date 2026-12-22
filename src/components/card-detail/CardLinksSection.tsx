@@ -29,7 +29,7 @@ export function CardLinksSection({
   };
 
   return (
-    <section className="rounded-2xl border border-[#262d3d] bg-[#121620] p-4">
+    <section className="rounded-2xl border border-[#39545a] bg-[#23343d] p-4">
       <div className="mb-2.5 flex items-center justify-between">
         <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
           Посилання ({links.length})
@@ -47,21 +47,21 @@ export function CardLinksSection({
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="animate-tab-in mb-2.5 space-y-1.5 rounded-lg border border-[#262d3d] bg-[#161b26] p-2.5"
+          className="animate-tab-in mb-2.5 space-y-1.5 rounded-lg border border-[#39545a] bg-[#263940] p-2.5"
         >
           <input
             type="text"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://..."
-            className="h-8 w-full rounded-md border border-[#262d3d] bg-[#0f131b] px-2.5 text-xs text-slate-100 outline-none focus:border-indigo-500/60"
+            className="h-8 w-full rounded-md border border-[#39545a] bg-[#1b2b33] px-2.5 text-xs text-slate-100 outline-none focus:border-indigo-500/60"
           />
           <input
             type="text"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Назва (необов'язково)"
-            className="h-8 w-full rounded-md border border-[#262d3d] bg-[#0f131b] px-2.5 text-xs text-slate-100 outline-none focus:border-indigo-500/60"
+            className="h-8 w-full rounded-md border border-[#39545a] bg-[#1b2b33] px-2.5 text-xs text-slate-100 outline-none focus:border-indigo-500/60"
           />
           <div className="flex justify-end gap-1.5">
             <button
@@ -86,7 +86,7 @@ export function CardLinksSection({
           {links.map((link) => (
             <div
               key={link.id}
-              className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[#262d3d] bg-[#161b26] px-2.5 py-1.5 text-xs text-slate-200"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[#39545a] bg-[#263940] px-2.5 py-1.5 text-xs text-slate-200"
             >
               <Link2 className="h-3 w-3 shrink-0 text-indigo-400" />
               <a

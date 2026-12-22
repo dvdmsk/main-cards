@@ -135,7 +135,7 @@ export function CardDetailPanel({
         />
       )}
 
-      <div className="flex h-full w-full flex-col bg-[#0d1017]">
+      <div className="flex h-full w-full flex-col bg-[#18272e]">
         <CardDetailHeader
           card={card}
           workspaceName={workspaceName}
@@ -171,11 +171,11 @@ export function CardDetailPanel({
 
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setShowAttachments(v => !v)}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#262d3d] px-3 py-2 text-xs text-slate-300">
+                className="inline-flex items-center gap-2 rounded-lg border border-[#39545a] px-3 py-2 text-xs text-slate-300">
                 <Paperclip className="h-4 w-4" /> {showAttachments ? 'Сховати вкладення' : 'Вкладення'}
               </button>
               <button type="button" onClick={() => onAddChild(card.id)}
-                className="rounded-lg border border-[#262d3d] px-3 py-2 text-xs text-slate-300">Додати підсторінку</button>
+                className="rounded-lg border border-[#39545a] px-3 py-2 text-xs text-slate-300">Додати підсторінку</button>
             </div>
             <div className="space-y-5">
                 <CardContentSection

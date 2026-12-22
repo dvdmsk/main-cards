@@ -36,9 +36,9 @@ export function CardDetailHeader({
   }
 
   return (
-    <header className="flex shrink-0 items-center gap-2 border-b border-[#262d3d] bg-[#0f131b] px-3 py-2 md:px-6">
+    <header className="flex shrink-0 items-center gap-2 border-b border-[#39545a] bg-[#1b2b33] px-3 py-2 md:px-6">
       <button type="button" onClick={onClose}
-        className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-slate-300 hover:bg-[#161b26] hover:text-white">
+        className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-slate-300 hover:bg-[#263940] hover:text-white">
         <ArrowLeft className="h-4 w-4" /> Назад
       </button>
       <nav aria-label="Шлях нотатки" className="hidden min-w-0 items-center gap-1 text-xs text-slate-400 md:flex">

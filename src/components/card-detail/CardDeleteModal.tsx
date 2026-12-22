@@ -18,7 +18,7 @@ export function CardDeleteModal({
       onClose={onCancel}
       role="alertdialog"
       ariaLabel={`Видалити сторінку ${title}`}
-      panelClassName="w-full max-w-sm rounded-2xl border border-[#262d3d] bg-[#161b26] p-5 shadow-2xl"
+      panelClassName="w-full max-w-sm rounded-2xl border border-[#39545a] bg-[#263940] p-5 shadow-2xl"
     >
       <h3 className="text-sm font-semibold text-white">Видалити сторінку «{title}»?</h3>
       <p className="mt-1.5 text-xs text-slate-400">
@@ -39,7 +39,7 @@ export function CardDeleteModal({
             <button
               type="button"
               onClick={() => onDelete('reparent')}
-              className="rounded-lg border border-[#262d3d] px-3 py-2 text-xs font-medium text-slate-300 hover:bg-[#1f2635]"
+              className="rounded-lg border border-[#39545a] px-3 py-2 text-xs font-medium text-slate-300 hover:bg-[#304650]"
             >
               Видалити лише цю, залишивши дочірні
             </button>
@@ -56,7 +56,7 @@ export function CardDeleteModal({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg border border-[#262d3d] px-3 py-2 text-xs text-slate-300 hover:bg-[#1f2635]"
+          className="rounded-lg border border-[#39545a] px-3 py-2 text-xs text-slate-300 hover:bg-[#304650]"
         >
           Скасувати
         </button>

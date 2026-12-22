@@ -61,7 +61,7 @@ export function CardContentSection(props: CardContentSectionProps) {
             if (file) { event.preventDefault(); void editor.insertFile(file); }
           }}
           placeholder="Встав або напиши текст у форматі Markdown..."
-          className="min-h-[22rem] w-full rounded-2xl border border-[#262d3d] bg-[#161b26] p-4 font-mono text-base leading-relaxed text-slate-200 outline-none focus:border-indigo-500/60"
+          className="min-h-[22rem] w-full rounded-2xl border border-[#39545a] bg-[#263940] p-4 font-mono text-base leading-relaxed text-slate-200 outline-none focus:border-indigo-500/60"
         />
       ) : (
         <div tabIndex={0} aria-label="Редагувати вміст сторінки"
@@ -71,7 +71,7 @@ export function CardContentSection(props: CardContentSectionProps) {
             }
           }}
           onClick={event => { if (!(event.target as HTMLElement).closest('a')) editor.setIsEditing(true); }}
-          className="min-h-[22rem] markdown-card prose prose-invert prose-sm max-w-none cursor-text rounded-2xl border border-[#262d3d] bg-[#161b26]/70 p-5 text-slate-200 md:prose-base md:p-6">
+          className="min-h-[22rem] markdown-card prose prose-invert prose-sm max-w-none cursor-text rounded-2xl border border-[#39545a] bg-[#263940]/70 p-5 text-slate-200 md:prose-base md:p-6">
           {props.contentHtml && draft === props.contentMarkdown && !draft.includes(IMAGE_REF_PREFIX) ? (
             <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(props.contentHtml) }} />
           ) : draft ? <MarkdownContent text={draft} images={props.images} /> : (

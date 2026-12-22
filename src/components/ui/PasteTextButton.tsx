@@ -54,7 +54,7 @@ export function PasteTextButton({ onText, onFallback, onImage, fullWidth = false
         <ClipboardPaste className="h-4 w-4" /> Вставити
       </button>
       {hint && createPortal(
-        <span role="status" className="pointer-events-none fixed bottom-4 left-1/2 z-[200] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border border-[#343d50] bg-[#202838] px-4 py-2 text-center text-xs text-slate-200 shadow-xl">
+        <span role="status" className="pointer-events-none fixed bottom-4 left-1/2 z-[200] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border border-[#4b636d] bg-[#254047] px-4 py-2 text-center text-xs text-slate-200 shadow-xl">
           Утримуй поле й обери «Вставити» або натисни Ctrl+V / Cmd+V.
         </span>, document.body
       )}

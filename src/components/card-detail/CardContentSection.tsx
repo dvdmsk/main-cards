@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { ClearConfirmModal } from './ClearConfirmModal';
-import { Edit3, Trash2 } from 'lucide-react';
+import { Check, Copy, Edit3, Trash2 } from 'lucide-react';
 import { useCardContentEditor } from '../../hooks/useCardContentEditor';
 import { sanitizeHtmlForDisplay } from '../../lib/clipboard';
+import { copyNoteText, noteMarkdown } from '../../lib/noteClipboard';
 import { IMAGE_REF_PREFIX } from '../../lib/inlineImages';
 import type { CardImage } from '../../types/card';
 import { ImageInsertButton } from '../ui/ImageInsertButton';
@@ -11,6 +12,7 @@ import { PasteTextButton } from '../ui/PasteTextButton';
 import { InlineImagePicker } from './InlineImagePicker';
 
 interface CardContentSectionProps {
+  title: string;
   contentMarkdown: string;
   contentHtml: string;
   images: CardImage[];
@@ -20,11 +22,12 @@ interface CardContentSectionProps {
 
 export function CardContentSection(props: CardContentSectionProps) {
   const [confirmClear, setConfirmClear] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
   const editor = useCardContentEditor(props);
   const { isEditing, draft } = editor;
 
   return (
-    <section>
+    <section className="min-w-0 max-w-full">
       {confirmClear && <ClearConfirmModal title="Очистити вміст?"
         description="Текст буде очищено в чернетці. Зміна застосовується після збереження нотатки."
         onCancel={() => setConfirmClear(false)} onConfirm={() => {
@@ -35,6 +38,13 @@ export function CardContentSection(props: CardContentSectionProps) {
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Вміст сторінки</h4>
         <div className="relative flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => {
+            void copyNoteText(noteMarkdown(props.title, draft, props.contentHtml))
+              .then(() => setCopyStatus('copied')).catch(() => setCopyStatus('error'));
+          }} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#39545a] px-2 text-xs text-slate-200 hover:bg-[#39545a]">
+            {copyStatus === 'copied' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            {copyStatus === 'copied' ? 'Скопійовано' : 'Копіювати Markdown'}
+          </button>
           <button type="button" disabled={!draft && !props.contentHtml} onClick={() => setConfirmClear(true)} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs text-rose-300 hover:bg-rose-500/10 disabled:opacity-40">
             <Trash2 className="h-4 w-4" /> Очистити
           </button>
@@ -47,6 +57,7 @@ export function CardContentSection(props: CardContentSectionProps) {
           </button>
         </div>
       </div>
+      {copyStatus === 'error' && <p role="alert" className="mb-2 text-xs text-rose-300">Не вдалося скопіювати нотатку. Перевір дозвіл на буфер обміну.</p>}
       {editor.imageError && <p role="alert" className="text-xs text-rose-400">{editor.imageError}</p>}
       {isEditing && props.images.length > 0 && <p className="mb-1 text-xs text-slate-400">▧ — місце зображення</p>}
       {isEditing ? (

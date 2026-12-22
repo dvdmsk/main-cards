@@ -149,7 +149,7 @@ export function CardDetailPanel({
         />
 
         <div className="flex-1 overflow-y-auto px-4 py-6 md:px-10 md:py-8">
-          <div className="mx-auto max-w-4xl space-y-7">
+          <div className="mx-auto min-w-0 max-w-4xl space-y-7">
             <div>
               <input
                 type="text"
@@ -180,6 +180,7 @@ export function CardDetailPanel({
             <div className="space-y-5">
                 <CardContentSection
                   key={card.id}
+                  title={card.title}
                   contentMarkdown={card.contentMarkdown}
                   contentHtml={card.contentHtml}
                   images={card.images}

@@ -88,6 +88,28 @@
   display: none !important;
 }
 
+.markdown-card {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.markdown-card a {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.markdown-card img {
+  max-width: 100%;
+  height: auto;
+}
+
+.markdown-card table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .markdown-card pre {
   background: #102126 !important;
   border: 1px solid #39545a;

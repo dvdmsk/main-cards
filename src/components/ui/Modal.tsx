@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useDismissable } from '../../hooks/useDismissable';
 
 interface ModalProps {
@@ -29,7 +30,7 @@ export function Modal({
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       className={`animate-backdrop-in fixed inset-0 ${zIndexClass} flex items-center justify-center ${backdropClassName}`}
       onMouseDown={(event) => {
@@ -44,6 +45,7 @@ export function Modal({
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

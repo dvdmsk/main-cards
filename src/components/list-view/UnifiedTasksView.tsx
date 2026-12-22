@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, Plus, Trash2, UserRound, Zap } from 'lucide-react';
+import { ArrowLeft, Bell, History, Plus, Trash2, UserRound, Zap } from 'lucide-react';
 import type { CardItem, WorkspaceMember } from '../../types/card';
 import type { StandaloneTask } from '../../hooks/useStandaloneTasks';
 import { setTaskCompletion, taskHistory } from '../../lib/taskHistory';
@@ -87,18 +87,18 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
   return (
     <div className="h-full overflow-y-auto px-3 py-4 md:px-8">
       <div className="mx-auto max-w-3xl space-y-4">
-        <h1 className="text-xl font-semibold text-white">Задачі</h1>
-        <div className="flex gap-2">
+        <h1 className="text-xl font-semibold text-white">{history ? 'Історія виконання' : 'Задачі'}</h1>
+        <div className="flex items-center gap-2">
           {(['all', 'mine'] as const).map(value => <button key={value} type="button" onClick={() => setFilter(value)}
             aria-pressed={filter === value} className={`rounded-lg px-3 py-2 text-sm ${filter === value ? 'bg-indigo-600 text-white' : 'bg-[#161b26] text-slate-400'}`}>
             {value === 'all' ? 'Усі' : 'Мої'}
           </button>)}
-        </div>
-        <div className="flex gap-1 rounded-xl border border-[#30384a] bg-[#10141d] p-1">
-          {([false, true] as const).map(value => <button key={String(value)} type="button" onClick={() => setHistory(value)}
-            aria-pressed={history === value} className={`flex-1 rounded-lg px-3 py-2 text-sm ${history === value ? 'bg-indigo-600 text-white' : 'text-slate-400'}`}>
-            {value ? 'Історія виконання' : 'Активні'}
-          </button>)}
+          <button type="button" onClick={() => setHistory(value => !value)} aria-pressed={history}
+            aria-label={history ? 'До активних задач' : 'Історія виконання'}
+            title={history ? 'До активних задач' : 'Історія виконання'}
+            className={`ml-auto flex h-9 w-9 items-center justify-center rounded-lg border ${history ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-300' : 'border-[#30384a] bg-[#161b26] text-slate-400 hover:text-white'}`}>
+            {history ? <ArrowLeft className="h-5 w-5" /> : <History className="h-5 w-5" />}
+          </button>
         </div>
         {!history && <form className="flex gap-2" onSubmit={event => {
           event.preventDefault();

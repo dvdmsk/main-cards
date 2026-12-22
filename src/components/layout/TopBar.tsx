@@ -158,7 +158,7 @@ export function TopBar({
                     {pwaInstall.showInstall && (
                       <button type="button" onClick={() => { setAccountOpen(false); void pwaInstall.install(); }}
                         className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-200 hover:bg-[#262d3d]">
-                        <Download className="h-3.5 w-3.5" /> Встановити на телефон
+                        <Download className="h-3.5 w-3.5" /> Встановити MindCards
                       </button>
                     )}
                     <button type="button" onClick={() => { setAccountOpen(false); onLogout(); }}

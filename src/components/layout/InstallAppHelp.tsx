@@ -6,6 +6,7 @@ export function InstallAppHelp({ open, onClose, isAppleMobile }: {
   open: boolean; onClose: () => void; isAppleMobile: boolean;
 }) {
   if (!open) return null;
+  const android = /Android/i.test(navigator.userAgent);
   return createPortal(
     <Modal onClose={onClose} ariaLabel="Встановлення MindCards" zIndexClass="z-[120]">
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -22,10 +23,16 @@ export function InstallAppHelp({ open, onClose, isAppleMobile }: {
           <li>Натисни «Поділитися».</li>
           <li>Обери «На екран “Початок”» і натисни «Додати».</li>
         </ol>
+      ) : android ? (
+        <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-300">
+          <li>Відкрий MindCards у Chrome через HTTPS.</li>
+          <li>У меню ⋮ обери «Встановити застосунок» або «Додати на головний екран» і підтвердь встановлення.</li>
+          <li>Якщо старий ярлик відкриває Chrome, видали його з головного екрана та встанови MindCards заново.</li>
+        </ol>
       ) : (
         <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-300">
-          <li>Відкрий меню браузера ⋮.</li>
-          <li>Обери «Встановити застосунок» або «Додати на головний екран», якщо цей пункт доступний.</li>
+          <li>У Chrome або Edge відкрий меню браузера.</li>
+          <li>Обери встановлення MindCards як застосунку, якщо браузер пропонує цей пункт.</li>
         </ol>
       )}
       <button type="button" onClick={onClose} className="mt-4 w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500">

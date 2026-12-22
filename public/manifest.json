@@ -6,7 +6,6 @@
   "display": "standalone",
   "background_color": "#0d1017",
   "theme_color": "#0d1017",
-  "orientation": "portrait-primary",
   "icons": [
     {
       "src": "/icons/mindcards-192.png",
@@ -20,5 +19,9 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "id": "/",
+  "scope": "/",
+  "lang": "uk",
+  "prefer_related_applications": false
 }

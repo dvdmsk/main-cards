@@ -24,11 +24,6 @@ function isStandalone() {
     (navigator as Navigator & { standalone?: boolean }).standalone);
 }
 
-function isMobile() {
-  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-}
-
 export function usePwaInstall() {
   const [installed, setInstalled] = useState(isStandalone);
   const [available, setAvailable] = useState(Boolean(pendingPrompt));
@@ -69,7 +64,8 @@ export function usePwaInstall() {
   const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   return {
-    showInstall: !installed && (available || isMobile()),
+    showInstall: !installed,
+    canPromptInstall: available,
     install, helpOpen, closeHelp: () => setHelpOpen(false), isAppleMobile,
   };
 }

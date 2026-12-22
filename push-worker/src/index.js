@@ -51,13 +51,15 @@ export async function canNotifyMember(request, env, uid, targetUid, workspaceId,
     '/databases/(default)/documents/workspaces/' + encodeURIComponent(workspaceId);
   const options = { headers: { Authorization: 'Bearer ' + token }, redirect: 'manual' };
   try {
-    const workspace = await fetchDoc(base, options);
-    if (!workspace.ok) return false;
+    const [workspace, card] = await Promise.all([
+      fetchDoc(base, options),
+      fetchDoc(base + '/cards/' + encodeURIComponent(cardId), options),
+    ]);
+    if (!workspace.ok || !card.ok) return false;
     const data = await workspace.json();
     const members = data.fields?.memberIds?.arrayValue?.values ?? [];
     if (![uid, targetUid].every(id => members.some(value => value.stringValue === id))) return false;
-    const card = await fetchDoc(base + '/cards/' + encodeURIComponent(cardId), options);
-    return card.ok;
+    return true;
   } catch { return false; }
 }
 
@@ -73,6 +75,7 @@ async function handle(request, env) {
   }
   const reply = (data, status = 200) => response(data, status, origin);
   if (request.method === 'OPTIONS') return reply({});
+  const requestStarted = Date.now();
   let uid;
   try { uid = await authenticate(request, env); } catch { return reply({ error: 'Unauthorized' }, 401); }
   const url = new URL(request.url);
@@ -97,21 +100,20 @@ async function handle(request, env) {
       }
     }
     if (path[0] === 'nudge' && path.length === 1 && request.method === 'POST') {
+      const authenticatedAt = Date.now();
       const data = await body(request);
       if (!idPattern.test(data.targetUid ?? '') || !idPattern.test(data.cardId ?? '') ||
           !idPattern.test(data.workspaceId ?? '') || typeof data.text !== 'string' || !data.text.trim()) {
         return reply({ error: 'Invalid nudge' }, 400);
       }
       if (!await canNotifyMember(request, env, uid, data.targetUid, data.workspaceId, data.cardId)) return reply({ error: 'Forbidden' }, 403);
+      const authorizedAt = Date.now();
       const subs = await env.DB.prepare('SELECT id,subscription FROM subscriptions WHERE uid=?')
         .bind(data.targetUid).all();
       if (subs.results.length === 0) {
         return reply({ ok: false, reason: 'no_subscriptions' });
       }
-      const sender = typeof data.senderName === 'string' && data.senderName.trim()
-        ? data.senderName.trim().slice(0, 60)
-        : 'Учасник';
-      const nudgeText = `${sender}: ${data.text.trim()}`.slice(0, 500);
+      const nudgeText = data.text.trim().slice(0, 500);
       let sent = 0;
       for (const sub of subs.results) {
         try {
@@ -125,7 +127,7 @@ async function handle(request, env) {
               workspaceId: data.workspaceId,
               tag: `nudge_${data.cardId}_${Date.now()}`,
             }),
-            options: { ttl: 3600 },
+            options: { ttl: 3600, urgency: 'high' },
           }, subscription, {
             subject: env.VAPID_SUBJECT,
             publicKey: env.VAPID_PUBLIC_KEY,
@@ -138,7 +140,14 @@ async function handle(request, env) {
           }
         } catch (error) { console.error('Nudge failed', error.message); }
       }
-      return reply({ ok: sent > 0, sent, reason: sent === 0 ? 'delivery_failed' : undefined });
+      const timingMs = {
+        auth: authenticatedAt - requestStarted,
+        authorization: authorizedAt - authenticatedAt,
+        push: Date.now() - authorizedAt,
+        total: Date.now() - requestStarted,
+      };
+      console.log('Nudge delivery', { sent, devices: subs.results.length, timingMs });
+      return reply({ ok: sent > 0, sent, timingMs, reason: sent === 0 ? 'delivery_failed' : undefined });
     }
     if (path[0] === 'reminders' && path.length === 2 && request.method === 'DELETE' && idPattern.test(path[1])) {
       await env.DB.prepare('DELETE FROM reminders WHERE card_id=? AND (uid=? OR created_by=?)').bind(path[1], uid, uid).run();
@@ -199,7 +208,7 @@ export async function deliver(env, send = (...args) => fetch(...args)) {
           const payload = await buildPushPayload({
             data: JSON.stringify({ type: 'mindcards-reminder', text: claimed.text, cardId: row.card_id,
               workspaceId: claimed.workspace_id, tag: row.card_id + '_' + row.todo_id }),
-            options: { ttl: 3600 },
+            options: { ttl: 3600, urgency: 'high' },
           }, subscription, { subject: env.VAPID_SUBJECT, publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY });
           const result = await send(subscription.endpoint, { ...payload, redirect: 'manual' });
           if (result.ok) {

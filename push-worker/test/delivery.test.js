@@ -36,6 +36,7 @@ test('sends encrypted push with Cloudflare-compatible redirect handling', async 
     called = true;
     assert.equal(options.redirect, 'manual');
     assert.equal(options.headers['content-encoding'], 'aes128gcm');
+    assert.equal(options.headers.urgency, 'high');
     assert.ok(options.body.byteLength > 0);
     return { ok: true, status: 201 };
   });

@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { RefreshAppButton } from './RefreshAppButton';
+import { InstallAppHelp } from './InstallAppHelp';
+import { usePwaInstall } from '../../hooks/usePwaInstall';
 import {
   Bell,
   ClipboardPaste,
+  Download,
   GitFork,
   LogOut,
   PanelLeft,
@@ -45,6 +48,7 @@ export function TopBar({
   onLogout,
 }: TopBarProps) {
   const [accountOpen, setAccountOpen] = useState(false);
+  const pwaInstall = usePwaInstall();
   const accountRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!accountOpen) return;
@@ -146,6 +150,12 @@ export function TopBar({
                 {accountOpen && (
                   <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-[#343d50] bg-[#161b26] p-1.5 shadow-xl">
                     <RefreshAppButton menuItem />
+                    {pwaInstall.showInstall && (
+                      <button type="button" onClick={() => { setAccountOpen(false); void pwaInstall.install(); }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-200 hover:bg-[#262d3d]">
+                        <Download className="h-3.5 w-3.5" /> Встановити на телефон
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -176,6 +186,7 @@ export function TopBar({
           </span>
         )}
       </div>
+      <InstallAppHelp open={pwaInstall.helpOpen} onClose={pwaInstall.closeHelp} isAppleMobile={pwaInstall.isAppleMobile} />
     </header>
   );
 }

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { CardItem } from '../../types/card';
@@ -45,13 +45,21 @@ describe('card draft', () => {
     expect(onUpdate).toHaveBeenCalledOnce();
     expect(onUpdate).toHaveBeenCalledWith('card', { title: 'Title 2', contentMarkdown: 'Notes' });
   });
-  it('warns before closing and discards without writing', async () => {
+
+  it('auto-saves dirty changes on close without confirmation modal', async () => {
     const { onUpdate, onClose, user } = setup();
     await user.click(screen.getByText('Текст'));
     await user.click(screen.getByText('Закрити'));
-    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
-    await user.click(within(screen.getByRole('alertdialog')).getByText('Відмінити зміни'));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onUpdate).toHaveBeenCalledOnce();
+    expect(onUpdate).toHaveBeenCalledWith('card', { contentMarkdown: 'Notes' });
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('closes immediately without saving when clean', async () => {
+    const { onUpdate, onClose, user } = setup();
+    await user.click(screen.getByText('Закрити'));
     expect(onUpdate).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

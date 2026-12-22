@@ -67,7 +67,7 @@ export function WorkspacePicker({
           className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 px-1 text-xs text-slate-200"
         >
           <Layers className="h-4 w-4 shrink-0 text-indigo-400" />
-          <span className="flex-1 truncate text-left">{selected?.name ?? 'Простір'}</span>
+          <span className="flex-1 truncate text-left">{selected?.name ?? 'Розділ'}</span>
           <ChevronDown className={`h-4 w-4 shrink-0 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
         </button>
         {selected && <WorkspaceShareButton workspace={selected} onClick={() => {
@@ -80,7 +80,7 @@ export function WorkspacePicker({
           {ordered.map((workspace) => (
             <ActionMenu
               key={workspace.id}
-              label="Дії з простором"
+              label="Дії з розділом"
               className="flex cursor-pointer items-center rounded-lg hover:bg-[#222a39]"
               actions={[
                 {
@@ -95,7 +95,7 @@ export function WorkspacePicker({
                   label: 'Видалити', icon: <Trash2 className="h-4 w-4" />, danger: true,
                   onSelect: () => { setOpen(false); onDelete(workspace.id); },
                 }] : [{
-                  label: 'Вийти з простору', icon: <LogOut className="h-4 w-4" />,
+                  label: 'Вийти з розділу', icon: <LogOut className="h-4 w-4" />,
                   onSelect: () => { setOpen(false); onLeave(workspace.id); },
                 }]),
               ]}

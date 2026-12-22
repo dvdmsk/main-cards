@@ -30,6 +30,7 @@ describe('CardTodosSection', () => {
     expect(screen.getByText('Чекліст (1/2)')).toBeInTheDocument();
     expect(screen.getByText('50%')).toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: 'Додати задачу' }));
     const input = screen.getByPlaceholderText('Додати задачу...');
     await user.type(input, 'Deploy app{enter}');
     expect(onAddTodo).toHaveBeenCalledWith('Deploy app');

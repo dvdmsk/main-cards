@@ -60,9 +60,9 @@ export function useMindCardsActions({
       setRenameTarget(null);
       try {
         await renameWorkspace(target.id, name);
-        showToast('Назву простору змінено');
+        showToast('Назву розділу змінено');
       } catch {
-        showToast('Не вдалося змінити назву простору');
+        showToast('Не вдалося змінити назву розділу');
       }
     },
     [renameTarget, renameWorkspace, showToast],
@@ -73,10 +73,10 @@ export function useMindCardsActions({
       try {
         await addWorkspace(name, (workspace) => {
           selectWorkspace(workspace.id);
-          showToast(`Простір «${workspace.name}» додано`);
+          showToast(`Розділ «${workspace.name}» додано`);
         });
       } catch {
-        showToast('Не вдалося зберегти простір. Перевірте доступ до Firestore.');
+        showToast('Не вдалося зберегти розділ. Перевірте доступ до Firestore.');
       }
     },
     [addWorkspace, selectWorkspace, showToast],
@@ -86,25 +86,25 @@ export function useMindCardsActions({
     async (wsId: string) => {
       const workspace = workspaces.find(item => item.id === wsId);
       if (!workspace || (currentUserId && workspace.userId !== currentUserId)) {
-        showToast('Видалити простір може лише його творець.');
+        showToast('Видалити розділ може лише його творець.');
         return;
       }
       let remaining = workspaces.find((workspace) => workspace.id !== wsId);
       try {
-        if (!remaining) remaining = await addWorkspace('Основний простір');
+        if (!remaining) remaining = await addWorkspace('Основний розділ');
         const removedIds = await deleteWorkspaceCards(wsId);
         await Promise.all(
           removedIds.map((id) => removeCardReminders(id)),
         ).catch(() => showToast('Не вдалося скасувати частину нагадувань'));
         await deleteWorkspace(wsId);
       } catch {
-        showToast('Не вдалося завершити видалення простору');
+        showToast('Не вдалося завершити видалення розділу');
         return;
       }
       if (currentWorkspaceId === wsId && remaining) {
         selectWorkspace(remaining.id);
       }
-      showToast('Простір видалено');
+      showToast('Розділ видалено');
     },
     [addWorkspace, currentUserId, currentWorkspaceId, deleteWorkspace, deleteWorkspaceCards, selectWorkspace, showToast, workspaces],
   );

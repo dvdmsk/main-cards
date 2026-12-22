@@ -108,7 +108,7 @@ export function MindCardsShell({
   );
 
   const currentWorkspaceId = resolvedWorkspace?.id ?? DEFAULT_WORKSPACE_ID;
-  const currentWorkspaceName = resolvedWorkspace?.name ?? 'Основний простір';
+  const currentWorkspaceName = resolvedWorkspace?.name ?? 'Основний розділ';
   const currentWorkspaceMembers = useMemo(
     () => (resolvedWorkspace ? Object.values(resolvedWorkspace.members) : []),
     [resolvedWorkspace],
@@ -215,10 +215,10 @@ export function MindCardsShell({
 
       {leaveWorkspaceId && (
         <Modal onClose={() => { if (!leaving) setLeaveWorkspaceId(null); }}
-          ariaLabel="Вихід зі спільного простору" zIndexClass="z-[110]">
-          <h2 className="text-lg font-semibold text-white">Вийти з простору?</h2>
+          ariaLabel="Вихід зі спільного розділу" zIndexClass="z-[110]">
+          <h2 className="text-lg font-semibold text-white">Вийти з розділу?</h2>
           <p className="mt-2 text-sm text-slate-400">
-            Простір «{workspaces.find(w => w.id === leaveWorkspaceId)?.name}» зникне з твого списку. Для інших учасників він залишиться.
+            Розділ «{workspaces.find(w => w.id === leaveWorkspaceId)?.name}» зникне з твого списку. Для інших учасників він залишиться.
           </p>
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" disabled={leaving} onClick={() => setLeaveWorkspaceId(null)}
@@ -229,8 +229,8 @@ export function MindCardsShell({
                 const remaining = workspaces.find(w => w.id !== leaveWorkspaceId);
                 if (currentWorkspaceId === leaveWorkspaceId && remaining) session.selectWorkspace(remaining.id);
                 setLeaveWorkspaceId(null);
-                showToast('Ти вийшов зі спільного простору');
-              }).catch(() => showToast('Не вдалося вийти з простору')).finally(() => setLeaving(false));
+                showToast('Ти вийшов зі спільного розділу');
+              }).catch(() => showToast('Не вдалося вийти з розділу')).finally(() => setLeaving(false));
             }} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">
               {leaving ? 'Вихід…' : 'Вийти'}
             </button>

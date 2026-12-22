@@ -71,7 +71,7 @@ export function WorkspaceMembersModal({
   return (
     <Modal
       onClose={onClose}
-      ariaLabel={`Учасники простору ${workspace.name}`}
+      ariaLabel={`Учасники розділу ${workspace.name}`}
       zIndexClass="z-[110]"
       panelClassName="w-full max-w-md rounded-2xl border border-[#343d50] bg-[#161b26] p-5 shadow-2xl"
     >
@@ -91,7 +91,7 @@ export function WorkspaceMembersModal({
       </div>
 
       <p className="mb-4 text-xs text-slate-400">
-        Простір <span className="font-semibold text-slate-200">«{workspace.name}»</span>:{' '}
+        Розділ <span className="font-semibold text-slate-200">«{workspace.name}»</span>:{' '}
         {members.length > 1
           ? `спільний (${members.length} учасників)`
           : 'приватний (лише ти)'}

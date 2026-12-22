@@ -33,7 +33,7 @@ export function useWorkspaceInvite({
         onJoined(workspaceId, workspaceName);
       })
       .catch((cause: unknown) => {
-        onError(cause instanceof Error ? cause.message : 'Не вдалося приєднатися до простору.');
+        onError(cause instanceof Error ? cause.message : 'Не вдалося приєднатися до розділу.');
       });
   }, [enabled, joinByInvite, onError, onJoined]);
 }

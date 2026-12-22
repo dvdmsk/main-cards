@@ -55,6 +55,14 @@ export function CardDetailPanel({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [nudgingTodoId, setNudgingTodoId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'content' | 'todos' | 'attachments'>('content');
+  const [tabDirection, setTabDirection] = useState<'left' | 'right'>('right');
+  const TAB_ORDER = ['content', 'todos', 'attachments'] as const;
+
+  const selectTab = (next: 'content' | 'todos' | 'attachments') => {
+    if (next === activeTab) return;
+    setTabDirection(TAB_ORDER.indexOf(next) > TAB_ORDER.indexOf(activeTab) ? 'right' : 'left');
+    setActiveTab(next);
+  };
   useEffect(() => { setActiveTab('content'); }, [card.id]);
 
   const {
@@ -176,7 +184,7 @@ export function CardDetailPanel({
                   { id: 'attachments', label: 'Вкладення', icon: Paperclip },
                 ] as const).map(({ id, label, icon: Icon }) => (
                   <button key={id} type="button" role="tab" aria-selected={activeTab === id}
-                    onClick={() => setActiveTab(id)}
+                    onClick={() => selectTab(id)}
                     className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors ${activeTab === id
                       ? 'border-indigo-500/60 bg-indigo-600/20 text-indigo-200'
                       : 'border-[#262d3d] bg-[#121620] text-slate-400 hover:text-white'}`}>
@@ -193,8 +201,9 @@ export function CardDetailPanel({
               </button>
             </div>
 
+            <div className="overflow-x-hidden">
             {activeTab === 'content' && (
-              <div key="tab-content" className="animate-tab-in space-y-5">
+              <div key="tab-content" className={`${tabDirection === 'right' ? 'animate-slide-from-right' : 'animate-slide-from-left'} space-y-5`}>
                 <CardContentSection
                   key={card.id}
                   contentMarkdown={card.contentMarkdown}
@@ -210,7 +219,7 @@ export function CardDetailPanel({
             )}
 
               {activeTab === 'todos' && (
-                <div key="tab-todos" className="animate-tab-in">
+                <div key="tab-todos" className={tabDirection === 'right' ? 'animate-slide-from-right' : 'animate-slide-from-left'}>
                 <CardTodosSection
                   key={card.id}
                   listMode={card.taskListMode === 'list'}
@@ -262,7 +271,7 @@ export function CardDetailPanel({
               )}
 
               {activeTab === 'attachments' && (
-              <div key="tab-attachments" className="animate-tab-in space-y-3">
+              <div key="tab-attachments" className={`${tabDirection === 'right' ? 'animate-slide-from-right' : 'animate-slide-from-left'} space-y-3`}>
                 <CardLinksSection
                   links={card.links}
                   onAddLink={(url, label) =>
@@ -293,6 +302,7 @@ export function CardDetailPanel({
                 />
               </div>
             )}
+            </div>
           </div>
         </div>
 

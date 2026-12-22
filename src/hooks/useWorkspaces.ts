@@ -65,7 +65,7 @@ export function useWorkspaces(member: WorkspaceMember | null) {
               const def = createDefaultWorkspace(currentMember);
               setWorkspaces([def]);
               void writeCloudWorkspace(db!, def).catch(() =>
-                setError('Не вдалося зберегти основний простір у Firebase.'),
+                setError('Не вдалося зберегти основний розділ у Firebase.'),
               );
             } else {
               setWorkspaces(combined.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
@@ -94,7 +94,7 @@ export function useWorkspaces(member: WorkspaceMember | null) {
             setError(
               code === 'permission-denied'
                 ? 'Немає доступу до колекції workspaces у Firestore. Опублікуй оновлений файл firestore.rules у Firebase Console.'
-                : `Не вдалося завантажити простори з Firebase (${code || 'unknown'}).`,
+                : `Не вдалося завантажити розділи з Firebase (${code || 'unknown'}).`,
             );
             setLoading(false);
           },
@@ -118,7 +118,7 @@ export function useWorkspaces(member: WorkspaceMember | null) {
       const ws: Workspace = {
         id: createId(),
         userId: currentMember.uid,
-        name: name.trim() || 'Новий простір',
+        name: name.trim() || 'Новий розділ',
         createdAt: new Date().toISOString(),
         memberIds: [currentMember.uid],
         members: { [currentMember.uid]: currentMember },
@@ -132,7 +132,7 @@ export function useWorkspaces(member: WorkspaceMember | null) {
           setError(null);
         } catch (cause) {
           setWorkspaces((prev) => prev.filter((item) => item.id !== ws.id));
-          setError('Не вдалося зберегти простір у Firebase.');
+          setError('Не вдалося зберегти розділ у Firebase.');
           throw cause;
         } finally {
           pending.current.delete(ws.id);
@@ -193,10 +193,10 @@ export function useWorkspaces(member: WorkspaceMember | null) {
   const createInviteLink = useCallback(
     async (workspaceId: string): Promise<string> => {
       if (!useCloud || !db || !userId) {
-        throw new Error('Для спільних просторів потрібно увійти через Google.');
+        throw new Error('Для спільних розділів потрібно увійти через Google.');
       }
       const ws = workspaces.find((w) => w.id === workspaceId);
-      if (!ws) throw new Error('Простір не знайдено');
+      if (!ws) throw new Error('Розділ не знайдено');
       const code = await createWorkspaceInvite(db, ws, userId);
       const isLocalHost =
         window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
@@ -213,7 +213,7 @@ export function useWorkspaces(member: WorkspaceMember | null) {
   const joinByInvite = useCallback(
     async (code: string) => {
       if (!useCloud || !db || !memberRef.current) {
-        throw new Error('Увійди через Google, щоб приєднатися до простору.');
+        throw new Error('Увійди через Google, щоб приєднатися до розділу.');
       }
       return acceptWorkspaceInvite(db, code, memberRef.current);
     },
@@ -231,7 +231,7 @@ export function useWorkspaces(member: WorkspaceMember | null) {
   const leaveWorkspace = useCallback(async (id: string) => {
     const workspace = workspaces.find(item => item.id === id);
     if (!useCloud || !db || !userId || !workspace || workspace.userId === userId) {
-      throw new Error('Не вдалося вийти з простору.');
+      throw new Error('Не вдалося вийти з розділу.');
     }
     await removeCloudWorkspaceMember(db, id, userId);
   }, [useCloud, userId, workspaces]);

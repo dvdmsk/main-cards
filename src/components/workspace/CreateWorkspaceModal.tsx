@@ -8,7 +8,7 @@ export function CreateWorkspaceModal({ onCancel, onCreate }: {
 }) {
   const [name, setName] = useState('');
   return (
-    <Modal onClose={onCancel} ariaLabel="Створити простір" zIndexClass="z-[110]"
+    <Modal onClose={onCancel} ariaLabel="Створити розділ" zIndexClass="z-[110]"
       backdropClassName="bg-black/60 p-4"
       panelClassName="w-full max-w-md rounded-2xl border border-[#343d50] bg-[#161b26] p-5 shadow-2xl">
       <form onSubmit={event => {
@@ -17,14 +17,14 @@ export function CreateWorkspaceModal({ onCancel, onCreate }: {
       }}>
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
-            <FolderPlus className="h-5 w-5 text-indigo-400" /> Новий простір
+            <FolderPlus className="h-5 w-5 text-indigo-400" /> Новий розділ
           </h2>
           <button type="button" onClick={onCancel} aria-label="Закрити"
             className="rounded-lg p-2 text-slate-400 hover:bg-[#262d3d] hover:text-white">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <label className="mb-1.5 block text-sm text-slate-300" htmlFor="new-workspace-name">Назва простору</label>
+        <label className="mb-1.5 block text-sm text-slate-300" htmlFor="new-workspace-name">Назва розділу</label>
         <input id="new-workspace-name" autoFocus value={name} onChange={event => setName(event.target.value)}
           placeholder="Наприклад, Спільні плани"
           className="min-h-11 w-full rounded-xl border border-[#343d50] bg-[#0f131b] px-3 text-base text-slate-100 outline-none placeholder:text-slate-500 focus:border-indigo-400" />

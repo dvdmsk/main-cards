@@ -31,7 +31,7 @@ export function createDefaultWorkspace(member: WorkspaceMember): Workspace {
   return {
     id: defaultWorkspaceIdForUser(member.uid),
     userId: member.uid,
-    name: 'Основний простір',
+    name: 'Основний розділ',
     createdAt: new Date().toISOString(),
     memberIds: [member.uid],
     members: { [member.uid]: member },
@@ -52,7 +52,7 @@ export function normalizeWorkspace(raw: Partial<Workspace>, id: string, fallback
   return {
     id,
     userId: typeof raw.userId === 'string' ? raw.userId : fallbackUid,
-    name: typeof raw.name === 'string' && raw.name ? raw.name : 'Новий простір',
+    name: typeof raw.name === 'string' && raw.name ? raw.name : 'Новий розділ',
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : '',
     memberIds,
     members,
@@ -112,14 +112,14 @@ export async function createWorkspaceInvite(
   const newCode = createId();
   return runTransaction(db, async (transaction) => {
     const current = await transaction.get(workspaceRef);
-    if (!current.exists()) throw new Error('Простір не знайдено.');
+    if (!current.exists()) throw new Error('Розділ не знайдено.');
     const data = current.data() as Partial<Workspace>;
     const code = data.inviteCode || newCode;
     const inviteRef = doc(db, 'invites', code);
     const invite = await transaction.get(inviteRef);
     if (invite.exists()) {
       if (invite.data().workspaceId !== workspace.id) {
-        throw new Error('Код запрошення вже використовується іншим простором.');
+        throw new Error('Код запрошення вже використовується іншим розділом.');
       }
     } else {
       transaction.set(inviteRef, {
@@ -153,7 +153,7 @@ export async function acceptWorkspaceInvite(
   });
   return {
     workspaceId: data.workspaceId,
-    workspaceName: data.workspaceName ?? 'Спільний простір',
+    workspaceName: data.workspaceName ?? 'Спільний розділ',
   };
 }
 
@@ -219,7 +219,7 @@ async function runLegacyMigration(
           normalizeWorkspace(
             {
               id: newId,
-              name: String(raw.name ?? 'Новий простір'),
+              name: String(raw.name ?? 'Новий розділ'),
               createdAt: String(raw.createdAt ?? new Date().toISOString()),
               userId: member.uid,
               memberIds: [member.uid],

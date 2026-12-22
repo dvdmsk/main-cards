@@ -17,7 +17,7 @@ export function RenameWorkspaceModal({
   return (
     <Modal
       onClose={onCancel}
-      ariaLabel="Перейменувати простір"
+      ariaLabel="Перейменувати розділ"
       zIndexClass="z-[110]"
       backdropClassName="bg-black/60 p-4"
     >
@@ -27,12 +27,12 @@ export function RenameWorkspaceModal({
           if (value.trim()) onSave(value);
         }}
       >
-        <h2 className="mb-4 text-lg font-semibold text-white">Перейменувати простір</h2>
+        <h2 className="mb-4 text-lg font-semibold text-white">Перейменувати розділ</h2>
         <input
           autoFocus
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          aria-label="Назва простору"
+          aria-label="Назва розділу"
           className="w-full rounded-lg border border-[#343d50] bg-[#0f131b] px-3 py-2 text-white outline-indigo-500"
         />
         <div className="mt-4 flex justify-end gap-2">

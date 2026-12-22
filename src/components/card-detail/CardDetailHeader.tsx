@@ -77,18 +77,18 @@ export function CardDetailHeader({
         </nav>
       </div>
 
-      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
+      <div className="flex min-w-0 max-w-full flex-nowrap items-center gap-1.5">
         <OptionPicker label="Батьківська сторінка" value={card.parentId ?? ''}
           onChange={value => onChangeParent(value || null)}
-          options={[{ value: '', label: 'Корінь полотна' }, ...availableParents.map(parent => ({
+          options={[{ value: '', label: 'Головний рівень' }, ...availableParents.map(parent => ({
             value: parent.id, label: parent.title,
-          }))]} className="max-w-[180px]" />
+          }))]} className="min-w-0 flex-1 max-w-[180px]" />
 
         <button
           type="button"
           onClick={() => void handleCopyMarkdown()}
           title="Копіювати Markdown"
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#262d3d] bg-[#161b26] px-2.5 text-xs text-slate-300 transition-colors hover:border-indigo-500/50 hover:text-white"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[#262d3d] bg-[#161b26] px-2.5 text-xs text-slate-300 transition-colors hover:border-indigo-500/50 hover:text-white"
         >
           {copiedFlag ? (
             <>
@@ -106,7 +106,7 @@ export function CardDetailHeader({
         <button
           type="button"
           onClick={onRequestDelete}
-          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-rose-500"
+          className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-rose-500"
         >
           <Trash2 className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Видалити карточку</span>
@@ -115,7 +115,7 @@ export function CardDetailHeader({
         {saveAction && (
           <button type="button" onClick={saveAction.onSave} disabled={!saveAction.dirty || saveAction.saving}
             aria-label="Зберегти"
-            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 text-xs font-semibold text-white transition-colors enabled:hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-[#161b26] disabled:text-slate-500">
+            className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 text-xs font-semibold text-white transition-colors enabled:hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-[#161b26] disabled:text-slate-500">
             <Save className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">{saveAction.saving ? 'Збереження…' : 'Зберегти'}</span>
           </button>
@@ -125,7 +125,7 @@ export function CardDetailHeader({
           onClick={onClose}
           title="Закрити"
           aria-label="Закрити"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#262d3d] bg-[#161b26] text-slate-400 transition-colors hover:border-slate-500 hover:text-white"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#262d3d] bg-[#161b26] text-slate-400 transition-colors hover:border-slate-500 hover:text-white"
         >
           <X className="h-4 w-4" />
         </button>

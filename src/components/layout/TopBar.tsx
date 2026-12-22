@@ -148,7 +148,7 @@ export function TopBar({
                     : <UserIcon className="h-4 w-4" />}
                 </button>
                 {accountOpen && (
-                  <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-[#343d50] bg-[#161b26] p-1.5 shadow-xl">
+                  <div className="animate-dropdown-in absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-[#343d50] bg-[#161b26] p-1.5 shadow-xl">
                     <RefreshAppButton menuItem />
                     {pwaInstall.showInstall && (
                       <button type="button" onClick={() => { setAccountOpen(false); void pwaInstall.install(); }}

@@ -34,12 +34,12 @@ export function WorkspaceListSection({
     <div className="border-b border-[#262d3d] px-2.5 py-2.5">
       <div className="mb-1.5 flex items-center justify-between px-1">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          Простори / Полотна
+          Розділи
         </span>
         <button
           type="button"
           onClick={() => setAdding((v) => !v)}
-          title="Створити новий простір"
+          title="Створити новий розділ"
           className="flex h-5 w-5 items-center justify-center rounded text-slate-400 transition-colors hover:bg-[#1f2635] hover:text-indigo-300"
         >
           <FolderPlus className="h-3.5 w-3.5" />

@@ -77,7 +77,7 @@ export function MobileListView({
               : 'hover:bg-[#161b26] hover:text-slate-200'
           }`}
         >
-          Корінь
+          Головна
         </button>
         {breadcrumbs.map((crumb, idx) => (
           <div key={crumb.id} className="flex items-center gap-1">

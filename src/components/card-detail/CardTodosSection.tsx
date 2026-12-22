@@ -1,6 +1,6 @@
 import { ClearConfirmModal } from './ClearConfirmModal';
 import { useEffect, useRef, useState } from 'react';
-import { Bell, CheckSquare, Plus, Square, X, Zap } from 'lucide-react';
+import { Bell, CheckSquare, Plus, Square, Trash2, X, Zap } from 'lucide-react';
 import type { TaskStats, TodoItem, WorkspaceMember } from '../../types/card';
 import { parseTaskList, plainTaskText } from '../../lib/parseTaskList';
 import { PasteTextButton } from '../ui/PasteTextButton';
@@ -57,6 +57,7 @@ export function CardTodosSection({
   onNudgeTodo,
 }: CardTodosSectionProps) {
   const [newTodoText, setNewTodoText] = useState('');
+  const [showAddForm, setShowAddForm] = useState(() => todos.length === 0);
   const [confirmClear, setConfirmClear] = useState(false);
   const strict = strictOrder && !listMode;
   const [pasteHint, setPasteHint] = useState('');
@@ -122,7 +123,7 @@ export function CardTodosSection({
           {([false, true] as const).map(mode => (
             <button key={String(mode)} type="button" aria-pressed={listMode === mode}
               onClick={() => onListModeChange(mode)}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium ${listMode === mode ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`}>
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${listMode === mode ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`}>
               {mode ? 'Список' : 'Чекліст'}
             </button>
           ))}
@@ -139,8 +140,8 @@ export function CardTodosSection({
           Строгий порядок
         </button>
       )}
-
       </div>
+
       <div className={listMode || !stats.total ? 'invisible' : ''} aria-hidden={listMode || !stats.total}>
         <TaskProgressBar percent={stats.percent} className="mb-3 h-1.5 w-full" />
       </div>
@@ -151,15 +152,67 @@ export function CardTodosSection({
         </p>
       )}
 
-      {isShared && onAssignAll && todos.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-400">Масове призначення</span>
-          <OptionPicker label="Призначити всім елементам" value="__choose"
-            onChange={value => onAssignAll(value === '__none' ? null : value)}
-            options={[{ value: '__choose', label: 'Обрати виконавця' }, { value: '__none', label: 'Без виконавця' },
-              ...members.map(member => ({ value: member.uid, label: member.displayName, avatar: member.photoURL, person: true }))]}
-          />
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        {isShared && onAssignAll && todos.length > 0 ? (
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <OptionPicker label="Призначити всім елементам" value="__choose"
+              onChange={value => onAssignAll(value === '__none' ? null : value)}
+              options={[{ value: '__choose', label: 'Обрати виконавця' }, { value: '__none', label: 'Без виконавця' },
+                ...members.map(member => ({ value: member.uid, label: member.displayName, avatar: member.photoURL, person: true }))]}
+              className="min-w-0 flex-1 max-w-[200px]"
+            />
+          </div>
+        ) : <span />}
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowAddForm(v => !v)}
+            aria-expanded={showAddForm}
+            title={listMode ? 'Додати елемент' : 'Додати задачу'}
+            aria-label={listMode ? 'Додати елемент' : 'Додати задачу'}
+            className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors ${
+              showAddForm
+                ? 'bg-indigo-600 text-white'
+                : 'border border-indigo-500/40 bg-indigo-500/15 text-indigo-200 hover:bg-indigo-600 hover:text-white'
+            }`}
+          >
+            <Plus className="h-4 w-4" />
+            <span>{listMode ? 'Елемент' : 'Задача'}</span>
+          </button>
+          {onClearTodos && todos.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setConfirmClear(true)}
+              title="Очистити задачі"
+              aria-label="Очистити задачі"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-300 transition-colors hover:bg-rose-500/20"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
         </div>
+      </div>
+
+      {showAddForm && (
+        <form onSubmit={handleSubmit} className="animate-tab-in mb-3 flex gap-1.5">
+          <input
+            type="text"
+            autoFocus={todos.length > 0}
+            value={newTodoText}
+            onChange={(e) => setNewTodoText(e.target.value)}
+            placeholder={listMode ? 'Додати елемент...' : 'Додати задачу...'}
+            className="h-9 min-w-0 flex-1 rounded-lg border border-[#262d3d] bg-[#161b26] px-3 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-indigo-500/60"
+          />
+          <button
+            type="submit"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white transition-colors hover:bg-indigo-500"
+            title="Зберегти задачу"
+            aria-label="Зберегти задачу"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+        </form>
       )}
 
       <div data-todo-list className="todo-list space-y-1.5">
@@ -282,27 +335,6 @@ export function CardTodosSection({
       </div>
 
       {pasteHint && <p role="status" className="mt-2 text-xs text-emerald-400">{pasteHint}</p>}
-      {onClearTodos && todos.length > 0 && (
-        <button type="button" onClick={() => setConfirmClear(true)} className="mt-3 rounded-lg px-2 py-1.5 text-xs text-rose-300 hover:bg-rose-500/10">
-          Очистити задачі
-        </button>
-      )}
-      <form onSubmit={handleSubmit} className="mt-2.5 flex gap-1.5">
-        <input
-          type="text"
-          value={newTodoText}
-          onChange={(e) => setNewTodoText(e.target.value)}
-          placeholder={listMode ? "Додати елемент..." : "Додати задачу..."}
-          className="h-9 min-w-0 flex-1 rounded-lg border border-[#262d3d] bg-[#161b26] px-3 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-indigo-500/60"
-        />
-        <button
-          type="submit"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white transition-colors hover:bg-indigo-500"
-          title="Додати задачу"
-        >
-          <Plus className="h-4 w-4" />
-        </button>
-      </form>
     </section>
   );
 }

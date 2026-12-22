@@ -53,8 +53,8 @@ export function MobileWorkspaceBar({
         <button
           type="button"
           onClick={() => setCreating(true)}
-          title="Новий простір"
-          aria-label="Створити новий простір"
+          title="Новий розділ"
+          aria-label="Створити новий розділ"
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#262d3d] bg-[#161b26] text-slate-300"
         >
           <FolderPlus className="h-3.5 w-3.5" />

@@ -12,7 +12,7 @@ export function InlineImagePicker({ images, onSelect }: { images: CardImage[]; o
         <Images className="h-4 w-4" /> З наявних
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-20 mt-1 flex max-w-xs flex-wrap gap-2 rounded-xl border border-[#343d50] bg-[#161b26] p-2 shadow-xl">
+        <div className="animate-dropdown-in absolute right-0 top-full z-20 mt-1 flex max-w-xs flex-wrap gap-2 rounded-xl border border-[#343d50] bg-[#161b26] p-2 shadow-xl">
           {images.map(image => (
             <button key={image.id} type="button" onClick={() => { onSelect(image); setOpen(false); }}
               aria-label={`Вставити: ${image.name || 'зображення'}`}

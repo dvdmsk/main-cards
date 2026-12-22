@@ -8,6 +8,7 @@ import { canCompleteInOrder, moveTodo } from '../../lib/todoOrder';
 import { useTodoDrag } from '../../hooks/useTodoDrag';
 import { TodoOrderHandle } from './TodoOrderHandle';
 import { OptionPicker } from '../ui/OptionPicker';
+import { ActionMenu } from '../ui/ActionMenu';
 import { TaskProgressBar } from '../ui/TaskProgressBar';
 
 interface CardTodosSectionProps {
@@ -161,14 +162,15 @@ export function CardTodosSection({
         </div>
       )}
 
-      <div data-todo-list className="space-y-1.5">
+      <div data-todo-list className="todo-list space-y-1.5">
         {todos.map((todo, index) => (
           <div
             key={todo.id}
             data-todo-id={todo.id}
             style={drag.rowStyle(todo.id)}
-            className={`flex flex-wrap items-center gap-2 rounded-lg border bg-[#161b26] px-3 py-2 text-xs transition-colors ${drag.draggingId === todo.id ? 'border-indigo-400' : 'border-[#262d3d]/70 hover:border-[#364056]'}`}
+            className={`todo-row rounded-lg border bg-[#161b26] px-3 py-2 text-xs transition-colors ${drag.draggingId === todo.id ? 'border-indigo-400' : 'border-[#262d3d]/70 hover:border-[#364056]'}`}
           >
+            <div className="todo-main">
             {onReorder && (
               <>
                 <TodoOrderHandle onStart={drag.start} onMove={drag.move} onFinish={drag.finish} />
@@ -208,6 +210,8 @@ export function CardTodosSection({
             </span>
             </>
             )}
+            </div>
+            <div className="todo-actions">
             {isShared && onAssignTodo && (
               <OptionPicker label="Виконавець задачі" value={todo.assigneeId ?? ''}
                 onChange={value => onAssignTodo(todo.id, value || null)}
@@ -215,6 +219,7 @@ export function CardTodosSection({
                   value: member.uid, label: member.displayName, avatar: member.photoURL, person: true,
                 }))]} className="max-w-[180px]" />
             )}
+            <div className="todo-desktop-actions">
             {!todo.isCompleted && isShared && onNudgeTodo && (
               <button
                 type="button"
@@ -254,6 +259,24 @@ export function CardTodosSection({
             >
               <X className="h-3.5 w-3.5" />
             </button>
+            </div>
+            <div className="todo-mobile-menu">
+              <ActionMenu label="Дії із задачею" actions={[
+                ...(!todo.isCompleted && isShared && onNudgeTodo ? [{
+                  label: 'Надіслати нагадування учаснику', icon: <Zap className="h-4 w-4" />,
+                  disabled: nudgingTodoId === todo.id, onSelect: () => onNudgeTodo(todo),
+                }] : []),
+                ...(!todo.isCompleted ? [{
+                  label: 'Запланувати нагадування', icon: <Bell className="h-4 w-4" />,
+                  onSelect: () => onOpenReminder(todo.id),
+                }] : []),
+                { label: 'Видалити задачу', icon: <X className="h-4 w-4" />, danger: true,
+                  onSelect: () => onDeleteTodo(todo.id) },
+              ]}>
+                <span className="sr-only">Дії із задачею</span>
+              </ActionMenu>
+            </div>
+            </div>
           </div>
         ))}
       </div>

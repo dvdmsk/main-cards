@@ -77,7 +77,7 @@ export function CardDetailHeader({
         </nav>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
         <OptionPicker label="Батьківська сторінка" value={card.parentId ?? ''}
           onChange={value => onChangeParent(value || null)}
           options={[{ value: '', label: 'Корінь полотна' }, ...availableParents.map(parent => ({
@@ -117,7 +117,7 @@ export function CardDetailHeader({
             aria-label="Зберегти"
             className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 text-xs font-semibold text-white transition-colors enabled:hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-[#161b26] disabled:text-slate-500">
             <Save className="h-3.5 w-3.5" />
-            <span>{saveAction.saving ? 'Збереження…' : 'Зберегти'}</span>
+            <span className="hidden sm:inline">{saveAction.saving ? 'Збереження…' : 'Зберегти'}</span>
           </button>
         )}
         <button

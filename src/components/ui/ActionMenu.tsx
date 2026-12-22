@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { MoreVertical } from 'lucide-react';
 
@@ -31,16 +31,22 @@ export function ActionMenu({
   buttonClassName,
   onSurfaceClick,
 }: ActionMenuProps) {
-  const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
+  const [position, setPosition] = useState<{ x: number; y: number; above?: number } | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  const open = (x: number, y: number) => {
-    const width = 192;
-    const height = actions.length * 38 + 12;
-    setPosition({
-      x: Math.max(8, Math.min(x, window.innerWidth - width - 8)),
-      y: Math.max(8, Math.min(y, window.innerHeight - height - 8)),
-    });
+  const open = (x: number, y: number, above?: number) => {
+    setPosition({ x, y, above });
   };
+
+  useLayoutEffect(() => {
+    if (!position || !menuRef.current) return;
+    const { width, height } = menuRef.current.getBoundingClientRect();
+    const x = Math.max(8, Math.min(position.x, window.innerWidth - width - 8));
+    const preferredY = position.y + height > window.innerHeight - 8 && position.above !== undefined
+      ? position.above - height : position.y;
+    const y = Math.max(8, Math.min(preferredY, window.innerHeight - height - 8));
+    if (x !== position.x || y !== position.y) setPosition({ ...position, x, y });
+  }, [position]);
 
   useEffect(() => {
     if (!position) return;
@@ -48,12 +54,15 @@ export function ActionMenu({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close();
     };
+    const onScroll = (event: Event) => {
+      if (!menuRef.current?.contains(event.target as Node)) close();
+    };
     window.addEventListener('resize', close);
-    window.addEventListener('scroll', close, true);
+    window.addEventListener('scroll', onScroll, true);
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('resize', close);
-      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [position]);
@@ -87,7 +96,7 @@ export function ActionMenu({
             event.stopPropagation();
             const rect = event.currentTarget.getBoundingClientRect();
             if (position) setPosition(null);
-            else open(rect.right - 192, rect.bottom + 4);
+            else open(rect.right - Math.min(256, window.innerWidth - 16), rect.bottom + 4, rect.top - 4);
           }}
           className={buttonClassName ?? "nodrag nopan flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-[#262d3d] hover:text-white"}
         >
@@ -110,11 +119,12 @@ export function ActionMenu({
             }}
           >
             <div
+              ref={menuRef}
               role="menu"
               aria-label={label}
               style={{ left: position.x, top: position.y }}
               onClick={(event) => event.stopPropagation()}
-              className="fixed w-48 rounded-xl border border-[#343d50] bg-[#1b2230] p-1.5 shadow-2xl"
+              className="fixed max-h-[calc(100dvh-16px)] w-64 max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-[#343d50] bg-[#1b2230] p-1.5 shadow-2xl"
             >
               {actions.map((action) => (
                 <button
@@ -128,11 +138,12 @@ export function ActionMenu({
                     action.onSelect();
                   }}
                   className={
-                    'flex h-[38px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-[#2b3445] disabled:opacity-40 ' +
+                    'flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm leading-5 hover:bg-[#2b3445] disabled:opacity-40 ' +
                     (action.danger ? 'text-rose-400' : 'text-slate-200')
                   }
                 >
-                  {action.icon} {action.label}
+                  <span className="flex shrink-0 items-center">{action.icon}</span>
+                  <span className="min-w-0 flex-1 whitespace-normal break-words">{action.label}</span>
                 </button>
               ))}
             </div>

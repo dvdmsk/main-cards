@@ -24,12 +24,14 @@ export function useWorkspaces(member: WorkspaceMember | null) {
     isFirebaseConfigured ? [] : loadLocalWorkspaces(),
   );
   const [loading, setLoading] = useState(isFirebaseConfigured);
+  const [loadedScope, setLoadedScope] = useState<string | null>(isFirebaseConfigured ? null : 'local');
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(new Map<string, Workspace>());
   const memberRef = useRef(member);
   memberRef.current = member;
 
   useEffect(() => {
+    setLoadedScope(useCloud ? null : 'local');
     pending.current.clear();
     setError(null);
     setWorkspaces(useCloud ? [] : loadLocalWorkspaces());
@@ -71,6 +73,7 @@ export function useWorkspaces(member: WorkspaceMember | null) {
               setWorkspaces(combined.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
             }
             setError(null);
+            setLoadedScope(userId);
             setLoading(false);
           },
           (cause) => {
@@ -238,6 +241,7 @@ export function useWorkspaces(member: WorkspaceMember | null) {
 
   return {
     workspaces,
+    loadedScope,
     loading,
     error,
     addWorkspace,

@@ -6,6 +6,10 @@ import type { CardImage } from '../../types/card';
 export function MarkdownContent({ text, images = [] }: { text: string; images?: CardImage[] }) {
   return (
     <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+      a({ href, children, ...props }) {
+        const external = Boolean(href && /^(https?:)?\/\//i.test(href));
+        return <a href={href} {...props} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{children}</a>;
+      },
       img({ src, alt, ...props }) {
         if (src?.startsWith(IMAGE_REF_PREFIX)) {
           const image = images.find(item => item.id === src.slice(IMAGE_REF_PREFIX.length));

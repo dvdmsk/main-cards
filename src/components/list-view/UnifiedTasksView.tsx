@@ -1,5 +1,9 @@
+import { TaskText, taskTextParts } from '../ui/TaskText';
+import { isTaskRowClick } from '../../lib/taskRowClick';
+import { TaskAttachments } from '../tasks/TaskAttachments';
+import { taskAttachmentKey } from '../../lib/taskAttachments';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Bell, History, Plus, Trash2, UserRound, Zap } from 'lucide-react';
+import { ArrowLeft, Bell, FileText, History, Plus, Trash2, UserRound, X, Zap } from 'lucide-react';
 import type { CardItem, WorkspaceMember } from '../../types/card';
 import type { StandaloneTask } from '../../hooks/useStandaloneTasks';
 import { setTaskCompletion, taskHistory } from '../../lib/taskHistory';
@@ -36,6 +40,9 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
   const [deleting, setDeleting] = useState<{ id: string; cardId?: string } | null>(null);
   const [reminder, setReminder] = useState<{ id: string; cardId: string; text: string; task: boolean; assigneeId?: string | null; dueAt?: number } | null>(null);
   const [editing, setEditing] = useState<StandaloneTask | null>(null);
+  const [cardDetail, setCardDetail] = useState<{ id: string; cardId: string } | null>(null);
+  const detailCard = cards.find(card => card.id === cardDetail?.cardId);
+  const detailTodo = detailCard?.todos.find(todo => todo.id === cardDetail?.id);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -112,7 +119,12 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
         {!rows.length && <p className="text-sm text-slate-400">{history ? 'Історія поки порожня.' : 'Тут поки немає активних задач.'}</p>}
         <div className="space-y-2">
           {rows.map(row => <div key={(row.card?.id ?? 'standalone') + ':' + row.id}
-            className="flex min-w-0 items-center gap-2 rounded-xl border border-[#39545a] bg-[#263940] p-3">
+            onClick={event => {
+              if (!isTaskRowClick(event)) return;
+              if (row.card) setCardDetail({ id: row.id, cardId: row.card.id });
+              else setEditing(tasks.find(task => task.id === row.id) ?? null);
+            }}
+            className="flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-[#39545a] bg-[#263940] p-3">
             {!history && <button type="button" disabled={busy || Boolean(row.card?.strictTaskOrder && !row.isCompleted && !canCompleteInOrder(row.card.todos, row.id))} aria-label="Виконати"
               onClick={() => void run(async () => {
                 if (row.card) await onUpdateCard(row.card.id, { todos: row.card.todos.map(t => t.id === row.id ? setTaskCompletion(t, true, userId) : t) });
@@ -124,7 +136,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
               })}
               className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-slate-500" />}
             <div className="min-w-0 flex-1">
-              <button type="button" onClick={() => row.card ? onOpenCard(row.card.id) : setEditing(tasks.find(t => t.id === row.id) ?? null)}
+              <button type="button" onClick={() => row.card ? setCardDetail({ id: row.id, cardId: row.card.id }) : setEditing(tasks.find(t => t.id === row.id) ?? null)}
                 className={`text-left text-sm text-slate-100 ${row.isCompleted ? 'line-through opacity-60' : ''}`}>{plainTaskText(row.text)}</button>
               {row.card && <button type="button" onClick={() => onOpenCard(row.card!.id)} className="block text-xs text-indigo-300">{row.card.title}</button>}
               {history && <details className="mt-1 text-xs text-slate-400">
@@ -190,11 +202,41 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
           <button type="button" disabled={busy} onClick={() => void run(deleteTask)} className="rounded-lg bg-rose-600 px-3 py-2 text-sm text-white">Видалити</button>
         </div>
       </Modal>}
-      {editing && <Modal onClose={() => setEditing(null)} ariaLabel="Деталі задачі" zIndexClass="z-[110]">
+      {cardDetail && detailCard && detailTodo && <Modal onClose={() => setCardDetail(null)} ariaLabel="Деталі задачі" zIndexClass="z-[110]"
+        panelClassName="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#4b636d] bg-[#263940] p-5 shadow-2xl">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold text-white">Деталі задачі</h2>
+          <button type="button" aria-label="Закрити" onClick={() => setCardDetail(null)} className="rounded-lg p-2 text-slate-400 hover:text-white"><X className="h-5 w-5" /></button>
+        </div>
+        <p className="whitespace-pre-wrap break-words text-base text-slate-100"><TaskText text={detailTodo.text} /></p>
+        <p className="mt-3 text-sm text-slate-400">{detailTodo.isCompleted ? 'Виконано' : 'Активна'} · {members.find(m => m.uid === detailTodo.assigneeId)?.displayName ?? 'Без виконавця'}</p>
+        <button type="button" onClick={() => { setCardDetail(null); onOpenCard(detailCard.id); }}
+          className="mt-3 inline-flex items-center gap-2 rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-teal-200">
+          <FileText className="h-4 w-4" /> Перейти до нотатки · {detailCard.title}
+        </button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => { setAssigning(cardDetail); setCardDetail(null); }}
+            className="rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-slate-200">Виконавець</button>
+          {!detailTodo.isCompleted && <button type="button" onClick={() => {
+            const row = rows.find(item => item.id === detailTodo.id && item.card?.id === detailCard.id);
+            setCardDetail(null);
+            if (row) void openReminder(row);
+          }} className="rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-slate-200">Нагадування</button>}
+          {!detailTodo.isCompleted && <button type="button" onClick={() => { setCardDetail(null); onPing(detailCard, detailTodo.id); }}
+            className="rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-amber-300">Надіслати push</button>}
+        </div>
+        <TaskAttachments workspaceId={detailCard.workspaceId} taskKey={taskAttachmentKey(detailTodo.id, detailCard.id)} />
+      </Modal>}
+      {editing && <Modal onClose={() => setEditing(null)} ariaLabel="Деталі задачі" zIndexClass="z-[110]"
+        panelClassName="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#4b636d] bg-[#263940] p-5 shadow-2xl">
         <form onSubmit={event => { event.preventDefault(); void run(async () => { await onSave(editing); setEditing(null); }); }}>
-          <h2 className="mb-3 text-lg font-semibold text-white">Деталі задачі</h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-white">Деталі задачі</h2>
+            <button type="button" aria-label="Закрити" onClick={() => setEditing(null)} className="rounded-lg p-2 text-slate-400 hover:text-white"><X className="h-5 w-5" /></button>
+          </div>
           <input value={editing.text} onChange={event => setEditing({ ...editing, text: event.target.value })}
             className="mb-3 w-full rounded-lg bg-[#1b2b33] p-3 text-white" aria-label="Текст задачі" />
+          {taskTextParts(editing.text).some(part => part.href) && <p className="mb-3 whitespace-pre-wrap break-words text-sm text-slate-200"><TaskText text={editing.text} /></p>}
           <OptionPicker label="Виконавець" value={editing.assigneeId ?? ''} onChange={value => setEditing({ ...editing, assigneeId: value || null })}
             options={[{ value: '', label: 'Без виконавця' }, ...members.map(m => ({ value: m.uid, label: m.displayName, avatar: m.photoURL, person: true }))]} />
           <div className="mt-4 flex justify-between gap-2">
@@ -202,6 +244,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
             <button disabled={busy || !editing.text.trim()} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white">Зберегти</button>
           </div>
         </form>
+        <TaskAttachments workspaceId={editing.workspaceId} taskKey={taskAttachmentKey(editing.id)} />
       </Modal>}
     </div>
   );

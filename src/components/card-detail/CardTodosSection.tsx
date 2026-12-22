@@ -1,5 +1,5 @@
 import { ClearConfirmModal } from './ClearConfirmModal';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bell, CheckSquare, Plus, Square, Trash2, UserRound, X, Zap } from 'lucide-react';
 import type { TaskStats, TodoItem, WorkspaceMember } from '../../types/card';
 import { parseTaskList, plainTaskText } from '../../lib/parseTaskList';
@@ -11,6 +11,8 @@ import { OptionPicker } from '../ui/OptionPicker';
 import { Modal } from '../ui/Modal';
 import { ActionMenu } from '../ui/ActionMenu';
 import { TaskProgressBar } from '../ui/TaskProgressBar';
+import { TaskText } from '../ui/TaskText';
+import { isTaskRowClick } from '../../lib/taskRowClick';
 
 interface CardTodosSectionProps {
   todos: TodoItem[];
@@ -58,6 +60,11 @@ export function CardTodosSection({
   onNudgeTodo,
 }: CardTodosSectionProps) {
   const [newTodoText, setNewTodoText] = useState('');
+  const newTodoInput = useRef<HTMLInputElement>(null);
+  const focusNewTodo = useRef(false);
+  const pasteVersion = useRef(0);
+  const pasteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const caretAfterPaste = useRef<number | null>(null);
   const [showAddForm, setShowAddForm] = useState(() => todos.length === 0);
   const [confirmClear, setConfirmClear] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -83,6 +90,43 @@ export function CardTodosSection({
     document.addEventListener('paste', onPaste);
     return () => document.removeEventListener('paste', onPaste);
   }, []);
+  useEffect(() => {
+    if (showAddForm && focusNewTodo.current) {
+      focusNewTodo.current = false;
+      newTodoInput.current?.focus();
+    }
+  }, [showAddForm]);
+  function openNewTodo(text?: string) {
+    if (text) setNewTodoText(previous => previous ? previous + ' ' + text : text);
+    if (showAddForm) newTodoInput.current?.focus();
+    else { focusNewTodo.current = true; setShowAddForm(true); }
+  }
+  useEffect(() => () => {
+    if (pasteTimer.current) clearTimeout(pasteTimer.current);
+    pasteVersion.current++;
+  }, []);
+  useLayoutEffect(() => {
+    if (caretAfterPaste.current !== null && newTodoInput.current) {
+      newTodoInput.current.setSelectionRange(caretAfterPaste.current, caretAfterPaste.current);
+      caretAfterPaste.current = null;
+    }
+  }, [newTodoText]);
+
+  function insertPastedTaskText(raw: string, html = '') {
+    if (!raw && !html) return;
+    const list = parseTaskList(raw, html);
+    if (list.length > 1 && importList(raw, html)) return;
+    const input = newTodoInput.current;
+    if (!input) return;
+    const text = (raw || list[0] || '').replace(/\r?\n/g, ' ').trim();
+    if (!text) return;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    const next = input.value.slice(0, start) + text + input.value.slice(end);
+    caretAfterPaste.current = start + text.length;
+    setNewTodoText(next);
+  }
+
   const isShared = members.length > 1;
   function move(from: string, to: string) {
     const next = moveTodo(todos, from, to);
@@ -94,17 +138,27 @@ export function CardTodosSection({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const text = newTodoText.trim();
-    if (!text) return;
+    if (!text) { newTodoInput.current?.focus(); return; }
     if (!importList(text)) onAddTodo(plainTaskText(text));
     setNewTodoText('');
+    newTodoInput.current?.focus();
   };
 
   return (
     <section className="task-panel rounded-2xl p-3 sm:p-4"
       onPaste={event => {
+        const target = event.target;
+        if (target !== newTodoInput.current && target instanceof Element &&
+          target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
         const text = event.clipboardData.getData('text/plain');
         const html = event.clipboardData.getData('text/html');
-        if (importList(text, html)) event.preventDefault();
+        event.stopPropagation();
+        if (importList(text, html)) { event.preventDefault(); return; }
+        // A paste while a checklist button has focus should still reach the new-task field.
+        if (target !== newTodoInput.current && text.trim()) {
+          event.preventDefault();
+          openNewTodo(text.trim());
+        }
       }}>
       {detail && <Modal onClose={() => setDetailId(null)} ariaLabel="Деталі задачі" zIndexClass="z-[110]"
         panelClassName="max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-2xl border border-[#4b636d] bg-[#263940] p-4 shadow-2xl sm:p-5">
@@ -115,7 +169,7 @@ export function CardTodosSection({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <p className="my-4 whitespace-pre-wrap break-words text-base leading-relaxed text-slate-100">{plainTaskText(detail.text)}</p>
+        <p className="my-4 whitespace-pre-wrap break-words text-base leading-relaxed text-slate-100"><TaskText text={detail.text} /></p>
         {members.length > 0 && onAssignTodo && <div className="mb-4">
           <p className="mb-1.5 text-xs text-slate-400">Виконавець</p>
           <OptionPicker label="Виконавець задачі" value={detail.assigneeId ?? ''}
@@ -152,7 +206,7 @@ export function CardTodosSection({
         </h4>
         <div className="flex shrink-0 items-center gap-2">
           <span className={`w-9 text-right text-xs font-semibold text-emerald-400 ${listMode || !stats.total ? 'invisible' : ''}`}>{stats.percent}%</span>
-          <PasteTextButton onText={text => { if (!importList(text)) setNewTodoText(text); }}
+          <PasteTextButton onText={text => { if (!importList(text)) openNewTodo(text); }}
             onFallback={() => setPasteHint('Встав список у поле нижче через Ctrl+V або команду «Вставити».')} />
         </div>
       </div>
@@ -216,7 +270,7 @@ export function CardTodosSection({
         <div className="flex shrink-0 items-center gap-1.5">
           {!showAddForm && <button
             type="button"
-            onClick={() => setShowAddForm(true)}
+            onClick={() => openNewTodo()}
             aria-expanded={showAddForm}
             title={listMode ? 'Додати елемент' : 'Додати задачу'}
             aria-label={listMode ? 'Додати елемент' : 'Додати задачу'}
@@ -237,9 +291,36 @@ export function CardTodosSection({
         <form onSubmit={handleSubmit} className="mb-3 flex min-w-0 items-center gap-2">
           <input
             type="text"
-            autoFocus={todos.length > 0}
+            ref={newTodoInput}
             value={newTodoText}
-            onChange={(e) => setNewTodoText(e.target.value)}
+            onChange={(e) => { pasteVersion.current++; setNewTodoText(e.target.value); }}
+            onPaste={event => {
+              const raw = event.clipboardData.getData('text/plain');
+              const html = event.clipboardData.getData('text/html');
+              if (!raw && !html) return;
+              pasteVersion.current++;
+              event.preventDefault();
+              event.stopPropagation();
+              insertPastedTaskText(raw, html);
+            }}
+            onKeyDown={event => {
+              if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'v') return;
+              // Native paste is preferred. Some embedded browsers omit the paste event.
+              const version = ++pasteVersion.current;
+              if (pasteTimer.current) clearTimeout(pasteTimer.current);
+              pasteTimer.current = setTimeout(() => {
+                if (pasteVersion.current !== version || document.activeElement !== newTodoInput.current) return;
+                if (!navigator.clipboard?.readText) return;
+                void navigator.clipboard.readText().then(text => {
+                  if (pasteVersion.current === version && document.activeElement === newTodoInput.current) {
+                    pasteVersion.current++;
+                    insertPastedTaskText(text);
+                  }
+                }).catch(() => {
+                  if (pasteVersion.current === version) setPasteHint('Браузер не надав доступ до буфера. Спробуй кнопку «Вставити».');
+                });
+              }, 120);
+            }}
             placeholder={listMode ? 'Додати елемент...' : 'Додати задачу...'}
             className="h-9 min-w-0 flex-1 rounded-lg border border-[#39545a] bg-[#263940] px-3 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-indigo-500/60"
           />
@@ -259,8 +340,9 @@ export function CardTodosSection({
           <div
             key={todo.id}
             data-todo-id={todo.id}
+            onClick={event => { if (isTaskRowClick(event)) setDetailId(todo.id); }}
             style={drag.rowStyle(todo.id)}
-            className={`todo-row rounded-lg border bg-[#263940] px-3 py-2 text-xs transition-colors ${drag.draggingId === todo.id ? 'border-indigo-400' : 'border-[#39545a]/70 hover:border-[#364056]'}`}
+            className={`todo-row cursor-pointer rounded-lg border bg-[#263940] px-3 py-2 text-xs transition-colors ${drag.draggingId === todo.id ? 'border-indigo-400' : 'border-[#39545a]/70 hover:border-[#364056]'}`}
           >
             <div className="todo-main">
             {onReorder && (

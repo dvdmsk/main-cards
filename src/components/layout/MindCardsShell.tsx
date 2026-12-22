@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { useCards } from '../../hooks/useCards';
 import { useClipboardPaste } from '../../hooks/useClipboardPaste';
@@ -46,7 +46,7 @@ export function MindCardsShell({
 }: MindCardsShellProps) {
   const isDesktop = useIsDesktop();
   const { toast, showToast } = useToast();
-  const session = useWorkspaceSession();
+  const session = useWorkspaceSession(user?.uid ?? null);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [membersWorkspaceId, setMembersWorkspaceId] = useState<string | null>(null);
   const [leaveWorkspaceId, setLeaveWorkspaceId] = useState<string | null>(null);
@@ -70,6 +70,7 @@ export function MindCardsShell({
   const {
     workspaces,
     loading: workspacesLoading,
+    loadedScope: workspaceLoadedScope,
     error: workspacesError,
     addWorkspace,
     deleteWorkspace,
@@ -79,6 +80,16 @@ export function MindCardsShell({
     removeMember,
     leaveWorkspace,
   } = useWorkspaces(currentMember);
+
+  const validatedWorkspaceScope = useRef<string | null>(null);
+  useEffect(() => {
+    const scope = user?.uid ?? 'local';
+    if (workspacesLoading || workspaceLoadedScope !== scope || !workspaces.length || validatedWorkspaceScope.current === scope) return;
+    validatedWorkspaceScope.current = scope;
+    if (!workspaces.some(workspace => workspace.id === session.activeWorkspaceId)) {
+      session.setActiveWorkspaceId(workspaces[0].id);
+    }
+  }, [user?.uid, workspacesLoading, workspaceLoadedScope, workspaces, session.activeWorkspaceId, session.setActiveWorkspaceId]);
 
   const workspaceIds = useMemo(() => workspaces.map((w) => w.id), [workspaces]);
 

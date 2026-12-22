@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ClearConfirmModal } from './ClearConfirmModal';
 import { Edit3, Trash2 } from 'lucide-react';
 import { useCardContentEditor } from '../../hooks/useCardContentEditor';
-import { sanitizeHtml } from '../../lib/clipboard';
+import { sanitizeHtmlForDisplay } from '../../lib/clipboard';
 import { IMAGE_REF_PREFIX } from '../../lib/inlineImages';
 import type { CardImage } from '../../types/card';
 import { ImageInsertButton } from '../ui/ImageInsertButton';
@@ -73,7 +73,7 @@ export function CardContentSection(props: CardContentSectionProps) {
           onClick={event => { if (!(event.target as HTMLElement).closest('a')) editor.setIsEditing(true); }}
           className="min-h-[22rem] markdown-card prose prose-invert prose-sm max-w-none cursor-text rounded-2xl border border-[#39545a] bg-[#263940]/70 p-5 text-slate-200 md:prose-base md:p-6">
           {props.contentHtml && draft === props.contentMarkdown && !draft.includes(IMAGE_REF_PREFIX) ? (
-            <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(props.contentHtml) }} />
+            <div dangerouslySetInnerHTML={{ __html: sanitizeHtmlForDisplay(props.contentHtml) }} />
           ) : draft ? <MarkdownContent text={draft} images={props.images} /> : (
             <p className="text-sm italic text-slate-500">Натисни тут, щоб додати нотатки.</p>
           )}

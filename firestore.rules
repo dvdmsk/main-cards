@@ -59,6 +59,30 @@ service cloud.firestore {
         isValidInviteJoin(workspaceId)
       );
 
+      match /taskAttachments/{attachmentId} {
+        allow read, delete: if isWorkspaceMember(workspaceId);
+        allow create: if isWorkspaceMember(workspaceId) &&
+          request.resource.data.keys().hasOnly(['id', 'taskKey', 'name', 'kind', 'content', 'mime', 'createdAt', 'chunkCount']) &&
+          request.resource.data.id == attachmentId &&
+          request.resource.data.taskKey is string && request.resource.data.taskKey.size() <= 512 &&
+          request.resource.data.name is string && request.resource.data.name.size() <= 200 &&
+          request.resource.data.createdAt is string &&
+          request.resource.data.content is string &&
+          ((request.resource.data.kind == 'text' && request.resource.data.content.size() <= 20000) ||
+           (request.resource.data.kind == 'file' &&
+             ((request.resource.data.content.size() <= 820000 && !('chunkCount' in request.resource.data)) ||
+              (request.resource.data.content == '' && request.resource.data.chunkCount is int &&
+               request.resource.data.chunkCount >= 1 && request.resource.data.chunkCount <= 7))));
+
+        match /chunks/{chunkId} {
+          allow read, delete: if isWorkspaceMember(workspaceId);
+          allow create: if isWorkspaceMember(workspaceId) &&
+            request.resource.data.keys().hasOnly(['content']) &&
+            request.resource.data.content is string && request.resource.data.content.size() <= 700000 &&
+            getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/taskAttachments/$(attachmentId)).data.kind == 'file';
+        }
+      }
+
       match /tasks/{taskId} {
         allow read, write: if isWorkspaceMember(workspaceId);
       }

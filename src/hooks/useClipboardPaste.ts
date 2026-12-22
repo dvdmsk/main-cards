@@ -71,7 +71,7 @@ export function useClipboardPaste({ disabled, onError }: UseClipboardPasteOption
 
   useEffect(() => {
     const onWindowPaste = async (e: ClipboardEvent) => {
-      if (pasteModalOpen || disabled) return;
+      if (e.defaultPrevented || pasteModalOpen || disabled) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&

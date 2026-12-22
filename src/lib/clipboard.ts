@@ -36,6 +36,19 @@ export function sanitizeHtml(dirtyHtml: string): string {
   });
 }
 
+/** Open links from sanitized rich text outside the current app view. */
+export function sanitizeHtmlForDisplay(dirtyHtml: string): string {
+  const container = document.createElement('div');
+  container.innerHTML = sanitizeHtml(dirtyHtml);
+  container.querySelectorAll('a[href]').forEach(link => {
+    if (/^(https?:)?\/\//i.test(link.getAttribute('href') ?? '')) {
+      link.setAttribute('target', '_blank');
+      link.setAttribute('rel', 'noopener noreferrer');
+    }
+  });
+  return container.innerHTML;
+}
+
 export interface ParsedClipboard {
   title: string;
   contentMarkdown: string;

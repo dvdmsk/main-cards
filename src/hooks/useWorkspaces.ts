@@ -228,6 +228,14 @@ export function useWorkspaces(member: WorkspaceMember | null) {
     [useCloud],
   );
 
+  const leaveWorkspace = useCallback(async (id: string) => {
+    const workspace = workspaces.find(item => item.id === id);
+    if (!useCloud || !db || !userId || !workspace || workspace.userId === userId) {
+      throw new Error('Не вдалося вийти з простору.');
+    }
+    await removeCloudWorkspaceMember(db, id, userId);
+  }, [useCloud, userId, workspaces]);
+
   return {
     workspaces,
     loading,
@@ -238,5 +246,6 @@ export function useWorkspaces(member: WorkspaceMember | null) {
     createInviteLink,
     joinByInvite,
     removeMember,
+    leaveWorkspace,
   };
 }

@@ -22,6 +22,20 @@ service cloud.firestore {
         request.resource.data.members[uid].uid == uid;
     }
 
+    function isOwner() {
+      return isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    function isSelfLeave() {
+      let uid = request.auth.uid;
+      return uid != resource.data.userId &&
+        uid in resource.data.memberIds &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'members']) &&
+        request.resource.data.memberIds == resource.data.memberIds.removeAll([uid]) &&
+        request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([uid]) &&
+        !(uid in request.resource.data.members);
+    }
+
     // Legacy per-user collections (kept readable/writable for migration & backwards compatibility)
     match /users/{userId}/cards/{cardId} {
       allow read, write: if isSignedIn() && request.auth.uid == userId;
@@ -32,10 +46,16 @@ service cloud.firestore {
 
     // Shared & private workspaces (top-level)
     match /workspaces/{workspaceId} {
-      allow create: if isSignedIn() && request.auth.uid in request.resource.data.memberIds;
-      allow read, delete: if isSignedIn() && request.auth.uid in resource.data.memberIds;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid &&
+        request.auth.uid in request.resource.data.memberIds;
+      allow read: if isSignedIn() && request.auth.uid in resource.data.memberIds;
+      allow delete: if isOwner();
       allow update: if isSignedIn() && (
-        request.auth.uid in resource.data.memberIds ||
+        (isOwner() && request.resource.data.userId == resource.data.userId &&
+          resource.data.userId in request.resource.data.memberIds) ||
+        (request.auth.uid in resource.data.memberIds &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'inviteCode', 'joinCode'])) ||
+        isSelfLeave() ||
         isValidInviteJoin(workspaceId)
       );
 

@@ -165,7 +165,7 @@ export function WorkspaceMembersModal({
                     )}
                   </div>
                 </div>
-                {members.length > 1 && !isMe && (
+                {workspace.userId === currentUserId && members.length > 1 && !isMe && (
                   <button
                     type="button"
                     onClick={() => void handleRemove(member.uid)}

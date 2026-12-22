@@ -16,6 +16,7 @@ import { AssetLoadBoundary } from './AssetLoadBoundary';
 import { CardDetailModal } from '../card-detail/CardDetailModal';
 import { MobileListView } from '../list-view/MobileListView';
 import { DeleteConfirmModal } from '../modals/DeleteConfirmModal';
+import { Modal } from '../ui/Modal';
 import { PasteModal } from '../paste/PasteModal';
 import { SidebarTree } from '../sidebar/SidebarTree';
 import { Toast } from '../ui/Toast';
@@ -43,6 +44,8 @@ export function MindCardsShell({
   const { toast, showToast } = useToast();
   const session = useWorkspaceSession();
   const [membersWorkspaceId, setMembersWorkspaceId] = useState<string | null>(null);
+  const [leaveWorkspaceId, setLeaveWorkspaceId] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
 
   const currentMember = useMemo<WorkspaceMember | null>(
     () =>
@@ -67,6 +70,7 @@ export function MindCardsShell({
     createInviteLink,
     joinByInvite,
     removeMember,
+    leaveWorkspace,
   } = useWorkspaces(currentMember);
 
   const workspaceIds = useMemo(() => workspaces.map((w) => w.id), [workspaces]);
@@ -144,6 +148,7 @@ export function MindCardsShell({
     cards,
     workspaceCards,
     workspaces,
+    currentUserId: user?.uid ?? null,
     currentWorkspaceId,
     selectedCardId: session.selectedCardId,
     mobileParentId: session.mobileParentId,
@@ -208,6 +213,31 @@ export function MindCardsShell({
         />
       )}
 
+      {leaveWorkspaceId && (
+        <Modal onClose={() => { if (!leaving) setLeaveWorkspaceId(null); }}
+          ariaLabel="Вихід зі спільного простору" zIndexClass="z-[110]">
+          <h2 className="text-lg font-semibold text-white">Вийти з простору?</h2>
+          <p className="mt-2 text-sm text-slate-400">
+            Простір «{workspaces.find(w => w.id === leaveWorkspaceId)?.name}» зникне з твого списку. Для інших учасників він залишиться.
+          </p>
+          <div className="mt-4 flex justify-end gap-2">
+            <button type="button" disabled={leaving} onClick={() => setLeaveWorkspaceId(null)}
+              className="rounded-lg px-3 py-2 text-sm text-slate-300">Скасувати</button>
+            <button type="button" disabled={leaving} onClick={() => {
+              setLeaving(true);
+              void leaveWorkspace(leaveWorkspaceId).then(() => {
+                const remaining = workspaces.find(w => w.id !== leaveWorkspaceId);
+                if (currentWorkspaceId === leaveWorkspaceId && remaining) session.selectWorkspace(remaining.id);
+                setLeaveWorkspaceId(null);
+                showToast('Ти вийшов зі спільного простору');
+              }).catch(() => showToast('Не вдалося вийти з простору')).finally(() => setLeaving(false));
+            }} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">
+              {leaving ? 'Вихід…' : 'Вийти'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
       {workspacesError && (
         <div
           role="alert"
@@ -220,6 +250,8 @@ export function MindCardsShell({
       {!isDesktop && (
         <MobileWorkspaceBar
           workspaces={workspaces}
+          currentUserId={user?.uid ?? null}
+          onLeaveWorkspace={setLeaveWorkspaceId}
           selectedWorkspaceId={currentWorkspaceId}
           mobileView={session.mobileView}
           onSelectWorkspace={session.selectWorkspace}
@@ -236,6 +268,8 @@ export function MindCardsShell({
           <div className="hidden h-full md:flex">
             <SidebarTree
               workspaces={workspaces}
+              currentUserId={user?.uid ?? null}
+              onLeaveWorkspace={setLeaveWorkspaceId}
               activeWorkspaceId={currentWorkspaceId}
               allCards={cards}
               workspaceCards={workspaceCards}

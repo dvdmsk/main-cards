@@ -7,6 +7,7 @@ interface UseMindCardsActionsOptions {
   cards: CardItem[];
   workspaceCards: CardItem[];
   workspaces: Workspace[];
+  currentUserId: string | null;
   currentWorkspaceId: string;
   selectedCardId: string | null;
   mobileParentId: string | null;
@@ -29,6 +30,7 @@ export function useMindCardsActions({
   cards,
   workspaceCards,
   workspaces,
+  currentUserId,
   currentWorkspaceId,
   selectedCardId,
   mobileParentId,
@@ -82,6 +84,11 @@ export function useMindCardsActions({
 
   const handleDeleteWorkspace = useCallback(
     async (wsId: string) => {
+      const workspace = workspaces.find(item => item.id === wsId);
+      if (!workspace || (currentUserId && workspace.userId !== currentUserId)) {
+        showToast('Видалити простір може лише його творець.');
+        return;
+      }
       let remaining = workspaces.find((workspace) => workspace.id !== wsId);
       try {
         if (!remaining) remaining = await addWorkspace('Основний простір');
@@ -99,7 +106,7 @@ export function useMindCardsActions({
       }
       showToast('Простір видалено');
     },
-    [addWorkspace, currentWorkspaceId, deleteWorkspace, deleteWorkspaceCards, selectWorkspace, showToast, workspaces],
+    [addWorkspace, currentUserId, currentWorkspaceId, deleteWorkspace, deleteWorkspaceCards, selectWorkspace, showToast, workspaces],
   );
 
   const handleConnectCards = useCallback(

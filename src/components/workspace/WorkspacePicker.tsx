@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { Check, ChevronDown, Layers, Pencil, Trash2, Users } from 'lucide-react';
+import { Check, ChevronDown, Layers, LogOut, Pencil, Trash2, Users } from 'lucide-react';
 import { useDismissable } from '../../hooks/useDismissable';
 import type { Workspace } from '../../types/card';
 import { ActionMenu } from '../ui/ActionMenu';
@@ -7,6 +7,8 @@ import { ActionMenu } from '../ui/ActionMenu';
 interface WorkspacePickerProps {
   workspaces: Workspace[];
   selectedId: string;
+  currentUserId: string | null;
+  onLeave: (id: string) => void;
   onSelect: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
@@ -35,6 +37,8 @@ function WorkspaceShareButton({ workspace, onClick }: { workspace: Workspace; on
 export function WorkspacePicker({
   workspaces,
   selectedId,
+  currentUserId,
+  onLeave,
   onSelect,
   onRename,
   onDelete,
@@ -87,15 +91,13 @@ export function WorkspacePicker({
                     onRename(workspace.id, workspace.name);
                   },
                 },
-                {
-                  label: 'Видалити',
-                  icon: <Trash2 className="h-4 w-4" />,
-                  danger: true,
-                  onSelect: () => {
-                    setOpen(false);
-                    onDelete(workspace.id);
-                  },
-                },
+                ...(workspace.userId === currentUserId || !currentUserId ? [{
+                  label: 'Видалити', icon: <Trash2 className="h-4 w-4" />, danger: true,
+                  onSelect: () => { setOpen(false); onDelete(workspace.id); },
+                }] : [{
+                  label: 'Вийти з простору', icon: <LogOut className="h-4 w-4" />,
+                  onSelect: () => { setOpen(false); onLeave(workspace.id); },
+                }]),
               ]}
             >
               <button

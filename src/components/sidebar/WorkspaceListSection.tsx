@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { FolderPlus } from 'lucide-react';
 import type { Workspace } from '../../types/card';
 import { WorkspacePicker } from '../workspace/WorkspacePicker';
+import { CreateWorkspaceModal } from '../workspace/CreateWorkspaceModal';
 
 interface WorkspaceListSectionProps {
   workspaces: Workspace[];
+  currentUserId: string | null;
+  onLeaveWorkspace: (id: string) => void;
   activeWorkspaceId: string;
   countByWorkspace: Map<string, number>;
   onSelectWorkspace: (workspaceId: string) => void;
@@ -16,6 +19,8 @@ interface WorkspaceListSectionProps {
 
 export function WorkspaceListSection({
   workspaces,
+  currentUserId,
+  onLeaveWorkspace,
   activeWorkspaceId,
   onSelectWorkspace,
   onAddWorkspace,
@@ -24,16 +29,6 @@ export function WorkspaceListSection({
   onManageMembers,
 }: WorkspaceListSectionProps) {
   const [adding, setAdding] = useState(false);
-  const [newName, setNewName] = useState('');
-
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = newName.trim();
-    if (!trimmed) return;
-    onAddWorkspace(trimmed);
-    setNewName('');
-    setAdding(false);
-  };
 
   return (
     <div className="border-b border-[#262d3d] px-2.5 py-2.5">
@@ -51,27 +46,15 @@ export function WorkspaceListSection({
         </button>
       </div>
 
-      {adding && (
-        <form onSubmit={handleCreate} className="mb-2 flex gap-1">
-          <input
-            type="text"
-            autoFocus
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Назва простору..."
-            className="h-7 min-w-0 flex-1 rounded-md border border-indigo-500/50 bg-[#161b26] px-2 text-xs text-slate-100 placeholder-slate-500 outline-none"
-          />
-          <button
-            type="submit"
-            className="rounded-md bg-indigo-600 px-2 text-[11px] font-medium text-white hover:bg-indigo-500"
-          >
-            OK
-          </button>
-        </form>
-      )}
+      {adding && <CreateWorkspaceModal onCancel={() => setAdding(false)} onCreate={name => {
+        setAdding(false);
+        onAddWorkspace(name);
+      }} />}
 
       <WorkspacePicker
         workspaces={workspaces}
+        currentUserId={currentUserId}
+        onLeave={onLeaveWorkspace}
         selectedId={activeWorkspaceId}
         onSelect={onSelectWorkspace}
         onRename={onRenameWorkspace}

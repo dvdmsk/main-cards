@@ -1,9 +1,13 @@
+import { useState } from 'react';
 import { FolderPlus, List, Network } from 'lucide-react';
+import { CreateWorkspaceModal } from './CreateWorkspaceModal';
 import type { MobileViewMode, Workspace } from '../../types/card';
 import { WorkspacePicker } from './WorkspacePicker';
 
 interface MobileWorkspaceBarProps {
   workspaces: Workspace[];
+  currentUserId: string | null;
+  onLeaveWorkspace: (id: string) => void;
   selectedWorkspaceId: string;
   mobileView: MobileViewMode;
   onSelectWorkspace: (workspaceId: string) => void;
@@ -16,6 +20,8 @@ interface MobileWorkspaceBarProps {
 
 export function MobileWorkspaceBar({
   workspaces,
+  currentUserId,
+  onLeaveWorkspace,
   selectedWorkspaceId,
   mobileView,
   onSelectWorkspace,
@@ -25,11 +31,19 @@ export function MobileWorkspaceBar({
   onManageMembers,
   onChangeMobileView,
 }: MobileWorkspaceBarProps) {
+  const [creating, setCreating] = useState(false);
   return (
+    <>
+    {creating && <CreateWorkspaceModal onCancel={() => setCreating(false)} onCreate={name => {
+      setCreating(false);
+      onAddWorkspace(name);
+    }} />}
     <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#262d3d] bg-[#0d1017] px-3 py-2 md:hidden">
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
         <WorkspacePicker
           workspaces={workspaces}
+          currentUserId={currentUserId}
+          onLeave={onLeaveWorkspace}
           selectedId={selectedWorkspaceId}
           onSelect={onSelectWorkspace}
           onRename={onRenameWorkspace}
@@ -38,11 +52,9 @@ export function MobileWorkspaceBar({
         />
         <button
           type="button"
-          onClick={() => {
-            const name = window.prompt('Назва нового простору:');
-            if (name?.trim()) onAddWorkspace(name.trim());
-          }}
+          onClick={() => setCreating(true)}
           title="Новий простір"
+          aria-label="Створити новий простір"
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#262d3d] bg-[#161b26] text-slate-300"
         >
           <FolderPlus className="h-3.5 w-3.5" />
@@ -72,5 +84,6 @@ export function MobileWorkspaceBar({
         </button>
       </div>
     </div>
+    </>
   );
 }

@@ -7,6 +7,8 @@ import { WorkspaceListSection } from './WorkspaceListSection';
 
 interface SidebarTreeProps {
   workspaces: Workspace[];
+  currentUserId: string | null;
+  onLeaveWorkspace: (id: string) => void;
   activeWorkspaceId: string;
   allCards: CardItem[];
   workspaceCards: CardItem[];
@@ -24,6 +26,8 @@ interface SidebarTreeProps {
 
 export const SidebarTree = memo(function SidebarTree({
   workspaces,
+  currentUserId,
+  onLeaveWorkspace,
   activeWorkspaceId,
   allCards,
   workspaceCards,
@@ -77,6 +81,8 @@ export const SidebarTree = memo(function SidebarTree({
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-[#262d3d] bg-[#0f131b]">
       <WorkspaceListSection
         workspaces={workspaces}
+        currentUserId={currentUserId}
+        onLeaveWorkspace={onLeaveWorkspace}
         activeWorkspaceId={activeWorkspaceId}
         countByWorkspace={countByWorkspace}
         onSelectWorkspace={onSelectWorkspace}

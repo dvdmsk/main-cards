@@ -85,12 +85,12 @@ export function CardImagesSection({
       {lightboxImage && (
         <div
           onClick={() => setLightboxImage(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+          className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
         >
           <img
             src={lightboxImage}
             alt="Перегляд зображення"
-            className="max-h-[90vh] max-w-[90vw] rounded-xl border border-[#262d3d] object-contain"
+            className="animate-modal-in max-h-[90vh] max-w-[90vw] rounded-xl border border-[#262d3d] object-contain"
           />
         </div>
       )}

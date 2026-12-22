@@ -78,7 +78,7 @@ export const SidebarTree = memo(function SidebarTree({
   const displayedCards = filteredCards ?? rootCards;
 
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-[#262d3d] bg-[#0f131b]">
+    <aside className="animate-slide-right-in flex h-full w-64 shrink-0 flex-col border-r border-[#262d3d] bg-[#0f131b]">
       <WorkspaceListSection
         workspaces={workspaces}
         currentUserId={currentUserId}

@@ -68,7 +68,7 @@ export function WorkspacePicker({
         >
           <Layers className="h-4 w-4 shrink-0 text-indigo-400" />
           <span className="flex-1 truncate text-left">{selected?.name ?? 'Простір'}</span>
-          <ChevronDown className="h-4 w-4 shrink-0" />
+          <ChevronDown className={`h-4 w-4 shrink-0 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
         </button>
         {selected && <WorkspaceShareButton workspace={selected} onClick={() => {
           setOpen(false);
@@ -76,7 +76,7 @@ export function WorkspacePicker({
         }} />}
       </div>
       {open && (
-        <div className="absolute left-0 top-full z-40 mt-1 max-h-[55vh] w-[min(280px,85vw)] overflow-y-auto rounded-xl border border-[#343d50] bg-[#161b26] p-1.5 shadow-2xl">
+        <div className="animate-dropdown-in absolute left-0 top-full z-40 mt-1 max-h-[55vh] w-[min(280px,85vw)] overflow-y-auto rounded-xl border border-[#343d50] bg-[#161b26] p-1.5 shadow-2xl">
           {ordered.map((workspace) => (
             <ActionMenu
               key={workspace.id}

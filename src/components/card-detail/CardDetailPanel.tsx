@@ -194,7 +194,7 @@ export function CardDetailPanel({
             </div>
 
             {activeTab === 'content' && (
-              <>
+              <div key="tab-content" className="animate-tab-in space-y-5">
                 <CardContentSection
                   key={card.id}
                   contentMarkdown={card.contentMarkdown}
@@ -206,10 +206,11 @@ export function CardDetailPanel({
                 {childCards.length > 0 && (
                   <CardChildrenSection childCards={childCards} workspaceCards={workspaceCards} onSelectCard={onSelectCard} />
                 )}
-              </>
+              </div>
             )}
 
               {activeTab === 'todos' && (
+                <div key="tab-todos" className="animate-tab-in">
                 <CardTodosSection
                   key={card.id}
                   listMode={card.taskListMode === 'list'}
@@ -257,10 +258,11 @@ export function CardDetailPanel({
                   onNudgeTodo={(todo) => void handleNudgeTodo(todo)}
                   onOpenReminder={setReminderTodoId}
                 />
+                </div>
               )}
 
               {activeTab === 'attachments' && (
-              <div className="space-y-3">
+              <div key="tab-attachments" className="animate-tab-in space-y-3">
                 <CardLinksSection
                   links={card.links}
                   onAddLink={(url, label) =>

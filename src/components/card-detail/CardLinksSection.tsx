@@ -47,7 +47,7 @@ export function CardLinksSection({
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="mb-2.5 space-y-1.5 rounded-lg border border-[#262d3d] bg-[#161b26] p-2.5"
+          className="animate-tab-in mb-2.5 space-y-1.5 rounded-lg border border-[#262d3d] bg-[#161b26] p-2.5"
         >
           <input
             type="text"

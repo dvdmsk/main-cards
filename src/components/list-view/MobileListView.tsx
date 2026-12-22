@@ -97,7 +97,7 @@ export function MobileListView({
         ))}
       </nav>
 
-      <div className="space-y-2.5">
+      <div key={currentParentId ?? 'root'} className="animate-tab-in space-y-2.5">
         {visibleCards.length > 0 ? (
           visibleCards.map((card) => {
             const cardStats = computeCardStats(card);

@@ -124,7 +124,7 @@ export function ActionMenu({
               aria-label={label}
               style={{ left: position.x, top: position.y }}
               onClick={(event) => event.stopPropagation()}
-              className="fixed max-h-[calc(100dvh-16px)] w-64 max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-[#343d50] bg-[#1b2230] p-1.5 shadow-2xl"
+              className="animate-dropdown-in fixed max-h-[calc(100dvh-16px)] w-64 max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-[#343d50] bg-[#1b2230] p-1.5 shadow-2xl"
             >
               {actions.map((action) => (
                 <button

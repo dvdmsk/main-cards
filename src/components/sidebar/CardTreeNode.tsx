@@ -107,7 +107,7 @@ export function CardTreeNode({
       </ActionMenu>
 
       {!hideChildren && hasChildren && !isCollapsed && (
-        <div>
+        <div className="animate-tab-in">
           {children.map((child) => (
             <CardTreeNode
               key={child.id}

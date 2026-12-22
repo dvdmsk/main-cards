@@ -31,7 +31,7 @@ export function Modal({
 
   return (
     <div
-      className={`fixed inset-0 ${zIndexClass} flex items-center justify-center ${backdropClassName}`}
+      className={`animate-backdrop-in fixed inset-0 ${zIndexClass} flex items-center justify-center ${backdropClassName}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -40,7 +40,7 @@ export function Modal({
         role={role}
         aria-modal="true"
         aria-label={ariaLabel}
-        className={panelClassName}
+        className={`animate-modal-in ${panelClassName}`}
       >
         {children}
       </div>

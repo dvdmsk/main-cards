@@ -85,7 +85,7 @@ function CardDraftSession(props: CardDetailModalProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 sm:p-5"
+    <div className="animate-backdrop-in fixed inset-0 z-40 flex items-center justify-center bg-black/60 sm:p-5"
       onKeyDown={event => {
         if (event.key === 'Escape' && !blockEscapeClose && !event.defaultPrevented && !pending) {
           event.preventDefault(); guard(onClose);
@@ -93,7 +93,7 @@ function CardDraftSession(props: CardDetailModalProps) {
       }}
       onClick={event => { if (event.target === event.currentTarget) guard(onClose); }}>
       <div role="dialog" aria-modal="true" aria-label="Редагування карточки" inert={Boolean(pending) || saving}
-        className="flex h-full w-full flex-col overflow-hidden bg-[#0d1017] shadow-2xl sm:h-[min(90vh,900px)] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-[#262d3d]">
+        className="animate-modal-in flex h-full w-full flex-col overflow-hidden bg-[#0d1017] shadow-2xl sm:h-[min(90vh,900px)] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-[#262d3d]">
         <div className={`min-h-0 flex-1 ${saving ? 'pointer-events-none opacity-80' : ''}`}>
           <CardDetailPanel key={revision} {...props} card={draft} onUpdate={update}
             saveAction={{ dirty, saving, onSave: () => void save() }}
@@ -112,9 +112,9 @@ function CardDraftSession(props: CardDetailModalProps) {
         </div>}
       </div>
       {pending && (
-        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-4">
+        <div className="animate-backdrop-in fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-4">
           <div role="alertdialog" aria-modal="true" aria-label="Незбережені зміни"
-            className="w-full max-w-sm rounded-2xl border border-[#343d50] bg-[#161b26] p-5 text-slate-100 shadow-xl">
+            className="animate-modal-in w-full max-w-sm rounded-2xl border border-[#343d50] bg-[#161b26] p-5 text-slate-100 shadow-xl">
             <h2 className="text-lg font-semibold">Є незбережені зміни</h2>
             <p className="mt-2 text-sm text-slate-300">Локальні зміни буде втрачено, якщо продовжити без збереження.</p>
             <div className="mt-4 flex flex-wrap justify-end gap-2">

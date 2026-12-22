@@ -8,7 +8,7 @@ self.addEventListener('push', (event) => {
       icon: '/icons/mindcards-192.png',
       badge: '/icons/notification-badge.png',
       tag: payload.tag,
-      data: { cardId: payload.cardId, workspaceId: payload.workspaceId },
+      data: { cardId: payload.cardId, taskId: payload.taskId, workspaceId: payload.workspaceId },
     });
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {
@@ -17,11 +17,12 @@ self.addEventListener('push', (event) => {
   })());
 });
 self.addEventListener('notificationclick', (event) => {
-  if (!event.notification.data?.cardId) return;
+  if (!event.notification.data?.cardId && !event.notification.data?.taskId) return;
   event.notification.close();
-  const { cardId, workspaceId } = event.notification.data;
+  const { cardId, taskId, workspaceId } = event.notification.data;
   const url = new URL('/', self.location.origin);
-  url.searchParams.set('reminderCard', cardId);
+  if (cardId) url.searchParams.set('reminderCard', cardId);
+  else url.searchParams.set('task', taskId);
   url.searchParams.set('workspace', workspaceId);
   event.waitUntil(self.clients.openWindow(url.href));
 });

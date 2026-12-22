@@ -26,7 +26,7 @@ export function CardContentSection(props: CardContentSectionProps) {
   return (
     <section>
       {confirmClear && <ClearConfirmModal title="Очистити вміст?"
-        description="Текст буде очищено в чернетці. Зміна застосовується після збереження картки."
+        description="Текст буде очищено в чернетці. Зміна застосовується після збереження нотатки."
         onCancel={() => setConfirmClear(false)} onConfirm={() => {
           editor.changeDraft('');
           props.onSaveMarkdown('');
@@ -40,7 +40,7 @@ export function CardContentSection(props: CardContentSectionProps) {
           </button>
           <InlineImagePicker images={props.images} onSelect={image => editor.insertImage(image)} />
           <ImageInsertButton onFile={file => void editor.insertFile(file)} />
-          <PasteTextButton onText={editor.insertText} onFallback={editor.focusEditor} />
+          <PasteTextButton onImage={file => void editor.insertFile(file)} onText={editor.insertText} onFallback={editor.focusEditor} />
           <button type="button" onClick={editor.toggleEditing}
             className="inline-flex min-h-9 items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-indigo-400 hover:bg-indigo-500/10">
             <Edit3 className="h-3.5 w-3.5" /> {isEditing ? 'Перегляд' : 'Редагувати текст'}
@@ -48,11 +48,12 @@ export function CardContentSection(props: CardContentSectionProps) {
         </div>
       </div>
       {editor.imageError && <p role="alert" className="text-xs text-rose-400">{editor.imageError}</p>}
+      {isEditing && props.images.length > 0 && <p className="mb-1 text-xs text-slate-400">▧ — місце зображення</p>}
       {isEditing ? (
-        <textarea ref={editor.contentRef} value={draft} autoFocus rows={12}
+        <textarea ref={editor.contentRef} value={editor.visibleDraft} autoFocus rows={12}
           onChange={event => {
-            editor.changeDraft(event.target.value);
-            props.onSaveMarkdown(event.target.value);
+            const raw = editor.changeVisibleDraft(event.target.value);
+            props.onSaveMarkdown(raw);
           }}
           onBlur={editor.save}
           onPaste={event => {

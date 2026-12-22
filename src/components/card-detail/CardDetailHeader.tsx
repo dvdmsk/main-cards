@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, Copy, Save, Trash2, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ArrowLeft, Check, ChevronRight, Copy, FolderInput, Trash2 } from 'lucide-react';
 import { OptionPicker } from '../ui/OptionPicker';
+import { ActionMenu } from '../ui/ActionMenu';
+import { Modal } from '../ui/Modal';
 import type { CardItem } from '../../types/card';
 
 interface CardDetailHeaderProps {
@@ -16,120 +19,57 @@ interface CardDetailHeaderProps {
 }
 
 export function CardDetailHeader({
-  card,
-  workspaceName,
-  breadcrumbs,
-  availableParents,
-  onClose,
-  onSelectCard,
-  onChangeParent,
-  onRequestDelete,
-  saveAction,
+  card, workspaceName, breadcrumbs, availableParents, onClose, onSelectCard,
+  onChangeParent, onRequestDelete, saveAction,
 }: CardDetailHeaderProps) {
   const [copiedFlag, setCopiedFlag] = useState(false);
+  const [moving, setMoving] = useState(false);
 
-  const handleCopyMarkdown = async () => {
+  async function copyCard() {
     try {
       await navigator.clipboard.writeText(card.contentMarkdown || card.title);
       setCopiedFlag(true);
       setTimeout(() => setCopiedFlag(false), 1800);
     } catch {
-      // Ignore clipboard errors
+      // Clipboard access may be unavailable.
     }
-  };
+  }
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#262d3d] bg-[#0f131b] px-4 py-2.5 md:px-6">
-      <div className="flex min-w-0 items-center gap-2">
-          <button
-          type="button"
-          onClick={onClose}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[#262d3d] bg-[#161b26] px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-indigo-500/50 hover:text-white"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          До полотна
-        </button>
-
-        <nav className="hidden min-w-0 items-center gap-1 text-xs text-slate-400 sm:flex">
-          <button
-            type="button"
-            onClick={onClose}
-            className="truncate rounded px-1.5 py-0.5 hover:bg-[#161b26] hover:text-slate-200"
-          >
-            {workspaceName}
-          </button>
-          {breadcrumbs.map((crumb, idx) => (
-            <div key={crumb.id} className="flex min-w-0 items-center gap-1">
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-600" />
-              <button
-                type="button"
-                onClick={() => onSelectCard(crumb.id)}
-                className={`max-w-[160px] truncate rounded px-1.5 py-0.5 transition-colors ${
-                  idx === breadcrumbs.length - 1
-                    ? 'font-semibold text-indigo-300'
-                    : 'hover:bg-[#161b26] hover:text-slate-200'
-                }`}
-              >
-                {crumb.title}
-              </button>
-            </div>
-          ))}
-        </nav>
+    <header className="flex shrink-0 items-center gap-2 border-b border-[#262d3d] bg-[#0f131b] px-3 py-2 md:px-6">
+      <button type="button" onClick={onClose}
+        className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-slate-300 hover:bg-[#161b26] hover:text-white">
+        <ArrowLeft className="h-4 w-4" /> Назад
+      </button>
+      <nav aria-label="Шлях нотатки" className="hidden min-w-0 items-center gap-1 text-xs text-slate-400 md:flex">
+        <button type="button" onClick={onClose} className="truncate hover:text-white">{workspaceName}</button>
+        {breadcrumbs.map(crumb => <div key={crumb.id} className="flex min-w-0 items-center gap-1">
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-600" />
+          <button type="button" onClick={() => onSelectCard(crumb.id)} className="truncate hover:text-white">{crumb.title}</button>
+        </div>)}
+      </nav>
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        {saveAction?.dirty && <button type="button" onClick={onClose} disabled={saveAction.saving}
+          className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-500">
+          <Check className="h-4 w-4" /> {saveAction.saving ? 'Збереження…' : 'Готово'}
+        </button>}
+        <ActionMenu label="Дії з нотаткою" actions={[
+          { label: 'Перемістити нотатку', icon: <FolderInput className="h-4 w-4" />, onSelect: () => setMoving(true) },
+          { label: copiedFlag ? 'Скопійовано' : 'Копіювати текст', icon: <Copy className="h-4 w-4" />, onSelect: () => void copyCard() },
+          { label: 'Видалити нотатку', icon: <Trash2 className="h-4 w-4" />, danger: true, onSelect: onRequestDelete },
+        ]}>{null}</ActionMenu>
       </div>
-
-      <div className="flex min-w-0 max-w-full flex-nowrap items-center gap-1.5">
-        <OptionPicker label="Батьківська сторінка" value={card.parentId ?? ''}
-          onChange={value => onChangeParent(value || null)}
-          options={[{ value: '', label: 'Головний рівень' }, ...availableParents.map(parent => ({
-            value: parent.id, label: parent.title,
-          }))]} className="min-w-0 flex-1 max-w-[180px]" />
-
-        <button
-          type="button"
-          onClick={() => void handleCopyMarkdown()}
-          title="Копіювати Markdown"
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[#262d3d] bg-[#161b26] px-2.5 text-xs text-slate-300 transition-colors hover:border-indigo-500/50 hover:text-white"
-        >
-          {copiedFlag ? (
-            <>
-              <Check className="h-3.5 w-3.5 text-emerald-400" />
-              <span className="hidden text-emerald-400 sm:inline">Скопійовано</span>
-            </>
-          ) : (
-            <>
-              <Copy className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Копіювати</span>
-            </>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={onRequestDelete}
-          className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-rose-500"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Видалити карточку</span>
-        </button>
-
-        {saveAction && (
-          <button type="button" onClick={saveAction.onSave} disabled={!saveAction.dirty || saveAction.saving}
-            aria-label="Зберегти"
-            className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 text-xs font-semibold text-white transition-colors enabled:hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-[#161b26] disabled:text-slate-500">
-            <Save className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{saveAction.saving ? 'Збереження…' : 'Зберегти'}</span>
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={onClose}
-          title="Закрити"
-          aria-label="Закрити"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#262d3d] bg-[#161b26] text-slate-400 transition-colors hover:border-slate-500 hover:text-white"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-    </div>
+      {moving && createPortal(<Modal ariaLabel="Розташування нотатки" zIndexClass="z-[110]" onClose={() => setMoving(false)}>
+        <h2 className="mb-2 text-lg font-semibold text-white">Перемістити нотатку</h2>
+        <p className="mb-4 text-sm text-slate-400">Обери батьківську нотатку або головний рівень простору.</p>
+        <OptionPicker label="Розташування" value={card.parentId ?? ''} onChange={value => {
+          onChangeParent(value || null);
+          setMoving(false);
+        }} options={[{ value: '', label: 'Головний рівень' }, ...availableParents.map(parent => ({
+          value: parent.id, label: parent.title,
+        }))]} className="w-full" />
+        <button type="button" onClick={() => setMoving(false)} className="mt-4 rounded-lg px-3 py-2 text-sm text-slate-300">Закрити</button>
+      </Modal>, document.body)}
+    </header>
   );
 }

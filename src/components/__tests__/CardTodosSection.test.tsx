@@ -36,8 +36,10 @@ describe('CardTodosSection', () => {
     expect(onAddTodo).toHaveBeenCalledWith('Deploy app');
 
     await user.click(screen.getByText('Write tests'));
+    expect(screen.getByRole('dialog', { name: 'Деталі задачі' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Закрити' }));
+    await user.click(screen.getAllByRole('button', { name: 'Позначити виконаною' })[0]);
     expect(onToggleTodo).toHaveBeenCalledWith('t1');
-
     await user.click(screen.getAllByRole('button', { name: 'Видалити задачу' })[0]);
     expect(onDeleteTodo).toHaveBeenCalledWith('t1');
   });
@@ -66,12 +68,15 @@ describe('CardTodosSection', () => {
       />,
     );
 
+    await user.click(screen.getByText('Review PR'));
     const select = screen.getByLabelText('Виконавець задачі');
     await user.click(select);
     await user.click(screen.getByRole('option', { name: 'Alice' }));
     expect(onAssignTodo).toHaveBeenCalledWith('t1', 'u1');
 
-    await user.click(screen.getByRole('button', { name: 'Штовхнути користувача зараз' }));
+    await user.click(screen.getByRole('button', { name: 'Закрити' }));
+    await user.click(screen.getByRole('button', { name: 'Дії з задачею' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Надіслати push' }));
     expect(onNudgeTodo).toHaveBeenCalledWith({
       id: 't1',
       text: 'Review PR',

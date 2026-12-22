@@ -39,7 +39,7 @@ describe('clipboard utilities', () => {
   });
 
   it('strips markdown formatting for card preview', () => {
-    expect(stripMarkdownPreview('')).toBe('Порожня карточка');
+    expect(stripMarkdownPreview('')).toBe('Порожня нотатка');
     expect(stripMarkdownPreview('## Title\n[Link](https://example.com) ```js\ncode\n```')).toBe(
       'Title Link [код]',
     );

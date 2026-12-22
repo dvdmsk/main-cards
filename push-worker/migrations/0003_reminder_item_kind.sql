@@ -1,0 +1,1 @@
+ALTER TABLE reminders ADD COLUMN item_kind TEXT NOT NULL DEFAULT 'card';

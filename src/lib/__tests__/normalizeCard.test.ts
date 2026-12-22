@@ -18,7 +18,7 @@ describe('normalizeCard', () => {
     expect(card.workspaceId).toBe('ws-default');
     expect(card.parentId).toBeNull();
     expect(card.order).toBe(0);
-    expect(card.title).toBe('Нова карточка');
+    expect(card.title).toBe('Нова нотатка');
     expect(card.todos).toEqual([{ id: 't1', text: 'Task', isCompleted: false }]);
     expect(card.links).toEqual([]);
     expect(card.images).toEqual([]);

@@ -14,7 +14,7 @@ export function normalizeCard(data: Partial<CardItem>, id: string, defaultWorksp
     workspaceId: typeof data.workspaceId === 'string' && data.workspaceId ? data.workspaceId : defaultWorkspaceId,
     parentId: typeof data.parentId === 'string' && data.parentId ? data.parentId : null,
     order: typeof data.order === 'number' && Number.isFinite(data.order) ? data.order : 0,
-    title: typeof data.title === 'string' ? data.title : 'Нова карточка',
+    title: typeof data.title === 'string' ? data.title : 'Нова нотатка',
     contentMarkdown: typeof data.contentMarkdown === 'string' ? data.contentMarkdown : '',
     contentHtml: typeof data.contentHtml === 'string' ? data.contentHtml : '',
     todos: records<TodoItem>(data.todos),

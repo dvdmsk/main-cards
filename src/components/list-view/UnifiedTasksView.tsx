@@ -1,0 +1,208 @@
+import { useEffect, useState } from 'react';
+import { Bell, Plus, Trash2, UserRound, Zap } from 'lucide-react';
+import type { CardItem, WorkspaceMember } from '../../types/card';
+import type { StandaloneTask } from '../../hooks/useStandaloneTasks';
+import { setTaskCompletion, taskHistory } from '../../lib/taskHistory';
+import { canCompleteInOrder } from '../../lib/todoOrder';
+import { plainTaskText } from '../../lib/parseTaskList';
+import { OptionPicker } from '../ui/OptionPicker';
+import { Modal } from '../ui/Modal';
+import { ActionMenu } from '../ui/ActionMenu';
+import { ReminderDialog } from '../reminders/ReminderDialog';
+import { loadReminders, removeReminder } from '../../lib/reminders';
+
+interface Props {
+  cards: CardItem[];
+  tasks: StandaloneTask[];
+  members: WorkspaceMember[];
+  userId: string | null;
+  error: string;
+  onAdd: (text: string) => Promise<void>;
+  onSave: (task: StandaloneTask) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
+  onUpdateCard: (id: string, patch: Partial<CardItem>) => Promise<void>;
+  onOpenCard: (id: string) => void;
+  onPing: (card: CardItem, todoId: string) => void;
+  onPingStandalone: (task: StandaloneTask) => void;
+  onError: (message: string) => void;
+}
+
+export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, onSave, onDelete,
+  onUpdateCard, onOpenCard, onPing, onPingStandalone, onError }: Props) {
+  const [filter, setFilter] = useState<'all' | 'mine'>('all');
+  const [text, setText] = useState('');
+  const [history, setHistory] = useState(false);
+  const [assigning, setAssigning] = useState<{ id: string; cardId?: string } | null>(null);
+  const [deleting, setDeleting] = useState<{ id: string; cardId?: string } | null>(null);
+  const [reminder, setReminder] = useState<{ id: string; cardId: string; text: string; task: boolean; assigneeId?: string | null; dueAt?: number } | null>(null);
+  const [editing, setEditing] = useState<StandaloneTask | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get('task');
+    const task = tasks.find(item => item.id === id);
+    if (!task || url.searchParams.get('workspace') !== task.workspaceId) return;
+    setEditing(task);
+    url.searchParams.delete('task');
+    url.searchParams.delete('workspace');
+    window.history.replaceState(null, '', url);
+  }, [tasks]);
+  const rows = [
+    ...tasks.map(task => ({ ...task, card: null as CardItem | null })),
+    ...cards.flatMap(card => card.todos.map(todo => ({ ...todo, workspaceId: card.workspaceId, card }))),
+  ].filter(row => (history ? taskHistory(row).some(event => event.status === 'completed') : !row.isCompleted)
+    && (filter === 'all' || (userId && row.assigneeId === userId)))
+    .sort((a, b) => history ? (b.completedAt ?? '').localeCompare(a.completedAt ?? '') : 0);
+
+  async function openReminder(row: typeof rows[number]) {
+    const cardId = row.card?.id ?? row.id;
+    let dueAt: number | undefined;
+    if (userId && import.meta.env.VITE_PUSH_API_URL) {
+      try { dueAt = (await loadReminders(cardId))[row.card ? row.id : 'standalone']; }
+      catch { onError('Не вдалося перевірити наявне нагадування.'); }
+    }
+    setReminder({ id: row.id, cardId, text: row.text, task: !row.card, assigneeId: row.assigneeId, dueAt });
+  }
+
+  async function deleteTask() {
+    if (!deleting) return;
+    const { id, cardId } = deleting;
+    if (cardId) {
+      const card = cards.find(item => item.id === cardId);
+      if (!card) throw new Error('Нотатку не знайдено');
+      await onUpdateCard(cardId, { todos: card.todos.filter(todo => todo.id !== id) });
+    } else await onDelete(id);
+    if (userId && import.meta.env.VITE_PUSH_API_URL) {
+      try { await removeReminder(userId, cardId ?? id, cardId ? id : 'standalone'); }
+      catch { onError('Задачу видалено, але нагадування не вдалося скасувати.'); }
+    }
+    setDeleting(null);
+  }
+  async function run(action: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    try { await action(); } catch { onError('Не вдалося зберегти задачу.'); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="h-full overflow-y-auto px-3 py-4 md:px-8">
+      <div className="mx-auto max-w-3xl space-y-4">
+        <h1 className="text-xl font-semibold text-white">Задачі</h1>
+        <div className="flex gap-2">
+          {(['all', 'mine'] as const).map(value => <button key={value} type="button" onClick={() => setFilter(value)}
+            aria-pressed={filter === value} className={`rounded-lg px-3 py-2 text-sm ${filter === value ? 'bg-indigo-600 text-white' : 'bg-[#161b26] text-slate-400'}`}>
+            {value === 'all' ? 'Усі' : 'Мої'}
+          </button>)}
+        </div>
+        <div className="flex gap-1 rounded-xl border border-[#30384a] bg-[#10141d] p-1">
+          {([false, true] as const).map(value => <button key={String(value)} type="button" onClick={() => setHistory(value)}
+            aria-pressed={history === value} className={`flex-1 rounded-lg px-3 py-2 text-sm ${history === value ? 'bg-indigo-600 text-white' : 'text-slate-400'}`}>
+            {value ? 'Історія виконання' : 'Активні'}
+          </button>)}
+        </div>
+        {!history && <form className="flex gap-2" onSubmit={event => {
+          event.preventDefault();
+          if (text.trim()) void run(async () => { await onAdd(text); setText(''); });
+        }}>
+          <input value={text} onChange={event => setText(event.target.value)} placeholder="Нова задача"
+            aria-label="Нова задача" className="min-h-11 min-w-0 flex-1 rounded-xl border border-[#343d50] bg-[#161b26] px-3 text-base text-white outline-indigo-400" />
+          <button disabled={busy || !text.trim()} className="rounded-xl bg-indigo-600 px-3 text-white disabled:opacity-50" aria-label="Додати задачу"><Plus className="h-5 w-5" /></button>
+        </form>}
+        {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+        {!rows.length && <p className="text-sm text-slate-400">{history ? 'Історія поки порожня.' : 'Тут поки немає активних задач.'}</p>}
+        <div className="space-y-2">
+          {rows.map(row => <div key={(row.card?.id ?? 'standalone') + ':' + row.id}
+            className="flex min-w-0 items-center gap-2 rounded-xl border border-[#262d3d] bg-[#161b26] p-3">
+            {!history && <button type="button" disabled={busy || Boolean(row.card?.strictTaskOrder && !row.isCompleted && !canCompleteInOrder(row.card.todos, row.id))} aria-label="Виконати"
+              onClick={() => void run(async () => {
+                if (row.card) await onUpdateCard(row.card.id, { todos: row.card.todos.map(t => t.id === row.id ? setTaskCompletion(t, true, userId) : t) });
+                else await onSave(setTaskCompletion(tasks.find(t => t.id === row.id)!, true, userId));
+                if (userId && import.meta.env.VITE_PUSH_API_URL) {
+                  try { await removeReminder(userId, row.card?.id ?? row.id, row.card ? row.id : 'standalone'); }
+                  catch { onError('Задачу виконано, але нагадування не вдалося скасувати.'); }
+                }
+              })}
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-slate-500" />}
+            <div className="min-w-0 flex-1">
+              <button type="button" onClick={() => row.card ? onOpenCard(row.card.id) : setEditing(tasks.find(t => t.id === row.id) ?? null)}
+                className={`text-left text-sm text-slate-100 ${row.isCompleted ? 'line-through opacity-60' : ''}`}>{plainTaskText(row.text)}</button>
+              {row.card && <button type="button" onClick={() => onOpenCard(row.card!.id)} className="block text-xs text-indigo-300">{row.card.title}</button>}
+              {history && <details className="mt-1 text-xs text-slate-400">
+                <summary className="cursor-pointer">{row.isCompleted ? 'Виконано' : 'Знову активна'} · {row.completedAt ? new Date(row.completedAt).toLocaleString('uk-UA') : 'Дата невідома'}</summary>
+                <ul className="mt-1 space-y-1 pl-2">
+                  {taskHistory(row).slice().reverse().map((event, index) => <li key={index}>
+                    {event.status === 'completed' ? 'Виконано' : 'Відновлено'} · {event.at ? new Date(event.at).toLocaleString('uk-UA') : 'Дата невідома'}
+                    {event.by && ' · ' + (members.find(m => m.uid === event.by)?.displayName ?? 'Учасник')}
+                  </li>)}
+                </ul>
+              </details>}
+              {row.assigneeId && <p className="text-xs text-slate-400">{members.find(m => m.uid === row.assigneeId)?.displayName ?? 'Учасник'}</p>}
+            </div>
+            {history && row.isCompleted && <button type="button" disabled={busy} onClick={() => void run(async () => {
+              if (row.card) await onUpdateCard(row.card.id, { todos: row.card.todos.map(t => t.id === row.id ? setTaskCompletion(t, false, userId) : t) });
+              else await onSave(setTaskCompletion(tasks.find(t => t.id === row.id)!, false, userId));
+            })} className="rounded-lg bg-indigo-500/15 px-3 py-2 text-xs font-medium text-indigo-200">Відновити</button>}
+            <ActionMenu label="Дії з задачею" actions={[
+              { label: row.assigneeId ? 'Виконавець: ' + (members.find(m => m.uid === row.assigneeId)?.displayName ?? 'Учасник') : 'Призначити виконавця', icon: <UserRound className="h-5 w-5" />, onSelect: () => setAssigning({ id: row.id, cardId: row.card?.id }) },
+              ...(!row.isCompleted ? [
+                { label: 'Надіслати push', icon: <Zap className="h-5 w-5" />, onSelect: () => {
+                  if (!row.assigneeId) { setAssigning({ id: row.id, cardId: row.card?.id }); return; }
+                  if (row.card) onPing(row.card, row.id);
+                  else onPingStandalone(tasks.find(t => t.id === row.id)!);
+                } },
+                { label: 'Запланувати нагадування', icon: <Bell className="h-5 w-5" />, onSelect: () => void openReminder(row) },
+              ] : []),
+            ]}>{null}</ActionMenu>
+            <button type="button" aria-label="Видалити задачу" title="Видалити задачу"
+              onClick={() => setDeleting({ id: row.id, cardId: row.card?.id })}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/15 hover:text-rose-300"><Trash2 className="h-5 w-5" /></button>
+          </div>)}
+        </div>
+      </div>
+      {assigning && <Modal onClose={() => setAssigning(null)} ariaLabel="Призначити виконавця" zIndexClass="z-[110]">
+        <h2 className="mb-3 text-lg font-semibold text-white">Виконавець задачі</h2>
+        <OptionPicker label="Виконавець" className="w-full"
+          value={(assigning.cardId ? cards.find(c => c.id === assigning.cardId)?.todos.find(t => t.id === assigning.id) : tasks.find(t => t.id === assigning.id))?.assigneeId ?? ''}
+          options={[{ value: '', label: 'Без виконавця' }, ...members.map(m => ({ value: m.uid, label: m.displayName, avatar: m.photoURL, person: true }))]}
+          onChange={value => void run(async () => {
+            if (assigning.cardId) {
+              const card = cards.find(c => c.id === assigning.cardId);
+              if (!card) throw new Error('Нотатку не знайдено');
+              await onUpdateCard(card.id, { todos: card.todos.map(t => t.id === assigning.id ? { ...t, assigneeId: value || null } : t) });
+            } else {
+              const task = tasks.find(t => t.id === assigning.id);
+              if (!task) throw new Error('Задачу не знайдено');
+              await onSave({ ...task, assigneeId: value || null });
+            }
+            setAssigning(null);
+          })} />
+        <button type="button" onClick={() => setAssigning(null)} className="mt-4 rounded-lg px-3 py-2 text-sm text-slate-300">Закрити</button>
+      </Modal>}
+      {reminder && <ReminderDialog userId={userId} cardId={reminder.cardId} workspaceId={reminder.task ? tasks.find(t => t.id === reminder.id)?.workspaceId ?? '' : cards.find(c => c.id === reminder.cardId)?.workspaceId ?? ''}
+        todoId={reminder.task ? 'standalone' : reminder.id} text={reminder.text} dueAt={reminder.dueAt}
+        itemKind={reminder.task ? 'task' : 'card'} targetUid={reminder.assigneeId}
+        targetName={members.find(m => m.uid === reminder.assigneeId)?.displayName} onClose={() => setReminder(null)} />}
+      {deleting && <Modal onClose={() => setDeleting(null)} ariaLabel="Видалити задачу" zIndexClass="z-[110]">
+        <h2 className="text-lg font-semibold text-white">Видалити задачу?</h2>
+        <p className="mt-2 text-sm text-slate-400">Цю дію неможливо скасувати.</p>
+        <div className="mt-4 flex justify-end gap-3">
+          <button type="button" onClick={() => setDeleting(null)} className="text-sm text-slate-300">Скасувати</button>
+          <button type="button" disabled={busy} onClick={() => void run(deleteTask)} className="rounded-lg bg-rose-600 px-3 py-2 text-sm text-white">Видалити</button>
+        </div>
+      </Modal>}
+      {editing && <Modal onClose={() => setEditing(null)} ariaLabel="Деталі задачі" zIndexClass="z-[110]">
+        <form onSubmit={event => { event.preventDefault(); void run(async () => { await onSave(editing); setEditing(null); }); }}>
+          <h2 className="mb-3 text-lg font-semibold text-white">Деталі задачі</h2>
+          <input value={editing.text} onChange={event => setEditing({ ...editing, text: event.target.value })}
+            className="mb-3 w-full rounded-lg bg-[#0f131b] p-3 text-white" aria-label="Текст задачі" />
+          <OptionPicker label="Виконавець" value={editing.assigneeId ?? ''} onChange={value => setEditing({ ...editing, assigneeId: value || null })}
+            options={[{ value: '', label: 'Без виконавця' }, ...members.map(m => ({ value: m.uid, label: m.displayName, avatar: m.photoURL, person: true }))]} />
+          <div className="mt-4 flex justify-between gap-2">
+            <button type="button" onClick={() => { setDeleting({ id: editing.id }); setEditing(null); }} className="text-sm text-rose-400">Видалити</button>
+            <button disabled={busy || !editing.text.trim()} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white">Зберегти</button>
+          </div>
+        </form>
+      </Modal>}
+    </div>
+  );
+}

@@ -37,7 +37,7 @@ export function CardTreeNode({
   return (
     <div>
       <ActionMenu
-        label="Дії з карточкою"
+        label="Дії з нотаткою"
         onSurfaceClick={() => onSelectCard(card.id)}
         actions={[
           { label: 'Редагувати', icon: <Pencil className="h-4 w-4" />, onSelect: () => onSelectCard(card.id) },
@@ -99,7 +99,7 @@ export function CardTreeNode({
             e.stopPropagation();
             onAddCard(card.id);
           }}
-          title="Додати дочірню карточку"
+          title="Додати дочірню нотатку"
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-300 transition-colors hover:bg-indigo-600 hover:text-white"
         >
           <Plus className="h-5 w-5" />

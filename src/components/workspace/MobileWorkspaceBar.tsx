@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { FolderPlus, List, Network } from 'lucide-react';
+import { FolderPlus } from 'lucide-react';
 import { CreateWorkspaceModal } from './CreateWorkspaceModal';
-import type { MobileViewMode, Workspace } from '../../types/card';
+import type { Workspace } from '../../types/card';
 import { WorkspacePicker } from './WorkspacePicker';
 
 interface MobileWorkspaceBarProps {
@@ -9,13 +9,11 @@ interface MobileWorkspaceBarProps {
   currentUserId: string | null;
   onLeaveWorkspace: (id: string) => void;
   selectedWorkspaceId: string;
-  mobileView: MobileViewMode;
   onSelectWorkspace: (workspaceId: string) => void;
   onAddWorkspace: (name: string) => void;
   onRenameWorkspace: (workspaceId: string, name: string) => void;
   onDeleteWorkspace: (workspaceId: string) => void;
   onManageMembers: (workspaceId: string) => void;
-  onChangeMobileView: (mode: MobileViewMode) => void;
 }
 
 export function MobileWorkspaceBar({
@@ -23,13 +21,11 @@ export function MobileWorkspaceBar({
   currentUserId,
   onLeaveWorkspace,
   selectedWorkspaceId,
-  mobileView,
   onSelectWorkspace,
   onAddWorkspace,
   onRenameWorkspace,
   onDeleteWorkspace,
   onManageMembers,
-  onChangeMobileView,
 }: MobileWorkspaceBarProps) {
   const [creating, setCreating] = useState(false);
   return (
@@ -61,28 +57,7 @@ export function MobileWorkspaceBar({
         </button>
       </div>
 
-      <div className="inline-flex shrink-0 rounded-xl border border-[#262d3d] bg-[#161b26] p-0.5">
-        <button
-          type="button"
-          onClick={() => onChangeMobileView('list')}
-          className={`inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
-            mobileView === 'list' ? 'bg-indigo-600 text-white' : 'text-slate-400'
-          }`}
-        >
-          <List className="h-3.5 w-3.5" />
-          Список
-        </button>
-        <button
-          type="button"
-          onClick={() => onChangeMobileView('graph')}
-          className={`inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
-            mobileView === 'graph' ? 'bg-indigo-600 text-white' : 'text-slate-400'
-          }`}
-        >
-          <Network className="h-3.5 w-3.5" />
-          Граф
-        </button>
-      </div>
+
     </div>
     </>
   );

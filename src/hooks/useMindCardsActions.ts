@@ -119,9 +119,9 @@ export function useMindCardsActions({
       if (!child || child.parentId === parentId) return;
       try {
         await updateCard(childId, { parentId });
-        showToast('Карточки з’єднано');
+        showToast('Нотатки з’єднано');
       } catch {
-        showToast('Не вдалося з’єднати карточки');
+        showToast('Не вдалося з’єднати нотатки');
       }
     },
     [workspaceCards, updateCard, showToast],

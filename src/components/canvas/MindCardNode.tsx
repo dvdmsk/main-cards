@@ -32,7 +32,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
   return (
     <ActionMenu
       showButton={false}
-      label="Дії з карточкою"
+      label="Дії з нотаткою"
       actions={[
         { label: 'Редагувати', icon: <Pencil className="h-4 w-4" />, onSelect: () => onSelectCard(card.id) },
         { label: 'Додати дочірню', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddChild(card.id) },
@@ -110,8 +110,8 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
               e.stopPropagation();
               onAddChild(card.id);
             }}
-            title="Додати дочірню карточку"
-            aria-label="Додати дочірню карточку"
+            title="Додати дочірню нотатку"
+            aria-label="Додати дочірню нотатку"
             className="nodrag nopan flex h-7 w-7 items-center justify-center rounded-full border border-[#343d50] bg-[#1e2536] text-indigo-300 shadow-md transition-colors hover:border-indigo-400 hover:bg-indigo-600 hover:text-white"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -122,7 +122,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
             id="connect"
             position={Position.Right}
             style={{ position: 'static', transform: 'none' }}
-            title="Перетягни до верхнього краю іншої карточки"
+            title="Перетягни до верхнього краю іншої нотатки"
             className="nodrag nopan !flex !h-7 !w-7 !items-center !justify-center !rounded-full !border !border-[#343d50] !bg-[#1e2536] !text-indigo-300 !shadow-md transition-colors hover:!border-indigo-400 hover:!bg-indigo-600 hover:!text-white"
           >
             <Link2 className="pointer-events-none h-3.5 w-3.5" />

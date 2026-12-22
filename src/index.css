@@ -312,3 +312,91 @@ button[role="switch"]:disabled > span > span {
     height: 1.75rem;
   }
 }
+
+/* Quiet color accents for notes and task controls. */
+.note-surface {
+  border: 1px solid #303b50;
+  background: linear-gradient(115deg, #1a2231 0%, #161c28 65%, #192335 100%);
+}
+.note-surface:hover { border-color: #58649a; }
+.task-panel {
+  border: 1px solid #303b50;
+  background: linear-gradient(145deg, #171e2c, #121722 65%);
+}
+.accent-button {
+  background: linear-gradient(110deg, #5145db, #694be5 65%, #5255d7);
+  border: 1px solid #7970f0;
+}
+.accent-button:hover { background: linear-gradient(110deg, #6054eb, #785af0 65%, #6265e5); }
+.task-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .75rem;
+}
+.task-detail-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+  margin-top: 1rem;
+}
+.task-detail-actions > :last-child { grid-column: 1 / -1; }
+.task-action { min-height: 2.5rem; }
+.todo-main > button:last-child { overflow-wrap: anywhere; }
+@container (max-width: 620px) {
+  .todo-actions:empty { display: none; }
+}
+@media (max-width: 420px) {
+  .task-toolbar { flex-wrap: wrap; }
+  .task-toolbar > .flex.shrink-0 { margin-left: auto; }
+}
+
+.note-surface {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(115deg, #1a2231, #161c28 65%, #192335) padding-box,
+    linear-gradient(120deg, #3c4566, #303b50 55%, #354a60) border-box;
+  box-shadow: 0 2px 12px #080b151c;
+}
+.note-surface:hover {
+  border-color: #676caa;
+  box-shadow: 0 3px 16px #4944a521;
+}
+.todo-main > button:last-child {
+  text-align: left;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* Keep the checklist controls on one line at every panel width. */
+.todo-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .375rem;
+}
+.todo-main {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: .375rem;
+}
+.todo-main > button:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.todo-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: .125rem;
+  border: 0;
+  padding: 0;
+}
+.todo-main > button[aria-label="Перетягнути задачу"] {
+  width: 1.5rem;
+  height: 2rem;
+}

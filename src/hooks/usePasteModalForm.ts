@@ -5,7 +5,7 @@ import {
   type ParsedClipboard,
 } from '../lib/clipboard';
 import { createId } from '../lib/tree';
-import { imageReference, insertImageReference } from '../lib/inlineImages';
+import { imageReference, insertImageReference, rawImageOffset, updateVisibleImageText, visibleImageText } from '../lib/inlineImages';
 import type { CardImage } from '../types/card';
 
 interface UsePasteModalFormOptions {
@@ -51,7 +51,7 @@ export function usePasteModalForm({
     setTitle(clipboardPayload?.title ?? '');
     const initialImages = clipboardPayload?.images ?? [];
     const initialText = clipboardPayload?.contentMarkdown ?? '';
-    setMarkdown([initialText, ...initialImages.map(imageReference)].filter(Boolean).join('\n\n'));
+    setMarkdown(initialText + initialImages.map(imageReference).join(''));
     setHtml(clipboardPayload?.contentHtml ?? '');
     setImages(clipboardPayload?.images ?? []);
     setError('');
@@ -59,12 +59,17 @@ export function usePasteModalForm({
 
   const insertText = (text: string) => {
     const input = textRef.current;
-    const start = input?.selectionStart ?? markdown.length;
+    const visible = visibleImageText(markdown);
+    const start = input?.selectionStart ?? visible.length;
     const end = input?.selectionEnd ?? start;
-    setMarkdown(markdown.slice(0, start) + text + markdown.slice(end));
+    setMarkdown(previous => {
+      const from = rawImageOffset(previous, start);
+      const to = rawImageOffset(previous, end);
+      return previous.slice(0, from) + text + previous.slice(to);
+    });
     setHtml('');
     if (!title.trim()) setTitle(parsePastedPayload('', text).title);
-    input?.focus();
+    input?.focus({ preventScroll: true });
     requestAnimationFrame(() => input?.setSelectionRange(start + text.length, start + text.length));
   };
 
@@ -73,15 +78,15 @@ export function usePasteModalForm({
       const dataUrl = await compressImageToDataUrl(file);
       const image = { id: createId(), dataUrl, name: file.name };
       const input = textRef.current;
-      const start = input?.selectionStart ?? markdown.length;
+      const start = input?.selectionStart ?? visibleImageText(markdown).length;
       const end = input?.selectionEnd ?? start;
       setImages(previous => [...previous, image]);
-      setMarkdown(previous => insertImageReference(previous, image, start, end));
+      setMarkdown(previous => insertImageReference(previous, image, rawImageOffset(previous, start), rawImageOffset(previous, end)));
       setHtml('');
       if (!title.trim()) setTitle('Зображення');
       requestAnimationFrame(() => {
-        input?.focus();
-        input?.setSelectionRange(start + imageReference(image).length, start + imageReference(image).length);
+        input?.focus({ preventScroll: true });
+        input?.setSelectionRange(start + 1, start + 1);
       });
     } catch { setError('Не вдалося прочитати зображення.'); }
   };
@@ -116,14 +121,14 @@ export function usePasteModalForm({
       await onSave({
         workspaceId: clipboardMode ? workspaceId : defaultWorkspaceId,
         parentId: clipboardMode ? null : parentId || null,
-        title: title.trim() || parsePastedPayload('', markdown).title || 'Нова карточка',
+        title: title.trim() || parsePastedPayload('', markdown).title || 'Нова нотатка',
         contentMarkdown: markdown,
         contentHtml: html,
         images,
       });
       onClose();
     } catch {
-      setError('Не вдалося зберегти карточку. Спробуй ще раз.');
+      setError('Не вдалося зберегти нотатку. Спробуй ще раз.');
     } finally {
       setSaving(false);
     }
@@ -135,7 +140,7 @@ export function usePasteModalForm({
   };
 
   const updateMarkdown = (next: string) => {
-    setMarkdown(next);
+    setMarkdown(previous => updateVisibleImageText(previous, next));
     setHtml('');
   };
 
@@ -145,7 +150,8 @@ export function usePasteModalForm({
     parentId,
     title,
     setTitle,
-    markdown,
+    markdown: visibleImageText(markdown),
+    rawMarkdown: markdown,
     updateMarkdown,
     images,
     addImage,

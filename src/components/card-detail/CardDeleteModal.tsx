@@ -23,8 +23,8 @@ export function CardDeleteModal({
       <h3 className="text-sm font-semibold text-white">Видалити сторінку «{title}»?</h3>
       <p className="mt-1.5 text-xs text-slate-400">
         {childCount > 0
-          ? `У цієї сторінки є ${childCount} дочірніх карточок. Видалення всіх зв’язків також видалить усі дочірні карточки. Цю дію неможливо скасувати.`
-          : 'Карточку та її зв’язки буде видалено. Цю дію неможливо скасувати.'}
+          ? `У цієї сторінки є ${childCount} дочірніх нотаток. Видалення всіх зв’язків також видалить усі дочірні нотатки. Цю дію неможливо скасувати.`
+          : 'Нотатку та її зв’язки буде видалено. Цю дію неможливо скасувати.'}
       </p>
       <div className="mt-4 flex flex-col gap-2">
         {childCount > 0 ? (
@@ -34,7 +34,7 @@ export function CardDeleteModal({
               onClick={() => onDelete('subtree')}
               className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-500"
             >
-              Видалити карточку з усією гілкою
+              Видалити нотатку з усією гілкою
             </button>
             <button
               type="button"

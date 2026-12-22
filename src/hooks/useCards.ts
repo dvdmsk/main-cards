@@ -112,7 +112,7 @@ export function useCards(userId: string | null, workspaceIds: string[] = [], act
         workspaceId: partial.workspaceId,
         parentId: partial.parentId ?? null,
         order: siblings.length,
-        title: partial.title.trim() || 'Нова карточка',
+        title: partial.title.trim() || 'Нова нотатка',
         contentMarkdown: partial.contentMarkdown ?? '',
         contentHtml: partial.contentHtml ?? '',
         todos: [],

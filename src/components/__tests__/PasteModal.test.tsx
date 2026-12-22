@@ -50,9 +50,9 @@ describe('PasteModal', () => {
       />,
     );
 
-    await user.type(screen.getByPlaceholderText('Назва карточки'), 'New Idea');
+    await user.type(screen.getByPlaceholderText('Назва нотатки'), 'New Idea');
     await user.type(screen.getByLabelText('Текст'), 'Some notes');
-    await user.click(screen.getByRole('button', { name: 'Зберегти карточку' }));
+    await user.click(screen.getByRole('button', { name: 'Зберегти нотатку' }));
 
     expect(onSave).toHaveBeenCalledWith({
       workspaceId: 'w1',

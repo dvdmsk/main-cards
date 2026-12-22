@@ -99,6 +99,12 @@ export async function writeCloudWorkspace(db: Firestore, workspace: Workspace): 
 }
 
 export async function deleteCloudWorkspace(db: Firestore, workspaceId: string): Promise<void> {
+  const tasks = await getDocs(collection(db, 'workspaces', workspaceId, 'tasks'));
+  for (let i = 0; i < tasks.docs.length; i += 450) {
+    const batch = writeBatch(db);
+    tasks.docs.slice(i, i + 450).forEach(task => batch.delete(task.ref));
+    await batch.commit();
+  }
   await deleteDoc(doc(db, 'workspaces', workspaceId));
 }
 

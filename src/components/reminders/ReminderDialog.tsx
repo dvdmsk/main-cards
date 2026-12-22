@@ -17,6 +17,7 @@ interface ReminderDialogProps {
   dueAt?: number;
   targetUid?: string | null;
   targetName?: string;
+  itemKind?: 'card' | 'task';
   onClose: () => void;
 }
 
@@ -29,6 +30,7 @@ export function ReminderDialog({
   dueAt,
   targetUid,
   targetName,
+  itemKind = 'card',
   onClose,
 }: ReminderDialogProps) {
   const [date, setDate] = useState(() => {
@@ -47,7 +49,7 @@ export function ReminderDialog({
     unlockReminderSound();
     setBusy(true);
     try {
-      await saveReminder(userId, cardId, workspaceId, todoId, date.getTime(), text, targetUid);
+      await saveReminder(userId, cardId, workspaceId, todoId, date.getTime(), text, targetUid, itemKind);
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Не вдалося зберегти нагадування.');

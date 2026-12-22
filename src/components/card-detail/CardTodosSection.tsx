@@ -1,6 +1,6 @@
 import { ClearConfirmModal } from './ClearConfirmModal';
 import { useEffect, useRef, useState } from 'react';
-import { Bell, CheckSquare, Plus, Square, Trash2, X, Zap } from 'lucide-react';
+import { Bell, CheckSquare, Plus, Square, Trash2, UserRound, X, Zap } from 'lucide-react';
 import type { TaskStats, TodoItem, WorkspaceMember } from '../../types/card';
 import { parseTaskList, plainTaskText } from '../../lib/parseTaskList';
 import { PasteTextButton } from '../ui/PasteTextButton';
@@ -8,6 +8,7 @@ import { canCompleteInOrder, moveTodo } from '../../lib/todoOrder';
 import { useTodoDrag } from '../../hooks/useTodoDrag';
 import { TodoOrderHandle } from './TodoOrderHandle';
 import { OptionPicker } from '../ui/OptionPicker';
+import { Modal } from '../ui/Modal';
 import { ActionMenu } from '../ui/ActionMenu';
 import { TaskProgressBar } from '../ui/TaskProgressBar';
 
@@ -59,6 +60,8 @@ export function CardTodosSection({
   const [newTodoText, setNewTodoText] = useState('');
   const [showAddForm, setShowAddForm] = useState(() => todos.length === 0);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const detail = todos.find(todo => todo.id === detailId);
   const strict = strictOrder && !listMode;
   const [pasteHint, setPasteHint] = useState('');
   function importList(text: string, html = '') {
@@ -97,14 +100,51 @@ export function CardTodosSection({
   };
 
   return (
-    <section className="rounded-2xl border border-[#262d3d] bg-[#121620] p-4"
+    <section className="task-panel rounded-2xl p-3 sm:p-4"
       onPaste={event => {
         const text = event.clipboardData.getData('text/plain');
         const html = event.clipboardData.getData('text/html');
         if (importList(text, html)) event.preventDefault();
       }}>
+      {detail && <Modal onClose={() => setDetailId(null)} ariaLabel="Деталі задачі" zIndexClass="z-[110]"
+        panelClassName="max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-2xl border border-[#343d50] bg-[#161b26] p-4 shadow-2xl sm:p-5">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-medium text-slate-400">Деталі задачі</h3>
+          <button type="button" onClick={() => setDetailId(null)} aria-label="Закрити" title="Закрити"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-[#262d3d] hover:text-white">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <p className="my-4 whitespace-pre-wrap break-words text-base leading-relaxed text-slate-100">{plainTaskText(detail.text)}</p>
+        {members.length > 0 && onAssignTodo && <div className="mb-4">
+          <p className="mb-1.5 text-xs text-slate-400">Виконавець</p>
+          <OptionPicker label="Виконавець задачі" value={detail.assigneeId ?? ''}
+            onChange={value => onAssignTodo(detail.id, value || null)}
+            options={[{ value: '', label: 'Без виконавця' }, ...members.map(m => ({
+              value: m.uid, label: m.displayName, avatar: m.photoURL, person: true,
+            }))]} />
+        </div>}
+        <div className="flex items-center justify-end gap-2 border-t border-[#30384a] pt-3">
+          {!detail.isCompleted && onNudgeTodo && <button type="button" onClick={() => onNudgeTodo(detail)}
+            disabled={nudgingTodoId === detail.id} aria-label="Надіслати push" title="Надіслати push"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-amber-300 hover:bg-amber-500/15">
+            <Zap className="h-6 w-6" />
+          </button>}
+          {!detail.isCompleted && <button type="button" onClick={() => { setDetailId(null); onOpenReminder(detail.id); }}
+            aria-label={reminders[detail.id] ? 'Змінити нагадування' : 'Запланувати нагадування'}
+            title={reminders[detail.id] ? 'Змінити нагадування' : 'Запланувати нагадування'}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-indigo-300 hover:bg-indigo-500/15">
+            <Bell className="h-6 w-6" />
+          </button>}
+          <button type="button" onClick={() => { onDeleteTodo(detail.id); setDetailId(null); }}
+            aria-label="Видалити" title="Видалити задачу"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/15 hover:text-rose-300">
+            <Trash2 className="h-5 w-5" />
+          </button>
+        </div>
+      </Modal>}
       {confirmClear && <ClearConfirmModal title="Очистити задачі?"
-        description="Усі задачі цієї картки буде очищено в чернетці. Зміна застосовується після збереження."
+        description="Усі задачі цієї нотатки буде очищено в чернетці. Зміна застосовується після збереження."
         onCancel={() => setConfirmClear(false)} onConfirm={() => { onClearTodos?.(); setConfirmClear(false); }} />}
       <div className="mb-3 flex min-h-9 items-center justify-between gap-2">
         <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -117,6 +157,9 @@ export function CardTodosSection({
         </div>
       </div>
 
+      <details className="mb-3 text-xs text-slate-400">
+        <summary className="cursor-pointer">Налаштування списку</summary>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
       <div className="mb-3 flex flex-wrap items-center gap-2">
       {onListModeChange && (
         <div className="inline-flex h-10 shrink-0 items-center rounded-xl border border-[#343d50] bg-[#10141d] p-1">
@@ -142,6 +185,12 @@ export function CardTodosSection({
       )}
       </div>
 
+        </div>
+        {onClearTodos && todos.length > 0 && <button type="button" onClick={() => setConfirmClear(true)}
+          className="mt-2 inline-flex min-h-9 items-center gap-2 rounded-lg px-2 text-rose-300 hover:bg-rose-500/10">
+          <Trash2 className="h-4 w-4" /> Очистити задачі
+        </button>}
+      </details>
       <div className={listMode || !stats.total ? 'invisible' : ''} aria-hidden={listMode || !stats.total}>
         <TaskProgressBar percent={stats.percent} className="mb-3 h-1.5 w-full" />
       </div>
@@ -152,7 +201,7 @@ export function CardTodosSection({
         </p>
       )}
 
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      {((isShared && onAssignAll && todos.length > 0) || !showAddForm) && <div className="task-toolbar">
         {isShared && onAssignAll && todos.length > 0 ? (
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <OptionPicker label="Призначити всім елементам" value="__choose"
@@ -165,9 +214,9 @@ export function CardTodosSection({
         ) : <span />}
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <button
+          {!showAddForm && <button
             type="button"
-            onClick={() => setShowAddForm(v => !v)}
+            onClick={() => setShowAddForm(true)}
             aria-expanded={showAddForm}
             title={listMode ? 'Додати елемент' : 'Додати задачу'}
             aria-label={listMode ? 'Додати елемент' : 'Додати задачу'}
@@ -179,23 +228,13 @@ export function CardTodosSection({
           >
             <Plus className="h-4 w-4" />
             <span>{listMode ? 'Елемент' : 'Задача'}</span>
-          </button>
-          {onClearTodos && todos.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setConfirmClear(true)}
-              title="Очистити задачі"
-              aria-label="Очистити задачі"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-300 transition-colors hover:bg-rose-500/20"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          )}
+          </button>}
+
         </div>
-      </div>
+      </div>}
 
       {showAddForm && (
-        <form onSubmit={handleSubmit} className="animate-tab-in mb-3 flex gap-1.5">
+        <form onSubmit={handleSubmit} className="mb-3 flex min-w-0 items-center gap-2">
           <input
             type="text"
             autoFocus={todos.length > 0}
@@ -207,8 +246,8 @@ export function CardTodosSection({
           <button
             type="submit"
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white transition-colors hover:bg-indigo-500"
-            title="Зберегти задачу"
-            aria-label="Зберегти задачу"
+            title="Додати задачу"
+            aria-label="Додати задачу"
           >
             <Plus className="h-4 w-4" />
           </button>
@@ -233,7 +272,7 @@ export function CardTodosSection({
             {listMode ? (
               <>
                 <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center text-slate-500">•</span>
-                <span className="min-w-0 flex-1 text-slate-200">{plainTaskText(todo.text)}</span>
+                <button type="button" onClick={() => setDetailId(todo.id)} className="min-w-0 flex-1 text-left text-slate-200">{plainTaskText(todo.text)}</button>
               </>
             ) : (
             <>
@@ -251,84 +290,29 @@ export function CardTodosSection({
                 <Square className="h-4 w-4" />
               )}
             </button>
-            <span
-              onClick={() => {
-                if (!strict || todo.isCompleted || canCompleteInOrder(todos, todo.id)) onToggleTodo(todo.id);
-              }}
-              className={`min-w-0 flex-1 cursor-pointer select-none ${
+            <button type="button"
+              onClick={() => setDetailId(todo.id)}
+              title={plainTaskText(todo.text)}
+              className={`min-w-0 flex-1 cursor-pointer select-none text-left leading-relaxed ${
                 todo.isCompleted ? 'text-slate-500 line-through' : 'text-slate-200'
               }`}
             >
               {plainTaskText(todo.text)}
-            </span>
+            </button>
             </>
             )}
             </div>
             <div className="todo-actions">
-            {isShared && onAssignTodo && (
-              <OptionPicker label="Виконавець задачі" value={todo.assigneeId ?? ''}
-                onChange={value => onAssignTodo(todo.id, value || null)}
-                options={[{ value: '', label: 'Без виконавця' }, ...members.map(member => ({
-                  value: member.uid, label: member.displayName, avatar: member.photoURL, person: true,
-                }))]} className="max-w-[180px]" />
-            )}
-            <div className="todo-desktop-actions">
-            {!todo.isCompleted && isShared && onNudgeTodo && (
-              <button
-                type="button"
-                disabled={nudgingTodoId === todo.id}
-                title="Штовхнути користувача зараз"
-                aria-label="Штовхнути користувача зараз"
-                onClick={() => onNudgeTodo(todo)}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300 transition-colors hover:bg-amber-500/20 disabled:opacity-40"
-              >
-                <Zap className="h-5 w-5" />
+              <ActionMenu label="Дії з задачею" actions={[
+                ...(onAssignTodo && members.length > 0 ? [{ label: todo.assigneeId ? 'Виконавець: ' + (members.find(m => m.uid === todo.assigneeId)?.displayName ?? 'Учасник') : 'Призначити виконавця', icon: <UserRound className="h-5 w-5" />, onSelect: () => setDetailId(todo.id) }] : []),
+                ...(!todo.isCompleted && onNudgeTodo ? [{ label: 'Надіслати push', icon: <Zap className="h-5 w-5" />, disabled: nudgingTodoId === todo.id, onSelect: () => onNudgeTodo(todo) }] : []),
+                ...(!todo.isCompleted ? [{ label: reminders[todo.id] ? 'Змінити нагадування' : 'Запланувати нагадування', icon: <Bell className="h-5 w-5" />, onSelect: () => onOpenReminder(todo.id) }] : []),
+                ...(listMode && !onAssignTodo ? [{ label: 'Деталі', icon: <Square className="h-5 w-5" />, onSelect: () => setDetailId(todo.id) }] : []),
+              ]}>{null}</ActionMenu>
+              <button type="button" aria-label="Видалити задачу" title="Видалити задачу" onClick={() => onDeleteTodo(todo.id)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/15 hover:text-rose-300">
+                <Trash2 className="h-5 w-5" />
               </button>
-            )}
-            {!todo.isCompleted && (
-              <button
-                type="button"
-                title="Запланувати нагадування"
-                aria-label="Запланувати нагадування"
-                onClick={() => onOpenReminder(todo.id)}
-                className={
-                  'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ' + (reminders[todo.id] ? 'bg-amber-500/10 text-amber-400' : 'text-slate-400 hover:bg-[#262d3d] hover:text-indigo-300')
-                }
-              >
-                <Bell className="h-5 w-5" />
-              </button>
-            )}
-            {reminders[todo.id] && !todo.isCompleted && (
-              <button type="button" onClick={() => onOpenReminder(todo.id)}
-                className="text-xs text-amber-300">
-                {new Date(reminders[todo.id]).toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' })}
-              </button>
-            )}
-            <button
-              type="button"
-              aria-label="Видалити задачу"
-              onClick={() => onDeleteTodo(todo.id)}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-rose-500/10 hover:text-rose-400"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-            </div>
-            <div className="todo-mobile-menu">
-              <ActionMenu label="Дії із задачею" actions={[
-                ...(!todo.isCompleted && isShared && onNudgeTodo ? [{
-                  label: 'Надіслати нагадування учаснику', icon: <Zap className="h-4 w-4" />,
-                  disabled: nudgingTodoId === todo.id, onSelect: () => onNudgeTodo(todo),
-                }] : []),
-                ...(!todo.isCompleted ? [{
-                  label: 'Запланувати нагадування', icon: <Bell className="h-4 w-4" />,
-                  onSelect: () => onOpenReminder(todo.id),
-                }] : []),
-                { label: 'Видалити задачу', icon: <X className="h-4 w-4" />, danger: true,
-                  onSelect: () => onDeleteTodo(todo.id) },
-              ]}>
-                <span className="sr-only">Дії із задачею</span>
-              </ActionMenu>
-            </div>
             </div>
           </div>
         ))}

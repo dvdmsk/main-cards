@@ -20,3 +20,16 @@ test('only shared workspace members can notify about an existing card', async ()
   assert.equal(await canNotifyMember(request, env, 'alice', 'bob', 'space', 'card', documents(['bob'])), false);
   assert.equal(await canNotifyMember(request, env, 'alice', 'bob', 'space', 'card', documents(['alice', 'bob'], false)), false);
 });
+
+test('standalone task notifications require an existing task and shared membership', async () => {
+  const fetchDoc = async (url) => {
+    if (url.endsWith('/tasks/task')) return { ok: true };
+    if (url.includes('/tasks/')) return { ok: false };
+    return { ok: true, json: async () => ({ fields: { memberIds: { arrayValue: {
+      values: [{ stringValue: 'alice' }, { stringValue: 'bob' }]
+    } } } }) };
+  };
+  assert.equal(await canNotifyMember(request, env, 'alice', 'bob', 'space', 'task', fetchDoc, 'tasks'), true);
+  assert.equal(await canNotifyMember(request, env, 'alice', 'bob', 'space', 'missing', fetchDoc, 'tasks'), false);
+  assert.equal(await canNotifyMember(request, env, 'alice', 'eve', 'space', 'task', fetchDoc, 'tasks'), false);
+});

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, CheckSquare, FileText, Paperclip, Plus } from 'lucide-react';
+import { CheckCircle2, Paperclip } from 'lucide-react';
 import { useCardReminders } from '../../hooks/useCardReminders';
 import { formatTimestamp } from '../../lib/clipboard';
 import { removeImageReferences } from '../../lib/inlineImages';
+import { setTaskCompletion } from '../../lib/taskHistory';
 import { sendNudge } from '../../lib/reminders';
 import {
   computeCardStats,
@@ -54,16 +55,8 @@ export function CardDetailPanel({
 }: CardDetailPanelProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [nudgingTodoId, setNudgingTodoId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'content' | 'todos' | 'attachments'>('content');
-  const [tabDirection, setTabDirection] = useState<'left' | 'right'>('right');
-  const TAB_ORDER = ['content', 'todos', 'attachments'] as const;
-
-  const selectTab = (next: 'content' | 'todos' | 'attachments') => {
-    if (next === activeTab) return;
-    setTabDirection(TAB_ORDER.indexOf(next) > TAB_ORDER.indexOf(activeTab) ? 'right' : 'left');
-    setActiveTab(next);
-  };
-  useEffect(() => { setActiveTab('content'); }, [card.id]);
+  const [showAttachments, setShowAttachments] = useState(false);
+  useEffect(() => { setShowAttachments(false); }, [card.id]);
 
   const {
     reminders,
@@ -105,7 +98,7 @@ export function CardDetailPanel({
       return;
     }
     const otherMembers = workspaceMembers.filter((m) => m.uid !== userId);
-    const targetUid = todo.assigneeId ?? (otherMembers.length === 1 ? otherMembers[0].uid : null);
+    const targetUid = todo.assigneeId ?? (otherMembers.length === 1 ? otherMembers[0].uid : otherMembers.length === 0 ? userId : null);
     if (!targetUid) {
       onToast?.('Обери виконавця задачі, щоб штовхнути.');
       return;
@@ -176,34 +169,15 @@ export function CardDetailPanel({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262d3d] pb-3">
-              <div role="tablist" aria-label="Розділи картки" className="flex flex-wrap gap-1.5">
-                {([
-                  { id: 'content', label: 'Вміст', icon: FileText },
-                  { id: 'todos', label: card.taskListMode === 'list' ? 'Список' : 'Задачі', icon: CheckSquare },
-                  { id: 'attachments', label: 'Вкладення', icon: Paperclip },
-                ] as const).map(({ id, label, icon: Icon }) => (
-                  <button key={id} type="button" role="tab" aria-selected={activeTab === id}
-                    onClick={() => selectTab(id)}
-                    className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors ${activeTab === id
-                      ? 'border-indigo-500/60 bg-indigo-600/20 text-indigo-200'
-                      : 'border-[#262d3d] bg-[#121620] text-slate-400 hover:text-white'}`}>
-                    <Icon className="h-4 w-4" /> {label}
-                    {id === 'todos' && stats.total > 0 && <span className="text-xs">{stats.completed}/{stats.total}</span>}
-                    {id === 'attachments' && card.links.length + card.images.length > 0 &&
-                      <span className="text-xs">{card.links.length + card.images.length}</span>}
-                  </button>
-                ))}
-              </div>
-              <button type="button" onClick={() => onAddChild(card.id)}
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-500">
-                <Plus className="h-4 w-4" /> Додати підсторінку
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setShowAttachments(v => !v)}
+                className="inline-flex items-center gap-2 rounded-lg border border-[#262d3d] px-3 py-2 text-xs text-slate-300">
+                <Paperclip className="h-4 w-4" /> {showAttachments ? 'Сховати вкладення' : 'Вкладення'}
               </button>
+              <button type="button" onClick={() => onAddChild(card.id)}
+                className="rounded-lg border border-[#262d3d] px-3 py-2 text-xs text-slate-300">Додати підсторінку</button>
             </div>
-
-            <div className="overflow-x-hidden">
-            {activeTab === 'content' && (
-              <div key="tab-content" className={`${tabDirection === 'right' ? 'animate-slide-from-right' : 'animate-slide-from-left'} space-y-5`}>
+            <div className="space-y-5">
                 <CardContentSection
                   key={card.id}
                   contentMarkdown={card.contentMarkdown}
@@ -215,11 +189,7 @@ export function CardDetailPanel({
                 {childCards.length > 0 && (
                   <CardChildrenSection childCards={childCards} workspaceCards={workspaceCards} onSelectCard={onSelectCard} />
                 )}
-              </div>
-            )}
-
-              {activeTab === 'todos' && (
-                <div key="tab-todos" className={tabDirection === 'right' ? 'animate-slide-from-right' : 'animate-slide-from-left'}>
+                  <div>
                 <CardTodosSection
                   key={card.id}
                   listMode={card.taskListMode === 'list'}
@@ -248,7 +218,7 @@ export function CardDetailPanel({
                   onToggleTodo={(todoId) => {
                     onUpdate(card.id, {
                       todos: card.todos.map((t) =>
-                        t.id === todoId ? { ...t, isCompleted: !t.isCompleted } : t,
+                        t.id === todoId ? setTaskCompletion(t, !t.isCompleted, userId) : t,
                       ),
                     });
                   }}
@@ -268,10 +238,8 @@ export function CardDetailPanel({
                   onOpenReminder={setReminderTodoId}
                 />
                 </div>
-              )}
-
-              {activeTab === 'attachments' && (
-              <div key="tab-attachments" className={`${tabDirection === 'right' ? 'animate-slide-from-right' : 'animate-slide-from-left'} space-y-3`}>
+              {showAttachments && (
+              <div className="space-y-3">
                 <CardLinksSection
                   links={card.links}
                   onAddLink={(url, label) =>

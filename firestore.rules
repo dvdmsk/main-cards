@@ -59,6 +59,10 @@ service cloud.firestore {
         isValidInviteJoin(workspaceId)
       );
 
+      match /tasks/{taskId} {
+        allow read, write: if isWorkspaceMember(workspaceId);
+      }
+
       match /cards/{cardId} {
         allow read, write: if isWorkspaceMember(workspaceId);
       }

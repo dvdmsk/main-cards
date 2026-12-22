@@ -65,7 +65,7 @@ function CardDraftSession(props: CardDetailModalProps) {
         const removed = card.todos.filter(todo => !remaining.has(todo.id) ||
           (!todo.isCompleted && remaining.get(todo.id)?.isCompleted));
         void Promise.all(removed.map(todo => removeReminder(userId, card.id, todo.id)))
-          .catch(() => onToast?.('Картку збережено. Не вдалося скасувати одне з нагадувань.'));
+          .catch(() => onToast?.('Нотатку збережено. Не вдалося скасувати одне з нагадувань.'));
       }
       setPatch({});
       onToast?.('Зміни збережено');
@@ -84,12 +84,13 @@ function CardDraftSession(props: CardDetailModalProps) {
   return (
     <div className="animate-backdrop-in fixed inset-0 z-40 flex items-center justify-center bg-black/60 sm:p-5"
       onKeyDown={event => {
+        if (!event.currentTarget.contains(event.target as Node)) return;
         if (event.key === 'Escape' && !blockEscapeClose && !event.defaultPrevented) {
           event.preventDefault(); guard(onClose);
         }
       }}
       onClick={event => { if (event.target === event.currentTarget) guard(onClose); }}>
-      <div role="dialog" aria-modal="true" aria-label="Редагування карточки" inert={saving}
+      <div role="dialog" aria-modal="true" aria-label="Редагування нотатки" inert={saving}
         className="animate-modal-in flex h-full w-full flex-col overflow-hidden bg-[#0d1017] shadow-2xl sm:h-[min(90vh,900px)] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-[#262d3d]">
         <div className={`min-h-0 flex-1 ${saving ? 'pointer-events-none opacity-80' : ''}`}>
           <CardDetailPanel key={revision} {...props} card={draft} onUpdate={update}
@@ -104,7 +105,7 @@ function CardDraftSession(props: CardDetailModalProps) {
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[#262d3d] bg-[#121620] px-4 py-3">
             {error && <p role="alert" className="mr-auto text-xs text-rose-300">{error}</p>}
             <span className="mr-auto text-xs text-slate-400">
-              {dirty ? 'Є незбережені зміни' : 'Усі зміни збережено'}
+              {dirty ? 'Зміни збережуться при виході' : 'Усі зміни збережено'}
             </span>
             {dirty && (
               <button type="button" disabled={saving}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { compressImageToDataUrl } from '../lib/clipboard';
-import { insertImageReference, imageReference } from '../lib/inlineImages';
+import { insertImageReference, imageReference, rawImageOffset, updateVisibleImageText, visibleImageText } from '../lib/inlineImages';
 import { createId } from '../lib/tree';
 import type { CardImage } from '../types/card';
 
@@ -58,13 +58,18 @@ export function useCardContentEditor({ contentMarkdown, images, onSaveMarkdown, 
     if (!input) return;
     requestAnimationFrame(() => {
       input.focus();
-      input.setSelectionRange(position, position);
+      const visiblePosition = visibleImageText(latest.current.slice(0, position)).length;
+      input.setSelectionRange(visiblePosition, visiblePosition);
     });
   }
 
   function selection() {
     const input = contentRef.current;
-    return { start: input?.selectionStart ?? latest.current.length, end: input?.selectionEnd ?? latest.current.length };
+    const raw = latest.current;
+    return {
+      start: input ? rawImageOffset(raw, input.selectionStart) : raw.length,
+      end: input ? rawImageOffset(raw, input.selectionEnd) : raw.length,
+    };
   }
 
   function insertText(text: string) {
@@ -106,6 +111,12 @@ export function useCardContentEditor({ contentMarkdown, images, onSaveMarkdown, 
   return {
     isEditing, setIsEditing, draft, changeDraft, contentRef, imageError,
     save, toggleEditing, insertText, insertImage, insertFile,
+    visibleDraft: visibleImageText(draft),
+    changeVisibleDraft: (next: string) => {
+      const raw = updateVisibleImageText(latest.current, next);
+      changeDraft(raw);
+      return raw;
+    },
     focusEditor: () => {
       setIsEditing(true);
       requestAnimationFrame(() => contentRef.current?.focus());

@@ -136,7 +136,7 @@ function CanvasGraphInner({
         className="h-full w-full"
         label="Дії з полотном"
         actions={[
-          { label: 'Додати карточку', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddChild(null) },
+          { label: 'Додати нотатку', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddChild(null) },
           { label: 'Вирівняти', icon: <LayoutGrid className="h-4 w-4" />, onSelect: handleAutoLayout },
         ]}
       >

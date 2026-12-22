@@ -44,16 +44,16 @@ async function body(request) {
 }
 
 // Cross-user notifications must be authorized against the shared workspace.
-export async function canNotifyMember(request, env, uid, targetUid, workspaceId, cardId, fetchDoc = fetch) {
+export async function canNotifyMember(request, env, uid, targetUid, workspaceId, cardId, fetchDoc = fetch, kind = 'cards') {
   const token = request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1];
-  if (!token || !idPattern.test(workspaceId) || !idPattern.test(cardId)) return false;
+  if (!['cards', 'tasks'].includes(kind) || !token || !idPattern.test(workspaceId) || !idPattern.test(cardId)) return false;
   const base = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(env.FIREBASE_PROJECT_ID) +
     '/databases/(default)/documents/workspaces/' + encodeURIComponent(workspaceId);
   const options = { headers: { Authorization: 'Bearer ' + token }, redirect: 'manual' };
   try {
     const [workspace, card] = await Promise.all([
       fetchDoc(base, options),
-      fetchDoc(base + '/cards/' + encodeURIComponent(cardId), options),
+      fetchDoc(base + '/' + kind + '/' + encodeURIComponent(cardId), options),
     ]);
     if (!workspace.ok || !card.ok) return false;
     const data = await workspace.json();
@@ -102,11 +102,12 @@ async function handle(request, env) {
     if (path[0] === 'nudge' && path.length === 1 && request.method === 'POST') {
       const authenticatedAt = Date.now();
       const data = await body(request);
-      if (!idPattern.test(data.targetUid ?? '') || !idPattern.test(data.cardId ?? '') ||
+      const itemId = data.taskId ?? data.cardId;
+      if (!idPattern.test(data.targetUid ?? '') || !idPattern.test(itemId ?? '') ||
           !idPattern.test(data.workspaceId ?? '') || typeof data.text !== 'string' || !data.text.trim()) {
         return reply({ error: 'Invalid nudge' }, 400);
       }
-      if (!await canNotifyMember(request, env, uid, data.targetUid, data.workspaceId, data.cardId)) return reply({ error: 'Forbidden' }, 403);
+      if (!await canNotifyMember(request, env, uid, data.targetUid, data.workspaceId, itemId, fetch, data.taskId ? 'tasks' : 'cards')) return reply({ error: 'Forbidden' }, 403);
       const authorizedAt = Date.now();
       const subs = await env.DB.prepare('SELECT id,subscription FROM subscriptions WHERE uid=?')
         .bind(data.targetUid).all();
@@ -123,9 +124,9 @@ async function handle(request, env) {
             data: JSON.stringify({
               type: 'mindcards-reminder',
               text: nudgeText,
-              cardId: data.cardId,
+              ...(data.taskId ? { taskId: data.taskId } : { cardId: data.cardId }),
               workspaceId: data.workspaceId,
-              tag: `nudge_${data.cardId}_${Date.now()}`,
+              tag: `nudge_${itemId}_${Date.now()}`,
             }),
             options: { ttl: 3600, urgency: 'high' },
           }, subscription, {
@@ -165,10 +166,11 @@ async function handle(request, env) {
         if (!idPattern.test(data.workspaceId ?? '') || typeof data.text !== 'string' ||
             !data.text.trim() || data.text.length > 500 || !Number.isSafeInteger(data.dueAt) ||
             data.dueAt <= Date.now()) return reply({ error: 'Invalid reminder' }, 400);
+        const itemKind = data.itemKind === 'task' ? 'task' : 'card';
         const targetUid = data.targetUid && idPattern.test(data.targetUid) ? data.targetUid : uid;
-        if (targetUid !== uid && !await canNotifyMember(request, env, uid, targetUid, data.workspaceId, cardId)) return reply({ error: 'Forbidden' }, 403);
-        await env.DB.prepare('INSERT OR REPLACE INTO reminders (uid,card_id,todo_id,workspace_id,text,due_at,created_by) VALUES (?,?,?,?,?,?,?)')
-          .bind(targetUid, cardId, todoId, data.workspaceId, data.text.trim(), data.dueAt, uid).run();
+        if ((targetUid !== uid || itemKind === 'task') && !await canNotifyMember(request, env, uid, targetUid, data.workspaceId, cardId, fetch, itemKind === 'task' ? 'tasks' : 'cards')) return reply({ error: 'Forbidden' }, 403);
+        await env.DB.prepare('INSERT OR REPLACE INTO reminders (uid,card_id,todo_id,workspace_id,text,due_at,created_by,item_kind) VALUES (?,?,?,?,?,?,?,?)')
+          .bind(targetUid, cardId, todoId, data.workspaceId, data.text.trim(), data.dueAt, uid, itemKind).run();
         return reply({ ok: true });
       }
       if (request.method === 'DELETE') {
@@ -206,7 +208,7 @@ export async function deliver(env, send = (...args) => fetch(...args)) {
           const subscription = JSON.parse(sub.subscription);
           if (!allowedEndpoint(subscription.endpoint)) continue;
           const payload = await buildPushPayload({
-            data: JSON.stringify({ type: 'mindcards-reminder', text: claimed.text, cardId: row.card_id,
+            data: JSON.stringify({ type: 'mindcards-reminder', text: claimed.text, ...(claimed.item_kind === 'task' ? { taskId: row.card_id } : { cardId: row.card_id }),
               workspaceId: claimed.workspace_id, tag: row.card_id + '_' + row.todo_id }),
             options: { ttl: 3600, urgency: 'high' },
           }, subscription, { subject: env.VAPID_SUBJECT, publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY });

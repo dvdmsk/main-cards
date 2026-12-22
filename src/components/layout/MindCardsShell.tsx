@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { useCards } from '../../hooks/useCards';
 import { useClipboardPaste } from '../../hooks/useClipboardPaste';
@@ -9,12 +9,15 @@ import { useToast } from '../../hooks/useToast';
 import { useWorkspaceInvite } from '../../hooks/useWorkspaceInvite';
 import { useWorkspaceSession } from '../../hooks/useWorkspaceSession';
 import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../../hooks/useWorkspaces';
-import { registerPush, unlockReminderSound } from '../../lib/reminders';
+import { registerPush, sendNudge, sendTaskNudge, unlockReminderSound } from '../../lib/reminders';
 import { computeBranchStats } from '../../lib/tree';
 import type { WorkspaceMember } from '../../types/card';
 import { AssetLoadBoundary } from './AssetLoadBoundary';
 import { CardDetailModal } from '../card-detail/CardDetailModal';
 import { MobileListView } from '../list-view/MobileListView';
+import { TaskAnalytics } from '../list-view/TaskAnalytics';
+import { UnifiedTasksView } from '../list-view/UnifiedTasksView';
+import { useStandaloneTasks } from '../../hooks/useStandaloneTasks';
 import { DeleteConfirmModal } from '../modals/DeleteConfirmModal';
 import { Modal } from '../ui/Modal';
 import { PasteModal } from '../paste/PasteModal';
@@ -24,6 +27,7 @@ import { MobileWorkspaceBar } from '../workspace/MobileWorkspaceBar';
 import { RenameWorkspaceModal } from '../workspace/RenameWorkspaceModal';
 import { WorkspaceMembersModal } from '../workspace/WorkspaceMembersModal';
 import { TopBar } from './TopBar';
+import { Network } from 'lucide-react';
 
 const CanvasGraph = lazy(() => import('../canvas/CanvasGraph').then(module => ({ default: module.CanvasGraph })));
 
@@ -43,9 +47,12 @@ export function MindCardsShell({
   const isDesktop = useIsDesktop();
   const { toast, showToast } = useToast();
   const session = useWorkspaceSession();
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [membersWorkspaceId, setMembersWorkspaceId] = useState<string | null>(null);
   const [leaveWorkspaceId, setLeaveWorkspaceId] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [view, setView] = useState<'cards' | 'tasks' | 'graph'>(() => new URL(window.location.href).searchParams.has('task') ? 'tasks' : 'cards');
+  const [previousView, setPreviousView] = useState<'cards' | 'tasks'>('cards');
 
   const currentMember = useMemo<WorkspaceMember | null>(
     () =>
@@ -107,8 +114,17 @@ export function MindCardsShell({
     [workspaces, session.activeWorkspaceId],
   );
 
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const workspace = url.searchParams.get('workspace');
+    if (url.searchParams.has('task') && workspace && workspaces.some(w => w.id === workspace) && session.activeWorkspaceId !== workspace) {
+      session.selectWorkspace(workspace);
+    }
+  }, [workspaces, session.activeWorkspaceId, session.selectWorkspace]);
+
   const currentWorkspaceId = resolvedWorkspace?.id ?? DEFAULT_WORKSPACE_ID;
   const currentWorkspaceName = resolvedWorkspace?.name ?? 'Основний розділ';
+  const standalone = useStandaloneTasks(resolvedWorkspace?.id, user?.uid ?? null, view === 'tasks' || analyticsOpen);
   const currentWorkspaceMembers = useMemo(
     () => (resolvedWorkspace ? Object.values(resolvedWorkspace.members) : []),
     [resolvedWorkspace],
@@ -179,6 +195,13 @@ export function MindCardsShell({
         onSearchChange={session.setSearchQuery}
         onToggleSidebar={session.toggleSidebar}
         onOpenPaste={clipboard.handleOpenPaste}
+        onHome={() => {
+          setView('cards');
+          session.setMobileParentId(null);
+          session.setSelectedCardId(null);
+          session.setSearchQuery('');
+        }}
+        onOpenAnalytics={() => setAnalyticsOpen(true)}
         onEnableNotifications={() => {
           if (!user) return;
           unlockReminderSound();
@@ -253,16 +276,16 @@ export function MindCardsShell({
           currentUserId={user?.uid ?? null}
           onLeaveWorkspace={setLeaveWorkspaceId}
           selectedWorkspaceId={currentWorkspaceId}
-          mobileView={session.mobileView}
           onSelectWorkspace={session.selectWorkspace}
           onAddWorkspace={actions.handleAddWorkspace}
           onRenameWorkspace={actions.requestRenameWorkspace}
           onDeleteWorkspace={(id) => actions.setDeleteTarget({ kind: 'workspace', id })}
           onManageMembers={setMembersWorkspaceId}
-          onChangeMobileView={session.setMobileView}
         />
       )}
 
+      {analyticsOpen && <TaskAnalytics cards={workspaceCards} tasks={standalone.tasks} userId={user?.uid ?? null}
+        workspaceName={currentWorkspaceName} error={standalone.error} onClose={() => setAnalyticsOpen(false)} />}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {session.sidebarOpen && isDesktop && (
           <div className="hidden h-full md:flex">
@@ -288,11 +311,50 @@ export function MindCardsShell({
         )}
 
         <main className="relative h-full min-w-0 flex-1 overflow-hidden">
-          {cardsLoading || workspacesLoading ? (
+          <div className="flex h-full min-h-0 flex-col">
+          <div className="flex shrink-0 items-center gap-1.5 border-b border-[#262d3d] px-3 py-2">
+            {(['cards', 'tasks'] as const).map(item => (
+              <button key={item} type="button" onClick={() => setView(item)} aria-pressed={view === item}
+                className={`rounded-lg px-3 py-2 text-sm ${view === item ? 'bg-indigo-600 text-white' : 'bg-[#161b26] text-slate-400'}`}>
+                {item === 'cards' ? 'Нотатки' : 'Задачі'}
+              </button>
+            ))}
+            <button type="button" aria-label={view === 'graph' ? 'Вийти з графа' : 'Показати граф'}
+              title={view === 'graph' ? 'Вийти з графа' : 'Показати граф'} aria-pressed={view === 'graph'}
+              onClick={() => {
+                if (view === 'graph') setView(previousView);
+                else { setPreviousView(view); setView('graph'); }
+              }}
+              className={`ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${view === 'graph' ? 'bg-indigo-600 text-white' : 'bg-[#161b26] text-slate-400 hover:text-white'}`}>
+              <Network className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1">
+          {view === 'tasks' ? (
+            <div className="h-full">
+              <UnifiedTasksView key={currentWorkspaceId} cards={workspaceCards} tasks={standalone.tasks}
+                members={currentWorkspaceMembers} userId={user?.uid ?? null} error={standalone.error}
+                onAdd={standalone.add} onSave={standalone.save} onDelete={standalone.remove}
+                onUpdateCard={updateCard} onOpenCard={session.setSelectedCardId} onError={showToast}
+                onPingStandalone={task => {
+                  if (!user || !task.assigneeId) return;
+                  void sendTaskNudge(user.uid, task.assigneeId, task.id, task.workspaceId, task.text)
+                    .then(result => showToast(result.ok ? 'Пінг надіслано' : 'Не вдалося доставити пінг'))
+                    .catch(() => showToast('Не вдалося надіслати пінг'));
+                }}
+                onPing={(card, id) => {
+                  const todo = card.todos.find(t => t.id === id);
+                  if (!user || !todo?.assigneeId) return;
+                  void sendNudge(user.uid, todo.assigneeId, card.id, card.workspaceId, todo.text, currentMember?.displayName ?? 'Учасник')
+                    .then(result => showToast(result.ok ? 'Пінг надіслано' : 'Не вдалося доставити пінг'))
+                    .catch(() => showToast('Не вдалося надіслати пінг'));
+                }} />
+            </div>
+          ) : cardsLoading || workspacesLoading ? (
             <div className="flex h-full items-center justify-center text-xs text-slate-400">
               Завантаження...
             </div>
-          ) : !isDesktop && session.mobileView === 'list' ? (
+          ) : view === 'cards' ? (
             <MobileListView
               cards={workspaceCards}
               currentParentId={session.mobileParentId}
@@ -319,6 +381,8 @@ export function MindCardsShell({
             </Suspense>
             </AssetLoadBoundary>
           )}
+          </div>
+          </div>
         </main>
       </div>
 
@@ -352,13 +416,12 @@ export function MindCardsShell({
         clipboardPayload={clipboard.clipboardPayload}
         onClose={clipboard.handleCloseCreate}
         onSave={async (payload) => {
-          const created = await addCard({
+          await addCard({
             ...payload,
             workspaceId: payload.workspaceId,
           });
           session.selectWorkspace(payload.workspaceId);
-          session.setSelectedCardId(created.id);
-          showToast('Сторінку збережено');
+          showToast('Нотатку збережено');
         }}
       />
 

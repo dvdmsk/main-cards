@@ -15,10 +15,19 @@ export interface Workspace {
   inviteCode?: string;
 }
 
+export interface TaskStatusEvent {
+  status: 'completed' | 'active';
+  at: string | null;
+  by: string | null;
+}
+
 export interface TodoItem {
   id: string;
   text: string;
   isCompleted: boolean;
+  statusHistory?: TaskStatusEvent[];
+  completedAt?: string | null;
+  completedBy?: string | null;
   assigneeId?: string | null;
 }
 

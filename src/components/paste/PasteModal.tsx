@@ -67,14 +67,14 @@ export function PasteModal({
       onClose={() => {
         if (!form.saving) onClose();
       }}
-      ariaLabel={clipboardMode ? 'Зберегти з буфера' : 'Нова карточка'}
+      ariaLabel={clipboardMode ? 'Зберегти з буфера' : 'Нова нотатка'}
       backdropClassName="bg-black/75 p-3 sm:p-5"
       panelClassName="max-h-[92dvh] w-full max-w-lg overflow-y-auto overflow-x-hidden rounded-2xl border border-[#262d3d] bg-[#161b26] p-4 shadow-2xl sm:p-5"
     >
       <form onSubmit={(event) => void form.handleSubmit(event)}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-white">
-            {clipboardMode ? 'Зберегти з буфера' : 'Нова карточка'}
+            {clipboardMode ? 'Зберегти з буфера' : 'Нова нотатка'}
           </h2>
           <button
             type="button"
@@ -94,7 +94,7 @@ export function PasteModal({
               type="button"
               onClick={() => {
                 onManualPaste();
-                requestAnimationFrame(() => form.textRef.current?.focus());
+                requestAnimationFrame(() => form.textRef.current?.focus({ preventScroll: true }));
               }}
               className="text-sm text-indigo-300 hover:text-white"
             >
@@ -113,7 +113,7 @@ export function PasteModal({
           ) : (
             <p className="text-sm text-slate-400">
               {form.parentId
-                ? 'Батьківська карточка: ' + (cards.find((card) => card.id === form.parentId)?.title ?? '')
+                ? 'Батьківська нотатка: ' + (cards.find((card) => card.id === form.parentId)?.title ?? '')
                 : 'Головний рівень поточного розділу'}
             </p>
           )}
@@ -123,26 +123,27 @@ export function PasteModal({
             <input
               value={form.title}
               onChange={(event) => form.setTitle(event.target.value)}
-              placeholder="Назва карточки"
+              placeholder="Назва нотатки"
               className="mt-1 w-full rounded-lg border border-[#262d3d] bg-[#0f131b] p-2.5 text-base text-white"
             />
           </label>
           <div className="min-w-0">
-            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
+            <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-sm text-slate-300">Текст</span>
-              <div className="flex flex-wrap items-center gap-1">
-                <ImageInsertButton onFile={file => { void form.addImage(file); setPreview(false); }} />
-                <PasteTextButton onText={text => { form.insertText(text); setPreview(false); }}
-                  onFallback={() => { setPreview(false); requestAnimationFrame(() => form.textRef.current?.focus()); }} />
-                <button type="button" onClick={() => setPreview(value => !value)}
-                  className="min-h-9 whitespace-nowrap rounded-lg px-2 text-xs text-indigo-300 hover:bg-indigo-500/15">
-                  {preview ? 'Редагувати' : 'Перегляд'}
-                </button>
-              </div>
+              <button type="button" onClick={() => setPreview(value => !value)}
+                className="min-h-9 whitespace-nowrap rounded-lg px-2 text-xs text-indigo-300 hover:bg-indigo-500/15">
+                {preview ? 'Редагувати' : 'Перегляд'}
+              </button>
             </div>
+            <div className="mb-2 grid grid-cols-2 gap-2">
+              <ImageInsertButton fullWidth onFile={file => { void form.addImage(file); setPreview(false); }} />
+              <PasteTextButton fullWidth onImage={file => { void form.addImage(file); setPreview(false); }} onText={text => { form.insertText(text); setPreview(false); }}
+                onFallback={() => { setPreview(false); requestAnimationFrame(() => form.textRef.current?.focus({ preventScroll: true })); }} />
+            </div>
+            {!preview && form.images.length > 0 && <p className="mb-1 text-xs text-slate-400">▧ — місце зображення</p>}
             {preview ? (
-              <div className="markdown-card prose prose-invert prose-sm min-h-40 max-w-none rounded-xl border border-[#262d3d] bg-[#0f131b] p-3 text-slate-200">
-                <MarkdownContent text={form.markdown} images={form.images} />
+              <div className="markdown-card prose prose-invert prose-sm min-h-44 max-w-none rounded-xl border border-[#262d3d] bg-[#0f131b] p-3 text-slate-200">
+                <MarkdownContent text={form.rawMarkdown} images={form.images} />
               </div>
             ) : <textarea
               id="new-card-content"
@@ -153,7 +154,7 @@ export function PasteModal({
               onPaste={form.handlePaste}
               rows={7}
               placeholder="Напиши нотатки або встав текст із буфера..."
-              className="w-full rounded-xl border border-[#262d3d] bg-[#0f131b] p-3 text-base text-slate-100 outline-none focus:border-indigo-500"
+              className="block min-h-44 w-full resize-y rounded-xl border border-[#262d3d] bg-[#0f131b] p-3 text-base text-slate-100 outline-none focus:border-indigo-500"
             />}
           </div>
         </fieldset>
@@ -175,7 +176,7 @@ export function PasteModal({
             disabled={form.saving || readingClipboard}
             className="whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
           >
-            {form.saving ? 'Збереження…' : 'Зберегти карточку'}
+            {form.saving ? 'Збереження…' : 'Зберегти нотатку'}
           </button>
         </div>
       </form>

@@ -53,8 +53,9 @@ export function MobileListView({
   );
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto px-3 pb-24 pt-2">
-      <div className="mb-3 rounded-xl border border-[#262d3d] bg-[#161b26] p-3">
+    <div className="h-full overflow-y-auto px-3 pb-24 pt-4 md:px-6">
+      <div className="mx-auto w-full max-w-3xl">
+      <div className="note-surface mb-4 rounded-xl p-4">
         <div className="mb-1.5 flex items-center justify-between text-xs">
           <span className="font-medium text-slate-300">
             Задачі:{' '}
@@ -105,15 +106,15 @@ export function MobileListView({
             return (
               <ActionMenu
                 key={card.id}
-                label="Дії з карточкою"
+                label="Дії з нотаткою"
                 onSurfaceClick={() => onOpenCard(card.id)}
                 actions={[
-                  ...(childCount > 0 ? [{ label: 'Дочірні карточки', icon: <FolderTree className="h-4 w-4" />, onSelect: () => onNavigateParent(card.id) }] : []),
+                  ...(childCount > 0 ? [{ label: 'Дочірні нотатки', icon: <FolderTree className="h-4 w-4" />, onSelect: () => onNavigateParent(card.id) }] : []),
                   { label: 'Редагувати', icon: <Pencil className="h-4 w-4" />, onSelect: () => onOpenCard(card.id) },
                   { label: 'Додати дочірню', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddCard(card.id) },
                   { label: 'Видалити', icon: <Trash2 className="h-4 w-4" />, onSelect: () => onDeleteCard(card.id), danger: true },
                 ]}
-                className="relative rounded-xl border border-[#262d3d] bg-[#161b26] p-3 transition active:scale-[0.99]"
+                className="note-surface relative rounded-2xl p-4 transition-colors"
                 buttonClassName="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-[#262d3d] hover:text-white"
               >
                 <button
@@ -122,7 +123,7 @@ export function MobileListView({
                   className="block w-full min-w-0 pr-9 text-left"
                 >
                   <div className="mb-1 flex items-center justify-between gap-2">
-                    <h3 className="truncate text-sm font-semibold text-slate-100">{card.title}</h3>
+                    <h3 className="truncate text-base font-semibold text-slate-100">{card.title}</h3>
                     {cardStats.total > 0 && (
                       <span
                         className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
@@ -137,7 +138,7 @@ export function MobileListView({
                     )}
                   </div>
 
-                  <p className="mb-2 line-clamp-2 text-xs text-slate-400">
+                  <p className="mb-2 line-clamp-2 text-sm leading-relaxed text-slate-400">
                     {stripMarkdownPreview(card.contentMarkdown, 90)}
                   </p>
 
@@ -156,7 +157,7 @@ export function MobileListView({
                       </span>
                     )}
                     {childCount > 0 && (
-                      <span className="text-indigo-400">{childCount} підкарт.</span>
+                      <span className="text-indigo-400">{childCount} піднотаток</span>
                     )}
                   </div>
                 </button>
@@ -167,7 +168,7 @@ export function MobileListView({
           })
         ) : (
           <div className="rounded-xl border border-dashed border-[#262d3d] bg-[#161b26]/40 px-4 py-10 text-center text-xs text-slate-500">
-            На цьому рівні поки немає карточок.
+            На цьому рівні поки немає нотаток.
           </div>
         )}
       </div>
@@ -175,11 +176,12 @@ export function MobileListView({
       <button
         type="button"
         onClick={() => onAddCard(currentParentId)}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
+        className="accent-button mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-white"
       >
         <Plus className="h-5 w-5" />
-        Додати карточку сюди
+        Додати нотатку сюди
       </button>
+      </div>
     </div>
   );
 }

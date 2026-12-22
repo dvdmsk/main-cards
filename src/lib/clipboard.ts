@@ -43,7 +43,7 @@ export interface ParsedClipboard {
   images?: CardImage[];
 }
 
-export function extractTitle(markdown: string, fallback = 'Нова карточка'): string {
+export function extractTitle(markdown: string, fallback = 'Нова нотатка'): string {
   const lines = markdown
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -112,7 +112,7 @@ export function stripMarkdownPreview(markdown: string, maxLen = 96): string {
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!plain) return 'Порожня карточка';
+  if (!plain) return 'Порожня нотатка';
   return plain.length > maxLen ? `${plain.slice(0, maxLen - 3)}...` : plain;
 }
 

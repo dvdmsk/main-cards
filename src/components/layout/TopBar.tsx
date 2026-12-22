@@ -4,6 +4,7 @@ import { InstallAppHelp } from './InstallAppHelp';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
 import {
   Bell,
+  BarChart3,
   ClipboardPaste,
   Download,
   GitFork,
@@ -25,7 +26,9 @@ interface TopBarProps {
   onSearchChange: (q: string) => void;
   onToggleSidebar: () => void;
   onOpenPaste: () => void;
+  onHome: () => void;
   onEnableNotifications: () => void;
+  onOpenAnalytics: () => void;
   user: User | null;
   isFirebaseConfigured: boolean;
   onSignIn: () => void;
@@ -41,7 +44,9 @@ export function TopBar({
   onSearchChange,
   onToggleSidebar,
   onOpenPaste,
+  onHome,
   onEnableNotifications,
+  onOpenAnalytics,
   user,
   isFirebaseConfigured,
   onSignIn,
@@ -75,12 +80,13 @@ export function TopBar({
           <PanelLeft className="h-4 w-4" />
         </button>
 
-        <div className="flex items-center gap-2">
+        <button type="button" onClick={onHome} aria-label="MindCards — до нотаток"
+          className="flex items-center gap-2 rounded-lg text-left hover:bg-[#161b26]">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/15 ring-1 ring-indigo-500/35">
             <GitFork className="h-4 w-4 text-indigo-400" />
           </div>
           <span className="text-sm font-semibold tracking-tight text-slate-100">MindCards</span>
-        </div>
+        </button>
       </div>
 
       <button
@@ -90,7 +96,7 @@ export function TopBar({
         title={
           hasSelectedCard
             ? 'Натисни, щоб перемкнути: усе дерево / поточна гілка'
-            : 'Обери карточку, щоб бачити статистику гілки'
+            : 'Обери нотатку, щоб бачити статистику гілки'
         }
         className="hidden items-center gap-3 rounded-full border border-[#262d3d] bg-[#161b26] px-3.5 py-1.5 text-xs transition hover:border-indigo-500/40 sm:flex"
       >
@@ -121,24 +127,15 @@ export function TopBar({
           onClick={onOpenPaste}
           aria-label="Вставити з буфера"
           title="Вставити з буфера"
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white shadow-sm shadow-indigo-950/50 transition hover:bg-indigo-500 active:scale-[0.98]"
+          className="accent-button inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold text-white shadow-sm transition active:scale-[0.98]"
         >
-          <ClipboardPaste className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Вставити</span>
+          <ClipboardPaste className="h-4 w-4" />
+          <span>Вставити</span>
         </button>
 
         {isFirebaseConfigured ? (
           user ? (
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={onEnableNotifications}
-                title="Увімкнути push на цьому пристрої"
-                aria-label="Увімкнути push на цьому пристрої"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-[#161b26] hover:text-indigo-300"
-              >
-                <Bell className="h-4 w-4" />
-              </button>
               <div ref={accountRef} className="relative">
                 <button type="button" aria-label="Меню акаунта" aria-expanded={accountOpen}
                   onClick={() => setAccountOpen(open => !open)}
@@ -149,6 +146,14 @@ export function TopBar({
                 </button>
                 {accountOpen && (
                   <div className="animate-dropdown-in absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-[#343d50] bg-[#161b26] p-1.5 shadow-xl">
+                    <button type="button" onClick={() => { setAccountOpen(false); onEnableNotifications(); }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-200 hover:bg-[#262d3d]">
+                      <Bell className="h-4 w-4" /> Увімкнути сповіщення
+                    </button>
+                    <button type="button" onClick={() => { setAccountOpen(false); onOpenAnalytics(); }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-200 hover:bg-[#262d3d]">
+                      <BarChart3 className="h-4 w-4" /> Статистика задач
+                    </button>
                     <RefreshAppButton menuItem />
                     {pwaInstall.showInstall && (
                       <button type="button" onClick={() => { setAccountOpen(false); void pwaInstall.install(); }}
@@ -156,17 +161,13 @@ export function TopBar({
                         <Download className="h-3.5 w-3.5" /> Встановити на телефон
                       </button>
                     )}
+                    <button type="button" onClick={() => { setAccountOpen(false); onLogout(); }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-300 hover:bg-[#262d3d]">
+                      <LogOut className="h-4 w-4" /> Вийти з акаунта
+                    </button>
                   </div>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={onLogout}
-                title="Вийти"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-[#161b26] hover:text-slate-100"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-              </button>
             </div>
           ) : (
             <button

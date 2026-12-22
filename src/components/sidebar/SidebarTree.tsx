@@ -103,8 +103,8 @@ export const SidebarTree = memo(function SidebarTree({
           <button
             type="button"
             onClick={() => onAddCard(null)}
-            title="Додати карточку на полотно"
-            aria-label="Додати карточку на полотно"
+            title="Додати нотатку на полотно"
+            aria-label="Додати нотатку на полотно"
             className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white transition-colors hover:bg-indigo-500"
           >
             <Plus className="h-5 w-5" />
@@ -133,7 +133,7 @@ export const SidebarTree = memo(function SidebarTree({
           <p className="px-2 py-6 text-center text-xs text-slate-500">
             {filteredCards
               ? 'Нічого не знайдено'
-              : 'Полотно порожнє. Додай карточку або натисни Ctrl+V.'}
+              : 'Полотно порожнє. Додай нотатку або натисни Ctrl+V.'}
           </p>
         )}
       </div>
@@ -145,7 +145,7 @@ export const SidebarTree = memo(function SidebarTree({
           className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#262d3d] bg-[#161b26] px-3 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-indigo-500/50 hover:bg-[#1c2331] hover:text-white"
         >
           <Plus className="h-5 w-5 text-indigo-400" />
-          Нова карточка
+          Нова нотатка
         </button>
       </div>
     </aside>

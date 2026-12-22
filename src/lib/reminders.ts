@@ -107,6 +107,7 @@ export async function saveReminder(
   dueAt: number,
   text: string,
   targetUid?: string | null,
+  itemKind: 'card' | 'task' = 'card',
 ) {
   if (!Number.isFinite(dueAt) || dueAt <= Date.now()) throw new Error('Вибери майбутню дату й час.');
   await registerPush(userId);
@@ -115,6 +116,7 @@ export async function saveReminder(
     dueAt,
     text: text.slice(0, 500),
     targetUid: targetUid || undefined,
+    itemKind,
   });
 }
 
@@ -189,4 +191,9 @@ export async function unregisterPush(userId: string) {
       new Promise((resolve) => setTimeout(resolve, 1500)),
     ]);
   } finally { await subscription.unsubscribe(); }
+}
+
+export async function sendTaskNudge(userId: string, targetUid: string, taskId: string, workspaceId: string, text: string) {
+  if (auth?.currentUser?.uid !== userId) throw new Error('Увійди через Google.');
+  return pushRequest('/nudge', 'POST', { targetUid, taskId, workspaceId, text: text.slice(0, 500) }) as Promise<{ ok: boolean; reason?: string }>;
 }

@@ -16,10 +16,10 @@ export function EdgeDisconnectModal({
   return (
     <Modal
       onClose={onCancel}
-      ariaLabel="Зв’язок карточок"
+      ariaLabel="Зв’язок нотаток"
       backdropClassName="bg-black/50 p-4"
     >
-      <h2 className="text-lg font-semibold text-white">Зв’язок карточок</h2>
+      <h2 className="text-lg font-semibold text-white">Зв’язок нотаток</h2>
       <p className="my-3 break-words text-sm text-slate-300">
         {sourceTitle} → {targetTitle}
       </p>

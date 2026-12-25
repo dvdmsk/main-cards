@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, UserRound } from 'lucide-react';
 
@@ -25,9 +25,10 @@ interface Props {
   options: PickerOption[];
   onChange: (value: string) => void;
   className?: string;
+  triggerContent?: ReactNode;
 }
 
-export function OptionPicker({ label, value, options, onChange, className = '' }: Props) {
+export function OptionPicker({ label, value, options, onChange, className = '', triggerContent }: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null);
@@ -81,12 +82,14 @@ export function OptionPicker({ label, value, options, onChange, className = '' }
 
   return (
     <span className={`inline-flex min-w-0 ${className}`}>
-      <button ref={trigger} type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={Boolean(position)}
+      <button ref={trigger} type="button" aria-label={label} title={label} aria-haspopup="listbox" aria-expanded={Boolean(position)}
         onClick={() => position ? setPosition(null) : open()}
         className="flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-[#4b636d] bg-[#1b2b33] px-2 text-xs text-slate-200 hover:border-indigo-500/60 focus-visible:outline-2 focus-visible:outline-indigo-400">
-        {selected && <Avatar key={selected.value} option={selected} />}
-        <span className="min-w-0 flex-1 truncate text-left">{selected?.label ?? 'Обрати'}</span>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-indigo-300 transition-transform duration-150 ${position ? 'rotate-180' : ''}`} />
+        {triggerContent ?? <>
+          {selected && <Avatar key={selected.value} option={selected} />}
+          <span className="min-w-0 flex-1 truncate text-left">{selected?.label ?? 'Обрати'}</span>
+          <ChevronDown className={`h-4 w-4 shrink-0 text-indigo-300 transition-transform duration-150 ${position ? 'rotate-180' : ''}`} />
+        </>}
       </button>
       {position && createPortal(
         <div ref={popup} role="listbox" aria-label={label} style={position}

@@ -97,7 +97,10 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
   return (
     <div className="h-full overflow-y-auto px-3 py-4 md:px-8">
       <div className="mx-auto max-w-3xl space-y-4">
-        <h1 className="text-xl font-semibold text-white">{history ? 'Історія виконання' : 'Задачі'}</h1>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-xl font-semibold text-white">{history ? 'Історія виконання' : 'Задачі'}</h1>
+          <CreatedSortPicker value={sort} onChange={setSort} />
+        </div>
         <div className="flex items-center gap-2">
           {(['all', 'mine'] as const).map(value => <button key={value} type="button" onClick={() => setFilter(value)}
             aria-pressed={filter === value} className={`rounded-lg px-3 py-2 text-sm ${filter === value ? 'bg-indigo-600 text-white' : 'bg-[#263940] text-slate-400'}`}>
@@ -110,7 +113,6 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
             {history ? <ArrowLeft className="h-5 w-5" /> : <History className="h-5 w-5" />}
           </button>
         </div>
-        <div className="flex justify-end"><CreatedSortPicker value={sort} onChange={setSort} /></div>
         {!history && <form className="flex gap-2" onSubmit={event => {
           event.preventDefault();
           if (text.trim()) void run(async () => { await onAdd(text); setText(''); });

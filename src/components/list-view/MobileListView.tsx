@@ -98,9 +98,8 @@ export function MobileListView({
             </button>
           </div>
         ))}
+        <div className="ml-auto"><CreatedSortPicker value={sort} onChange={setSort} /></div>
       </nav>
-
-      <div className="mb-3 flex justify-end"><CreatedSortPicker value={sort} onChange={setSort} /></div>
       <div key={currentParentId ?? 'root'} className="animate-tab-in space-y-2.5">
         {visibleCards.length > 0 ? (
           visibleCards.map((card) => {

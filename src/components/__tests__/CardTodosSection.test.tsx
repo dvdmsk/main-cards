@@ -99,6 +99,17 @@ describe('CardTodosSection', () => {
     await waitFor(() => expect(input).toHaveValue('Fallback text'));
   });
 
+  it('renders direct links in checklist rows without opening task details', () => {
+    render(<CardTodosSection todos={[{ id: 't1', text: 'Read https://example.org/a_b_c', isCompleted: false }]}
+      stats={{ total: 1, completed: 0, remaining: 1, percent: 0 }} reminders={{}} reminderError=""
+      onAddTodo={vi.fn()} onToggleTodo={vi.fn()} onDeleteTodo={vi.fn()} onOpenReminder={vi.fn()} />);
+    const link = screen.getByRole('link', { name: 'https://example.org/a_b_c' });
+    expect(link).toHaveAttribute('href', 'https://example.org/a_b_c');
+    expect(link).toHaveAttribute('target', '_blank');
+    fireEvent.click(link);
+    expect(screen.queryByRole('dialog', { name: 'Деталі задачі' })).not.toBeInTheDocument();
+  });
+
   it('supports assigning a member and triggering instant nudge in shared workspaces', async () => {
     const user = userEvent.setup();
     const onAssignTodo = vi.fn();

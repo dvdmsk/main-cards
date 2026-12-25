@@ -6,6 +6,7 @@ import { createId } from '../lib/tree';
 import type { TaskStatusEvent } from '../types/card';
 
 export interface StandaloneTask {
+  createdAt?: string;
   id: string;
   workspaceId: string;
   text: string;
@@ -55,7 +56,7 @@ export function useStandaloneTasks(workspaceId: string | undefined, userId: stri
   }
   async function add(text: string) {
     if (workspaceId && text.trim()) await save({
-      id: createId(), workspaceId, text: text.trim(), isCompleted: false,
+      id: createId(), workspaceId, text: text.trim(), isCompleted: false, createdAt: new Date().toISOString(),
     });
   }
   return { tasks: tasks.filter(task => task.workspaceId === workspaceId), error, add, save, remove };

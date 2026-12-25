@@ -118,6 +118,7 @@ export function useCards(userId: string | null, workspaceIds: string[] = [], act
         todos: [],
         links: [],
         images: partial.images ?? [],
+        createdAt: now,
         copiedAt: partial.copiedAt ?? now,
         updatedAt: now,
       };

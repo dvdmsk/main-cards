@@ -12,6 +12,7 @@ import { Modal } from '../ui/Modal';
 import { ActionMenu } from '../ui/ActionMenu';
 import { TaskProgressBar } from '../ui/TaskProgressBar';
 import { TaskText } from '../ui/TaskText';
+import { formatCreatedAt } from '../../lib/createdDates';
 import { isTaskRowClick } from '../../lib/taskRowClick';
 
 interface CardTodosSectionProps {
@@ -170,6 +171,7 @@ export function CardTodosSection({
           </button>
         </div>
         <p className="my-4 whitespace-pre-wrap break-words text-base leading-relaxed text-slate-100"><TaskText text={detail.text} /></p>
+        <p className="mb-3 text-xs text-slate-400">Створено · {formatCreatedAt(detail.createdAt)}</p>
         {members.length > 0 && onAssignTodo && <div className="mb-4">
           <p className="mb-1.5 text-xs text-slate-400">Виконавець</p>
           <OptionPicker label="Виконавець задачі" value={detail.assigneeId ?? ''}
@@ -354,7 +356,9 @@ export function CardTodosSection({
             {listMode ? (
               <>
                 <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center text-slate-500">•</span>
-                <button type="button" onClick={() => setDetailId(todo.id)} className="min-w-0 flex-1 text-left text-slate-200">{plainTaskText(todo.text)}</button>
+                <div className="min-w-0 flex-1 text-left text-slate-200 [overflow-wrap:anywhere]">
+                  <TaskText text={todo.text} /><p className="text-xs text-slate-400">{formatCreatedAt(todo.createdAt)}</p>
+                </div>
               </>
             ) : (
             <>
@@ -372,15 +376,10 @@ export function CardTodosSection({
                 <Square className="h-4 w-4" />
               )}
             </button>
-            <button type="button"
-              onClick={() => setDetailId(todo.id)}
-              title={plainTaskText(todo.text)}
-              className={`min-w-0 flex-1 cursor-pointer select-none text-left leading-relaxed ${
-                todo.isCompleted ? 'text-slate-500 line-through' : 'text-slate-200'
-              }`}
-            >
-              {plainTaskText(todo.text)}
-            </button>
+            <div className={`min-w-0 flex-1 text-left leading-relaxed [overflow-wrap:anywhere] ${todo.isCompleted ? 'text-slate-500 line-through' : 'text-slate-200'}`}>
+              <TaskText text={todo.text} />
+              <p className="text-xs text-slate-400 no-underline">{formatCreatedAt(todo.createdAt)}</p>
+            </div>
             </>
             )}
             </div>
@@ -389,7 +388,7 @@ export function CardTodosSection({
                 ...(onAssignTodo && members.length > 0 ? [{ label: todo.assigneeId ? 'Виконавець: ' + (members.find(m => m.uid === todo.assigneeId)?.displayName ?? 'Учасник') : 'Призначити виконавця', icon: <UserRound className="h-5 w-5" />, onSelect: () => setDetailId(todo.id) }] : []),
                 ...(!todo.isCompleted && onNudgeTodo ? [{ label: 'Надіслати push', icon: <Zap className="h-5 w-5" />, disabled: nudgingTodoId === todo.id, onSelect: () => onNudgeTodo(todo) }] : []),
                 ...(!todo.isCompleted ? [{ label: reminders[todo.id] ? 'Змінити нагадування' : 'Запланувати нагадування', icon: <Bell className="h-5 w-5" />, onSelect: () => onOpenReminder(todo.id) }] : []),
-                ...(listMode && !onAssignTodo ? [{ label: 'Деталі', icon: <Square className="h-5 w-5" />, onSelect: () => setDetailId(todo.id) }] : []),
+                { label: 'Деталі задачі', icon: <Square className="h-5 w-5" />, onSelect: () => setDetailId(todo.id) },
               ]}>{null}</ActionMenu>
               <button type="button" aria-label="Видалити задачу" title="Видалити задачу" onClick={() => onDeleteTodo(todo.id)}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/15 hover:text-rose-300">

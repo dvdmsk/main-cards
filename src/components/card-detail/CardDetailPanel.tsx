@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Paperclip } from 'lucide-react';
 import { useCardReminders } from '../../hooks/useCardReminders';
-import { formatTimestamp } from '../../lib/clipboard';
+import { noteCreatedAt, formatCreatedAt } from '../../lib/createdDates';
 import { removeImageReferences } from '../../lib/inlineImages';
 import { setTaskCompletion } from '../../lib/taskHistory';
 import { sendNudge } from '../../lib/reminders';
@@ -159,7 +159,7 @@ export function CardDetailPanel({
                 placeholder="Назва сторінки..."
               />
               <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                <span>Скопійовано: {formatTimestamp(card.copiedAt)}</span>
+                <span>Створено: {formatCreatedAt(noteCreatedAt(card))}</span>
                 {stats.total > 0 && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-400">
                     <CheckCircle2 className="h-3 w-3" />
@@ -197,7 +197,7 @@ export function CardDetailPanel({
                   onListModeChange={listMode => onUpdate(card.id, { taskListMode: listMode ? 'list' : 'checklist' })}
                   onClearTodos={() => onUpdate(card.id, { todos: [] })}
                   onAddMany={texts => onUpdate(card.id, {
-                    todos: [...card.todos, ...texts.map(text => ({ id: createId(), text, isCompleted: false }))],
+                    todos: [...card.todos, ...texts.map(text => ({ id: createId(), text, isCompleted: false, createdAt: new Date().toISOString() }))],
                   })}
                   onAssignAll={assigneeId => onUpdate(card.id, {
                     todos: card.todos.map(todo => ({ ...todo, assigneeId })),
@@ -213,7 +213,7 @@ export function CardDetailPanel({
                   nudgingTodoId={nudgingTodoId}
                   onAddTodo={(text) =>
                     onUpdate(card.id, {
-                      todos: [...card.todos, { id: createId(), text, isCompleted: false }],
+                      todos: [...card.todos, { id: createId(), text, isCompleted: false, createdAt: new Date().toISOString() }],
                     })
                   }
                   onToggleTodo={(todoId) => {

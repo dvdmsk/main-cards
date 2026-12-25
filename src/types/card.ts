@@ -22,6 +22,7 @@ export interface TaskStatusEvent {
 }
 
 export interface TodoItem {
+  createdAt?: string;
   id: string;
   text: string;
   isCompleted: boolean;
@@ -63,6 +64,7 @@ export interface CardItem {
   taskListMode?: 'checklist' | 'list';
   links: CardLink[];
   images: CardImage[];
+  createdAt?: string;
   copiedAt: string; // ISO timestamp
   updatedAt: string; // ISO timestamp
 }

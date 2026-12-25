@@ -8,7 +8,8 @@ import type { CardItem, WorkspaceMember } from '../../types/card';
 import type { StandaloneTask } from '../../hooks/useStandaloneTasks';
 import { setTaskCompletion, taskHistory } from '../../lib/taskHistory';
 import { canCompleteInOrder } from '../../lib/todoOrder';
-import { plainTaskText } from '../../lib/parseTaskList';
+import { formatCreatedAt, noteCreatedAt, sortByCreated, type CreatedSort } from '../../lib/createdDates';
+import { CreatedSortPicker } from '../ui/CreatedSortPicker';
 import { OptionPicker } from '../ui/OptionPicker';
 import { Modal } from '../ui/Modal';
 import { ActionMenu } from '../ui/ActionMenu';
@@ -36,6 +37,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
   const [filter, setFilter] = useState<'all' | 'mine'>('all');
   const [text, setText] = useState('');
   const [history, setHistory] = useState(false);
+  const [sort, setSort] = useState<CreatedSort>('list');
   const [assigning, setAssigning] = useState<{ id: string; cardId?: string } | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; cardId?: string } | null>(null);
   const [reminder, setReminder] = useState<{ id: string; cardId: string; text: string; task: boolean; assigneeId?: string | null; dueAt?: number } | null>(null);
@@ -54,12 +56,13 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
     url.searchParams.delete('workspace');
     window.history.replaceState(null, '', url);
   }, [tasks]);
-  const rows = [
+  const baseRows = [
     ...tasks.map(task => ({ ...task, card: null as CardItem | null })),
     ...cards.flatMap(card => card.todos.map(todo => ({ ...todo, workspaceId: card.workspaceId, card }))),
   ].filter(row => (history ? taskHistory(row).some(event => event.status === 'completed') : !row.isCompleted)
     && (filter === 'all' || (userId && row.assigneeId === userId)))
     .sort((a, b) => history ? (b.completedAt ?? '').localeCompare(a.completedAt ?? '') : 0);
+  const rows = sortByCreated(baseRows, sort, row => row.createdAt);
 
   async function openReminder(row: typeof rows[number]) {
     const cardId = row.card?.id ?? row.id;
@@ -107,6 +110,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
             {history ? <ArrowLeft className="h-5 w-5" /> : <History className="h-5 w-5" />}
           </button>
         </div>
+        <div className="flex justify-end"><CreatedSortPicker value={sort} onChange={setSort} /></div>
         {!history && <form className="flex gap-2" onSubmit={event => {
           event.preventDefault();
           if (text.trim()) void run(async () => { await onAdd(text); setText(''); });
@@ -136,9 +140,14 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
               })}
               className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-slate-500" />}
             <div className="min-w-0 flex-1">
-              <button type="button" onClick={() => row.card ? setCardDetail({ id: row.id, cardId: row.card.id }) : setEditing(tasks.find(t => t.id === row.id) ?? null)}
-                className={`text-left text-sm text-slate-100 ${row.isCompleted ? 'line-through opacity-60' : ''}`}>{plainTaskText(row.text)}</button>
-              {row.card && <button type="button" onClick={() => onOpenCard(row.card!.id)} className="block text-xs text-indigo-300">{row.card.title}</button>}
+              <div className={`min-w-0 break-words text-left text-sm text-slate-100 [overflow-wrap:anywhere] ${row.isCompleted ? 'line-through opacity-60' : ''}`}>
+                <TaskText text={row.text} />
+              </div>
+              <p className="mt-1 text-xs text-slate-400">Створено · {formatCreatedAt(row.createdAt)}</p>
+              {row.card && <div className="mt-1">
+                <button type="button" onClick={() => onOpenCard(row.card!.id)} className="block text-xs text-indigo-300">{row.card.title}</button>
+                <p className="text-xs text-slate-400">Нотатка · {formatCreatedAt(noteCreatedAt(row.card))}</p>
+              </div>}
               {history && <details className="mt-1 text-xs text-slate-400">
                 <summary className="cursor-pointer">{row.isCompleted ? 'Виконано' : 'Знову активна'} · {row.completedAt ? new Date(row.completedAt).toLocaleString('uk-UA') : 'Дата невідома'}</summary>
                 <ul className="mt-1 space-y-1 pl-2">
@@ -155,6 +164,10 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
               else await onSave(setTaskCompletion(tasks.find(t => t.id === row.id)!, false, userId));
             })} className="rounded-lg bg-indigo-500/15 px-3 py-2 text-xs font-medium text-indigo-200">Відновити</button>}
             <ActionMenu label="Дії з задачею" actions={[
+              { label: 'Деталі задачі', icon: <FileText className="h-5 w-5" />, onSelect: () => {
+                if (row.card) setCardDetail({ id: row.id, cardId: row.card.id });
+                else setEditing(tasks.find(task => task.id === row.id) ?? null);
+              } },
               { label: row.assigneeId ? 'Виконавець: ' + (members.find(m => m.uid === row.assigneeId)?.displayName ?? 'Учасник') : 'Призначити виконавця', icon: <UserRound className="h-5 w-5" />, onSelect: () => setAssigning({ id: row.id, cardId: row.card?.id }) },
               ...(!row.isCompleted ? [
                 { label: 'Надіслати push', icon: <Zap className="h-5 w-5" />, onSelect: () => {
@@ -209,6 +222,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
           <button type="button" aria-label="Закрити" onClick={() => setCardDetail(null)} className="rounded-lg p-2 text-slate-400 hover:text-white"><X className="h-5 w-5" /></button>
         </div>
         <p className="whitespace-pre-wrap break-words text-base text-slate-100"><TaskText text={detailTodo.text} /></p>
+        <p className="mt-2 text-xs text-slate-400">Створено · {formatCreatedAt(detailTodo.createdAt)}</p>
         <p className="mt-3 text-sm text-slate-400">{detailTodo.isCompleted ? 'Виконано' : 'Активна'} · {members.find(m => m.uid === detailTodo.assigneeId)?.displayName ?? 'Без виконавця'}</p>
         <button type="button" onClick={() => { setCardDetail(null); onOpenCard(detailCard.id); }}
           className="mt-3 inline-flex items-center gap-2 rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-teal-200">
@@ -234,6 +248,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
             <h2 className="text-lg font-semibold text-white">Деталі задачі</h2>
             <button type="button" aria-label="Закрити" onClick={() => setEditing(null)} className="rounded-lg p-2 text-slate-400 hover:text-white"><X className="h-5 w-5" /></button>
           </div>
+          <p className="mb-2 text-xs text-slate-400">Створено · {formatCreatedAt(editing.createdAt)}</p>
           <input value={editing.text} onChange={event => setEditing({ ...editing, text: event.target.value })}
             className="mb-3 w-full rounded-lg bg-[#1b2b33] p-3 text-white" aria-label="Текст задачі" />
           {taskTextParts(editing.text).some(part => part.href) && <p className="mb-3 whitespace-pre-wrap break-words text-sm text-slate-200"><TaskText text={editing.text} /></p>}

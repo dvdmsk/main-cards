@@ -1,4 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { CreatedSortPicker } from '../ui/CreatedSortPicker';
+import { formatCreatedAt, noteCreatedAt, sortByCreated, type CreatedSort } from '../../lib/createdDates';
 import {
   CheckCircle2,
   ChevronRight,
@@ -9,7 +11,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import { formatShortTimestamp, stripMarkdownPreview } from '../../lib/clipboard';
+import { stripMarkdownPreview } from '../../lib/clipboard';
 import {
   computeCardStats,
   countDirectChildren,
@@ -39,17 +41,17 @@ export function MobileListView({
   onAddCard,
   onDeleteCard,
 }: MobileListViewProps) {
+  const [sort, setSort] = useState<CreatedSort>('list');
   const breadcrumbs = useMemo(
     () => getAncestorsPath(cards, currentParentId),
     [cards, currentParentId],
   );
 
   const visibleCards = useMemo(
-    () =>
-      cards
+    () => sortByCreated(cards
         .filter((c) => (c.parentId ?? null) === (currentParentId ?? null))
-        .sort(sortCardsByOrder),
-    [cards, currentParentId],
+        .sort(sortCardsByOrder), sort, noteCreatedAt),
+    [cards, currentParentId, sort],
   );
 
   return (
@@ -98,6 +100,7 @@ export function MobileListView({
         ))}
       </nav>
 
+      <div className="mb-3 flex justify-end"><CreatedSortPicker value={sort} onChange={setSort} /></div>
       <div key={currentParentId ?? 'root'} className="animate-tab-in space-y-2.5">
         {visibleCards.length > 0 ? (
           visibleCards.map((card) => {
@@ -143,7 +146,7 @@ export function MobileListView({
                   </p>
 
                   <div className="flex items-center gap-3 text-[11px] text-slate-500">
-                    <span>{formatShortTimestamp(card.copiedAt)}</span>
+                    <span>{formatCreatedAt(noteCreatedAt(card))}</span>
                     {card.links.length > 0 && (
                       <span className="inline-flex items-center gap-0.5">
                         <Link2 className="h-3 w-3" />

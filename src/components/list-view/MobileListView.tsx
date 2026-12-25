@@ -41,7 +41,7 @@ export function MobileListView({
   onAddCard,
   onDeleteCard,
 }: MobileListViewProps) {
-  const [sort, setSort] = useState<CreatedSort>('list');
+  const [sort, setSort] = useState<CreatedSort>('newest');
   const breadcrumbs = useMemo(
     () => getAncestorsPath(cards, currentParentId),
     [cards, currentParentId],

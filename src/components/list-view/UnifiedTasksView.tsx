@@ -37,7 +37,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
   const [filter, setFilter] = useState<'all' | 'mine'>('all');
   const [text, setText] = useState('');
   const [history, setHistory] = useState(false);
-  const [sort, setSort] = useState<CreatedSort>('list');
+  const [sort, setSort] = useState<CreatedSort>('newest');
   const [assigning, setAssigning] = useState<{ id: string; cardId?: string } | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; cardId?: string } | null>(null);
   const [reminder, setReminder] = useState<{ id: string; cardId: string; text: string; task: boolean; assigneeId?: string | null; dueAt?: number } | null>(null);

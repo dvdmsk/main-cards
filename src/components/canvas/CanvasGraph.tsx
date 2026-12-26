@@ -79,6 +79,7 @@ function CanvasGraphInner({
   onConnectCards,
   onDisconnectCards,
 }: CanvasGraphInnerProps) {
+  const [hoveredNode, setHoveredNode] = useState<string | null>(null);
   const [hoveredEdge, setHoveredEdge] = useState<{ source: string; target: string; color?: string } | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<{ source: string; target: string; color?: string } | null>(null);
   const [noteVisibility, setNoteVisibility] = useState<Record<string, boolean>>(() =>
@@ -130,6 +131,23 @@ function CanvasGraphInner({
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialEdges);
+  const highlight = useMemo(() => {
+    if (!hoveredNode && !hoveredEdge) return null;
+    const nodeIds = new Set<string>(hoveredNode ? [hoveredNode] : []);
+    const edgeIds = new Set<string>();
+    let color = hoveredEdge?.color;
+    for (const edge of edges) {
+      const matches = hoveredNode
+        ? edge.source === hoveredNode || edge.target === hoveredNode
+        : edge.source === hoveredEdge?.source && edge.target === hoveredEdge?.target;
+      if (!matches) continue;
+      edgeIds.add(edge.id);
+      nodeIds.add(edge.source);
+      nodeIds.add(edge.target);
+      if (!color && typeof edge.style?.stroke === 'string') color = edge.style.stroke;
+    }
+    return { nodes: nodeIds, edges: edgeIds, color };
+  }, [hoveredNode, hoveredEdge, edges]);
   const saveGraphTask = useCallback(async (task: GraphTask, patch: Record<string, unknown>) => {
     if (task.cardId) {
       const card = cards.find(item => item.id === task.cardId);
@@ -215,7 +233,7 @@ function CanvasGraphInner({
           { label: 'Вирівняти', icon: <LayoutGrid className="h-4 w-4" />, onSelect: handleAutoLayout },
         ]}
       >
-        <HoveredEdgeContext.Provider value={hoveredEdge}>
+        <HoveredEdgeContext.Provider value={highlight}>
         <EdgeNodesContext.Provider value={nodes}>
           <ReactFlow
             nodes={nodes}
@@ -227,6 +245,8 @@ function CanvasGraphInner({
             nodeClickDistance={12}
             nodeDragThreshold={8}
             paneClickDistance={8}
+            onNodeMouseEnter={(_event, node) => setHoveredNode(node.id)}
+            onNodeMouseLeave={() => setHoveredNode(null)}
             onNodeClick={handleNodeClick}
             onEdgeMouseEnter={(_event, edge) => setHoveredEdge({ source: edge.source, target: edge.target, color: typeof edge.style?.stroke === 'string' ? edge.style.stroke : undefined })}
             onEdgeMouseLeave={() => setHoveredEdge(null)}

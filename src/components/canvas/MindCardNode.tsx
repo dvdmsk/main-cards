@@ -35,7 +35,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
   const connecting = useConnection(state => state.inProgress && state.fromNode?.id === card.id);
   const settings = hovered || pinned || connecting;
   const hoveredEdge = useContext(HoveredEdgeContext);
-  const related = hoveredEdge?.source === card.id || hoveredEdge?.target === card.id;
+  const related = hoveredEdge?.nodes.has(card.id) ?? false;
   const color = noteColor(card.graphColor);
   const updateInternals = useUpdateNodeInternals();
   useEffect(() => { updateInternals(card.id); }, [card.id, card.graphVisual, updateInternals]);
@@ -53,7 +53,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
     className="relative w-[248px]"
     style={{ '--note-color' : color } as React.CSSProperties}>
     <div className={'graph-note-surface relative min-h-[156px] rounded-xl border text-left ' +
-      (isSelected || related ? 'graph-note-active ' : '') + (settings ? 'graph-note-menu-open' : '')}>
+      (isSelected || related ? 'graph-note-active' : '')}>
       <Handle type="target" position={Position.Top} title="Точка підключення"
         className="graph-note-handle !h-3 !w-6 !rounded-full" />
       <NoteVisualBanner card={card} />
@@ -81,21 +81,21 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
       <Handle type="source" position={Position.Bottom} isConnectable={false}
         className="graph-note-handle !h-2 !w-2" />
     </div>
-    <div aria-hidden={!settings} className={"graph-note-fan nodrag nopan absolute left-full top-1/2 z-10 -translate-y-1/2 " + (settings ? "" : "invisible pointer-events-none")}
+    <div aria-hidden={!settings} className={"graph-note-fan nodrag nopan " + (settings ? "" : "invisible pointer-events-none")}
       >
-      {onVisual && <button type="button" title="Вигляд нотатки" aria-label="Вигляд нотатки" className={fanButton} style={{ top: '2%', left: 6 }}
+      {onVisual && <button type="button" title="Вигляд нотатки" aria-label="Вигляд нотатки" className={fanButton} style={{ top: 4, left: 6 }}
         onClick={event => { event.stopPropagation(); onVisual(card.id); }}><Palette className="h-4 w-4" /></button>}
       <Handle type="source" id="connect" position={Position.Right} title="Перетягни для зв’язку"
-        style={{ top: '25%', left: 29, right: 'auto', transform: 'none' }}
+        style={{ top: 32, left: 32, right: 'auto', transform: 'none' }}
         className="graph-note-action nodrag nopan !flex !h-7 !w-7 !items-center !justify-center !rounded-full !border-0">
         <Link2 className="pointer-events-none h-4 w-4" />
       </Handle>
       <button type="button" title="Додати дочірню нотатку" aria-label="Додати дочірню нотатку" className={fanButton}
-        style={{ top: '49%', left: 26 }} onClick={event => { event.stopPropagation(); onAddChild(card.id); }}>
+        style={{ top: 68, left: 32 }} onClick={event => { event.stopPropagation(); onAddChild(card.id); }}>
         <FilePlus2 className="h-4 w-4" />
       </button>
       <button type="button" title="Видалити нотатку" aria-label="Видалити нотатку" className={fanButton + ' graph-note-delete'}
-        style={{ top: '73%', left: 6 }} onClick={event => { event.stopPropagation(); onDeleteCard(card.id); }}>
+        style={{ top: 96, left: 6 }} onClick={event => { event.stopPropagation(); onDeleteCard(card.id); }}>
         <Trash2 className="h-4 w-4" />
       </button>
       {pinned && <button type="button" aria-label="Закрити налаштування" title="Закрити"

@@ -1,3 +1,9 @@
 import { createContext } from 'react';
 
-export const HoveredEdgeContext = createContext<{ source: string; target: string; color?: string } | null>(null);
+export interface GraphHighlight {
+  nodes: ReadonlySet<string>;
+  edges: ReadonlySet<string>;
+  color?: string;
+}
+
+export const HoveredEdgeContext = createContext<GraphHighlight | null>(null);

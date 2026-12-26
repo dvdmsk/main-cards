@@ -634,44 +634,34 @@ button.bg-indigo-600:disabled {
   .brand-home > :first-child { transition: none; }
 }
 
-/* The action fan is outside the measured node and never affects its size. */
+/* Graph actions overlay the canvas without changing the measured note size. */
 .graph-note-surface, .graph-note-fan, .graph-note-settings {
-  background: color-mix(in srgb, var(--note-color) 12%, #203139);
+  background: color-mix(in srgb, var(--note-color) 25%, #203139);
 }
-.graph-note-surface {
-  border-color: color-mix(in srgb, var(--note-color) 36%, #39545a);
-  transition: box-shadow 180ms ease, border-color 180ms ease;
+.graph-note-surface, .graph-note-fan, .graph-note-settings {
+  border-color: color-mix(in srgb, var(--note-color) 55%, #39545a);
 }
-.graph-note-surface:hover, .graph-note-surface:focus-within, .graph-note-active {
-  border-color: var(--note-color);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--note-color) 30%, transparent);
-}
-.graph-note-menu-open { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right-color: transparent; }
-.graph-note-fan {
-  border: 1px solid color-mix(in srgb, var(--note-color) 36%, #39545a);
-  border-left: 0;
-  border-radius: 0 100% 100% 0 / 0 50% 50% 0;
-}
-.graph-note-settings { border: 1px solid color-mix(in srgb, var(--note-color) 36%, #39545a); border-left: 0; }
-@media (prefers-reduced-motion: reduce) {
-  .graph-note-surface { transition: none; }
-}
-.graph-note-surface.graph-note-menu-open { border-right-color: transparent; }
+.graph-note-surface { transition: box-shadow 180ms ease, border-color 180ms ease; }
+.graph-note-surface:hover, .graph-note-surface:focus-within, .graph-note-active,
 .graph-note-surface:has(~ .graph-note-fan:hover),
 .graph-note-surface:has(~ .graph-note-settings:hover),
 .graph-note-surface:has(~ .graph-note-settings:focus-visible) {
   box-shadow: 0 0 18px color-mix(in srgb, var(--note-color) 30%, transparent);
 }
-
-/* Compact actions sit inside the note's edge without changing its dimensions. */
-.graph-note-fan { width: 62px; height: min(124px, 84%); }
+.graph-note-fan {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  z-index: 10;
+  width: 64px;
+  height: 128px;
+  transform: translateY(-50%);
+  border: 1px solid color-mix(in srgb, var(--note-color) 55%, #39545a);
+  border-left: 0;
+  border-radius: 0 100% 100% 0 / 0 50% 50% 0;
+}
 .graph-note-fan button:not([aria-label="Закрити налаштування"]) { width: 28px; height: 28px; }
-.graph-note-surface, .graph-note-fan, .graph-note-settings {
-  background: color-mix(in srgb, var(--note-color) 25%, #203139);
-}
-.graph-note-surface {
-  border-color: color-mix(in srgb, var(--note-color) 55%, #39545a);
-}
+.graph-note-settings { border: 1px solid color-mix(in srgb, var(--note-color) 55%, #39545a); border-left: 0; }
 .graph-note-action { color: var(--note-color); }
 .graph-note-action:hover, .graph-note-task-active {
   background: color-mix(in srgb, var(--note-color) 25%, #203139);
@@ -682,15 +672,18 @@ button.bg-indigo-600:disabled {
 .graph-note-delete:hover { background: #9f1239; color: white; }
 .graph-note-handle { background: var(--note-color); border-color: #18272e; }
 .graph-note-badge { background: color-mix(in srgb, var(--note-color) 18%, transparent); color: var(--note-color); }
-.graph-note-surface [class*="from-indigo-400"] {
-  background: var(--note-color);
-}
+.graph-note-surface [class*="from-indigo-400"] { background: var(--note-color); }
 .graph-note-banner {
   color: var(--note-color);
   border-color: color-mix(in srgb, var(--note-color) 40%, transparent);
   background: linear-gradient(135deg, color-mix(in srgb, var(--note-color) 35%, #203139), #203139);
 }
-.graph-task-related {
-  border-color: var(--task-link-color);
-  box-shadow: 0 0 16px color-mix(in srgb, var(--task-link-color) 35%, transparent);
+.react-flow__handle.graph-note-action { background: transparent; }
+.react-flow__handle.graph-note-action:hover { background: color-mix(in srgb, var(--note-color) 22%, #203139); }
+.graph-task-surface:hover, .graph-task-surface:focus-within, .graph-task-surface.graph-task-related {
+  border-color: var(--task-link-color, #5ddbc3);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--task-link-color, #5ddbc3) 40%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .graph-note-surface { transition: none; }
 }

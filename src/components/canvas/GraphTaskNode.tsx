@@ -9,7 +9,7 @@ export type GraphTaskNodeType = Node<{ task: GraphTask }, 'graphTask'>;
 export const GraphTaskNode = memo(function GraphTaskNode({ id, data }: NodeProps<GraphTaskNodeType>) {
   const { task } = data;
   const hovered = useContext(HoveredEdgeContext);
-  const related = hovered?.target === id;
+  const related = hovered?.nodes.has(id) ?? false;
   const Icon = task.item.isCompleted ? CheckSquare : Square;
   return <div style={{ '--task-link-color': hovered?.color ?? '#5ddbc3' } as React.CSSProperties}
     className={"graph-task-surface relative w-[190px] rounded-xl border border-teal-600/50 bg-[#203b3d] p-3 text-slate-100 shadow-sm transition-shadow " + (related ? "graph-task-related" : "")}>

@@ -60,7 +60,7 @@ export const SmartEdge = memo(function SmartEdge({ id, source, target, sourceX, 
     c1: { x: sourceX, y: sourceY + 50 }, c2: { x: targetX, y: targetY - 50 }, sides: 'fallback',
   };
   const animated = useAnimatedCurve(curve);
-  const active = hovered?.source === source && hovered.target === target;
+  const active = hovered?.edges.has(id) ?? false;
   return <BaseEdge id={id} path={curvePath(animated)} markerEnd={markerEnd} interactionWidth={24}
     style={{ ...style, strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: active ? 3.5 : style?.strokeWidth ?? 2.2,
       filter: active ? 'drop-shadow(0 0 5px currentColor)' : undefined }} />;

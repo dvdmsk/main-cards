@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { FolderPlus } from 'lucide-react';
+import { FolderPlus, Settings2 } from 'lucide-react';
 import { CreateWorkspaceModal } from './CreateWorkspaceModal';
 import type { Workspace } from '../../types/card';
 import { WorkspacePicker } from './WorkspacePicker';
 
 interface MobileWorkspaceBarProps {
+  onOpenSettings?: () => void;
   workspaces: Workspace[];
   currentUserId: string | null;
   onLeaveWorkspace: (id: string) => void;
@@ -17,6 +18,7 @@ interface MobileWorkspaceBarProps {
 }
 
 export function MobileWorkspaceBar({
+  onOpenSettings,
   workspaces,
   currentUserId,
   onLeaveWorkspace,
@@ -28,6 +30,15 @@ export function MobileWorkspaceBar({
   onManageMembers,
 }: MobileWorkspaceBarProps) {
   const [creating, setCreating] = useState(false);
+  if (onOpenSettings) {
+    const selected = workspaces.find(w => w.id === selectedWorkspaceId);
+    return <div className="flex shrink-0 items-center border-b border-[#39545a] bg-[#18272e] px-3 py-2 md:hidden">
+      <button type="button" onClick={onOpenSettings} className="flex h-10 w-full items-center gap-2 rounded-lg border border-[#39545a] bg-[#263940] px-2 text-sm text-slate-200">
+        <span>{selected?.appearance?.icon ?? '🗂️'}</span><span className="min-w-0 flex-1 truncate text-left">{selected?.name ?? 'Робочий простір'}</span>
+        <Settings2 className="h-5 w-5 text-indigo-400" />
+      </button>
+    </div>;
+  }
   return (
     <>
     {creating && <CreateWorkspaceModal onCancel={() => setCreating(false)} onCreate={name => {

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { FolderPlus } from 'lucide-react';
+import { FolderPlus, Settings2 } from 'lucide-react';
 import type { Workspace } from '../../types/card';
 import { WorkspacePicker } from '../workspace/WorkspacePicker';
 import { CreateWorkspaceModal } from '../workspace/CreateWorkspaceModal';
 
 interface WorkspaceListSectionProps {
+  onOpenSettings?: () => void;
   workspaces: Workspace[];
   currentUserId: string | null;
   onLeaveWorkspace: (id: string) => void;
@@ -18,6 +19,7 @@ interface WorkspaceListSectionProps {
 }
 
 export function WorkspaceListSection({
+  onOpenSettings,
   workspaces,
   currentUserId,
   onLeaveWorkspace,
@@ -29,6 +31,15 @@ export function WorkspaceListSection({
   onManageMembers,
 }: WorkspaceListSectionProps) {
   const [adding, setAdding] = useState(false);
+
+  if (onOpenSettings) return <div className="border-b border-[#39545a] px-3 py-3">
+    <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Робочий простір</div>
+    <button type="button" onClick={onOpenSettings} className="flex h-10 w-full items-center gap-2 rounded-lg border border-[#39545a] bg-[#263940] px-2 text-sm text-slate-200">
+      <span>{workspaces.find(w => w.id === activeWorkspaceId)?.appearance?.icon ?? '🗂️'}</span>
+      <span className="min-w-0 flex-1 truncate text-left">{workspaces.find(w => w.id === activeWorkspaceId)?.name ?? 'Обрати простір'}</span>
+      <Settings2 className="h-4 w-4 shrink-0 text-indigo-400" />
+    </button>
+  </div>;
 
   return (
     <div className="border-b border-[#39545a] px-2.5 py-2.5">

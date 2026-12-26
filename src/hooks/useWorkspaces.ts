@@ -13,7 +13,7 @@ import {
   writeCloudWorkspace,
 } from '../lib/repositories/workspaceRepository';
 import { createId } from '../lib/tree';
-import type { Workspace, WorkspaceMember } from '../types/card';
+import type { Workspace, WorkspaceMember, WorkspaceAppearance } from '../types/card';
 
 export const DEFAULT_WORKSPACE_ID = 'default-workspace';
 
@@ -113,7 +113,7 @@ export function useWorkspaces(member: WorkspaceMember | null) {
   }, [useCloud, userId]);
 
   const addWorkspace = useCallback(
-    async (name: string, onCreated?: (workspace: Workspace) => void) => {
+    async (name: string, onCreated?: (workspace: Workspace) => void, appearance?: WorkspaceAppearance) => {
       const currentMember: WorkspaceMember = memberRef.current ?? {
         uid: 'local-demo',
         displayName: 'Локальний користувач',
@@ -121,7 +121,8 @@ export function useWorkspaces(member: WorkspaceMember | null) {
       const ws: Workspace = {
         id: createId(),
         userId: currentMember.uid,
-        name: name.trim() || 'Новий розділ',
+        name: name.trim() || 'Нова майстерня',
+        ...(appearance ? { appearance } : {}),
         createdAt: new Date().toISOString(),
         memberIds: [currentMember.uid],
         members: { [currentMember.uid]: currentMember },
@@ -154,12 +155,12 @@ export function useWorkspaces(member: WorkspaceMember | null) {
   );
 
   const renameWorkspace = useCallback(
-    async (id: string, name: string) => {
+    async (id: string, name: string, appearance?: WorkspaceAppearance) => {
       const trimmed = name.trim();
       if (!trimmed) return;
       const previous = workspaces.find((workspace) => workspace.id === id);
       if (!previous) throw new Error('Workspace not found');
-      const updated = { ...previous, name: trimmed };
+      const updated = { ...previous, name: trimmed, ...(appearance ? { appearance } : {}) };
       setWorkspaces((list) => {
         const next = list.map((item) => (item.id === id ? updated : item));
         if (!useCloud) saveLocalWorkspaces(next);

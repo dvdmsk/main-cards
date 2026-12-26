@@ -5,6 +5,12 @@ export interface WorkspaceMember {
   photoURL?: string;
 }
 
+export interface WorkspaceAppearance {
+  color: string;
+  icon: string;
+  customColors?: string[];
+}
+
 export interface Workspace {
   id: string;
   userId: string;
@@ -13,6 +19,7 @@ export interface Workspace {
   memberIds: string[];
   members: Record<string, WorkspaceMember>;
   inviteCode?: string;
+  appearance?: WorkspaceAppearance;
 }
 
 export interface TaskStatusEvent {

@@ -976,3 +976,26 @@ button.bg-indigo-600:disabled {
   border-radius: 50%;
   background: transparent;
 }
+
+/* Workspace accent also colors the ambient light and graph grid. */
+:root[style*="--workspace-color"] .app-aurora {
+  background: color-mix(in srgb, var(--workspace-color) 12%, #101c24);
+}
+:root[style*="--workspace-color"] .app-aurora::before {
+  background:
+    radial-gradient(ellipse 38% 34% at 20% 30%, color-mix(in srgb, var(--workspace-color) 38%, transparent), transparent 100%),
+    radial-gradient(ellipse 43% 39% at 70% 24%, color-mix(in srgb, var(--workspace-color) 29%, #44779855), transparent 100%),
+    radial-gradient(ellipse 40% 34% at 55% 82%, color-mix(in srgb, var(--workspace-color) 24%, transparent), transparent 100%),
+    radial-gradient(ellipse 33% 40% at 92% 62%, #756dbb42, transparent 100%);
+}
+:root[style*="--workspace-color"] .app-aurora::after,
+:root[style*="--workspace-color"] .aurora-detail {
+  background: radial-gradient(ellipse at 38% 62%, color-mix(in srgb, var(--workspace-color) 20%, transparent), transparent 65%),
+    radial-gradient(ellipse at 80% 30%, #9586d12b, transparent 60%);
+}
+:root[style*="--workspace-color"] .mind-graph .react-flow__background pattern line {
+  stroke: color-mix(in srgb, var(--workspace-color) 28%, transparent);
+}
+:root[style*="--workspace-color"] {
+  --workspace-grid-color: color-mix(in srgb, var(--workspace-color) 28%, transparent);
+}

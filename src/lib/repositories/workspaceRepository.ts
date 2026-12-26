@@ -57,6 +57,7 @@ export function normalizeWorkspace(raw: Partial<Workspace>, id: string, fallback
     memberIds,
     members,
     inviteCode: typeof raw.inviteCode === 'string' ? raw.inviteCode : undefined,
+    ...(raw.appearance && /^#[0-9a-f]{6}$/i.test(raw.appearance.color) ? { appearance: raw.appearance } : {}),
   };
 }
 

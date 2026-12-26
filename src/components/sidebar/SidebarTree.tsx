@@ -6,6 +6,7 @@ import { CardTreeNode } from './CardTreeNode';
 import { WorkspaceListSection } from './WorkspaceListSection';
 
 interface SidebarTreeProps {
+  onOpenWorkspaceSettings?: () => void;
   workspaces: Workspace[];
   currentUserId: string | null;
   onLeaveWorkspace: (id: string) => void;
@@ -25,6 +26,7 @@ interface SidebarTreeProps {
 }
 
 export const SidebarTree = memo(function SidebarTree({
+  onOpenWorkspaceSettings,
   workspaces,
   currentUserId,
   onLeaveWorkspace,
@@ -65,6 +67,7 @@ export const SidebarTree = memo(function SidebarTree({
   return (
     <aside className="animate-slide-right-in flex h-full w-64 shrink-0 flex-col border-r border-[#39545a] bg-[#1b2b33]">
       <WorkspaceListSection
+        onOpenSettings={onOpenWorkspaceSettings}
         workspaces={workspaces}
         currentUserId={currentUserId}
         onLeaveWorkspace={onLeaveWorkspace}

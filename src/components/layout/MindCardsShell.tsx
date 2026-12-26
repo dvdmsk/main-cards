@@ -27,6 +27,7 @@ import { PasteModal } from '../paste/PasteModal';
 import { SidebarTree } from '../sidebar/SidebarTree';
 import { Toast } from '../ui/Toast';
 import { MobileWorkspaceBar } from '../workspace/MobileWorkspaceBar';
+import { WorkspaceSettingsModal } from '../workspace/WorkspaceSettingsModal';
 import { RenameWorkspaceModal } from '../workspace/RenameWorkspaceModal';
 import { WorkspaceMembersModal } from '../workspace/WorkspaceMembersModal';
 import { TopBar } from './TopBar';
@@ -86,6 +87,7 @@ export function MindCardsShell({
     leaveWorkspace,
   } = useWorkspaces(currentMember);
 
+  const [workspaceSettingsOpen, setWorkspaceSettingsOpen] = useState(false);
   const validatedWorkspaceScope = useRef<string | null>(null);
   useEffect(() => {
     const scope = user?.uid ?? 'local';
@@ -139,6 +141,26 @@ export function MindCardsShell({
   }, [workspaces, session.activeWorkspaceId, session.selectWorkspace]);
 
   const currentWorkspaceId = resolvedWorkspace?.id ?? DEFAULT_WORKSPACE_ID;
+  useEffect(() => {
+    const root = document.documentElement;
+    const color = resolvedWorkspace?.appearance?.color;
+    if (color && /^#[0-9a-f]{6}$/i.test(color)) {
+      root.style.setProperty('--workspace-color', color);
+      for (const [shade, white, black] of [
+        [50, 95, 0], [100, 88, 0], [200, 75, 0], [300, 55, 0], [400, 30, 0],
+        [500, 0, 0], [600, 0, 22], [700, 0, 35], [800, 0, 48], [900, 0, 62], [950, 0, 78],
+      ]) {
+        const tone = white ? `color-mix(in srgb, ${color}, white ${white}%)`
+          : black ? `color-mix(in srgb, ${color}, black ${black}%)` : color;
+        root.style.setProperty('--color-indigo-' + shade, tone);
+        root.style.setProperty('--color-teal-' + shade, tone);
+      }
+    }
+    return () => {
+      root.style.removeProperty('--workspace-color');
+      for (const shade of [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]) { root.style.removeProperty('--color-indigo-' + shade); root.style.removeProperty('--color-teal-' + shade); }
+    };
+  }, [resolvedWorkspace?.appearance?.color]);
   const currentWorkspaceName = resolvedWorkspace?.name ?? 'Основний розділ';
   const standalone = useStandaloneTasks(resolvedWorkspace?.id, user?.uid ?? null, view === 'tasks' || view === 'graph' || analyticsOpen);
   const currentWorkspaceMembers = useMemo(
@@ -239,6 +261,22 @@ export function MindCardsShell({
         onLogout={onLogout}
       />
 
+      {workspaceSettingsOpen && <WorkspaceSettingsModal workspaces={workspaces} selectedId={currentWorkspaceId}
+        userId={user?.uid ?? null} onClose={() => setWorkspaceSettingsOpen(false)}
+        onSelect={session.selectWorkspace}
+        onCreate={async (name, appearance) => {
+          const ws = await addWorkspace(name, undefined, appearance);
+          session.selectWorkspace(ws.id);
+          setWorkspaceSettingsOpen(false);
+        }}
+        onSave={async (id, name, appearance) => {
+          await renameWorkspace(id, name, appearance);
+          setWorkspaceSettingsOpen(false);
+        }}
+        onShare={id => { setWorkspaceSettingsOpen(false); setMembersWorkspaceId(id); }}
+        onDelete={id => { setWorkspaceSettingsOpen(false); actions.setDeleteTarget({ kind: 'workspace', id }); }}
+        onLeave={id => { setWorkspaceSettingsOpen(false); setLeaveWorkspaceId(id); }}
+      />}
       {actions.renameTarget && (
         <RenameWorkspaceModal
           initialName={actions.renameTarget.name}
@@ -294,6 +332,7 @@ export function MindCardsShell({
 
       {!isDesktop && (
         <MobileWorkspaceBar
+          onOpenSettings={() => setWorkspaceSettingsOpen(true)}
           workspaces={workspaces}
           currentUserId={user?.uid ?? null}
           onLeaveWorkspace={setLeaveWorkspaceId}

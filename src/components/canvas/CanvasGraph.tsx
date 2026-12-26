@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -96,7 +96,79 @@ function CanvasGraphInner({
   const [taskEditor, setTaskEditor] = useState<{ task?: GraphTask; noteId: string | null; text: string; completed: boolean } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const { fitView } = useReactFlow();
+  const { fitView, getViewport, setViewport } = useReactFlow();
+  const touchPan = useRef<{
+    pointers: Map<number, { x: number; y: number }>;
+    start: { x: number; y: number; distance: number };
+    viewport: { x: number; y: number; zoom: number };
+    frame: number | null;
+    next: { x: number; y: number; zoom: number } | null;
+  } | null>(null);
+
+  useEffect(() => () => {
+    if (touchPan.current?.frame != null) cancelAnimationFrame(touchPan.current.frame);
+  }, []);
+
+  const startTouchPan = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'touch') return;
+    const target = event.target as Element;
+    if (!touchPan.current && (!target.classList.contains('react-flow__pane') ||
+      target.closest('button, .react-flow__node, .react-flow__edge, .react-flow__panel'))) return;
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    const gesture = touchPan.current;
+    if (!gesture) {
+      touchPan.current = { pointers: new Map([[event.pointerId, point]]), start: { ...point, distance: 0 },
+        viewport: getViewport(), frame: null, next: null };
+    } else {
+      gesture.pointers.set(event.pointerId, point);
+      const [a, b] = [...gesture.pointers.values()];
+      if (a && b) {
+        gesture.start = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) };
+        gesture.viewport = gesture.next ?? getViewport();
+      }
+    }
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const moveTouchPan = (event: React.PointerEvent<HTMLDivElement>) => {
+    const gesture = touchPan.current;
+    if (!gesture?.pointers.has(event.pointerId)) return;
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    gesture.pointers.set(event.pointerId, { x: event.clientX - rect.left, y: event.clientY - rect.top });
+    const [a, b] = [...gesture.pointers.values()];
+    const center = b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : a;
+    const distance = b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+    const v = gesture.viewport;
+    const zoom = gesture.start.distance && distance
+      ? Math.max(.2, Math.min(1.8, v.zoom * distance / gesture.start.distance)) : v.zoom;
+    gesture.next = {
+      x: center.x - (gesture.start.x - v.x) * zoom / v.zoom,
+      y: center.y - (gesture.start.y - v.y) * zoom / v.zoom,
+      zoom,
+    };
+    if (gesture.frame === null) gesture.frame = requestAnimationFrame(() => {
+      gesture.frame = null;
+      if (gesture.next) void setViewport(gesture.next, { duration: 0 });
+    });
+  };
+
+  const endTouchPan = (event: React.PointerEvent<HTMLDivElement>) => {
+    const gesture = touchPan.current;
+    if (!gesture?.pointers.delete(event.pointerId)) return;
+    event.stopPropagation();
+    const [remaining] = [...gesture.pointers.values()];
+    if (remaining) {
+      gesture.start = { ...remaining, distance: 0 };
+      gesture.viewport = gesture.next ?? getViewport();
+      return;
+    }
+    if (gesture.frame !== null) cancelAnimationFrame(gesture.frame);
+    if (gesture.next) void setViewport(gesture.next, { duration: 0 });
+    touchPan.current = null;
+  };
   const [layoutRequest, setLayoutRequest] = useState<{ rootId?: string } | null>(null);
   const alignBranch = useCallback((id: string) => setLayoutRequest({ rootId: id }), []);
   const openNewTask = useCallback((noteId: string | null) => {
@@ -324,7 +396,15 @@ function CanvasGraphInner({
   );
 
   return (
-    <div className="mind-graph relative h-full w-full">
+    <div className="mind-graph relative h-full w-full"
+      onPointerDownCapture={startTouchPan}
+      onPointerMoveCapture={moveTouchPan}
+      onPointerUpCapture={endTouchPan}
+      onPointerCancelCapture={endTouchPan}
+      onTouchStartCapture={event => { if (touchPan.current) event.stopPropagation(); }}
+      onTouchMoveCapture={event => { if (touchPan.current) event.stopPropagation(); }}
+      onTouchEndCapture={event => { if (touchPan.current) event.stopPropagation(); }}
+    >
       <ActionMenu
         showButton={false}
         disableTouchContextMenu
@@ -377,7 +457,7 @@ function CanvasGraphInner({
               variant={BackgroundVariant.Lines}
               gap={32}
               size={1}
-              color="rgba(80, 168, 151, 0.24)"
+              color="var(--workspace-grid-color, rgba(80, 168, 151, 0.24))"
             />
             <Controls position="bottom-left" showInteractive={false} />
           </ReactFlow>

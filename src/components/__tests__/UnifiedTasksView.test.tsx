@@ -40,17 +40,20 @@ describe('task views', () => {
     await user.click(screen.getByRole('tab', { name: 'Завтра' }));
     expect(screen.getByText('Задача нотатки')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Вигляд і фільтри задач' }));
-    await user.click(screen.getByRole('menuitem', { name: 'За нотатками' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'За нотатками' }));
+    expect(screen.queryByText('Задача нотатки')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Робота.*2/ }));
     expect(screen.getByText('Задача нотатки')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Робота' })).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Нотатка' })).not.toBeInTheDocument();
-    await waitFor(() => expect(stats).toHaveBeenLastCalledWith({ total: 3, completed: 0, remaining: 3, percent: 0 }));
+    await waitFor(() => expect(stats).toHaveBeenLastCalledWith({ total: 2, completed: 0, remaining: 2, percent: 0 }));
   });
   it('opens note tasks and shows history independently of the selected note and day', async () => {
     const user = userEvent.setup();
     setup([{ id: 'done', workspaceId: 'w', text: 'Виконана задача', isCompleted: true, completedAt: '2026-01-01T12:00:00Z' }]);
     await user.click(screen.getByRole('button', { name: 'Вигляд і фільтри задач' }));
-    await user.click(screen.getByRole('menuitem', { name: 'За нотатками' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'За нотатками' }));
+    await user.click(screen.getByRole('button', { name: /Робота.*2/ }));
     await user.click(screen.getByRole('group', { name: 'Задача: Задача нотатки' }));
     expect(screen.getByRole('dialog', { name: 'Деталі задачі' })).toBeInTheDocument();
     await user.click(within(screen.getByRole('dialog', { name: 'Деталі задачі' })).getByRole('button', { name: 'Закрити' }));
@@ -61,7 +64,19 @@ describe('task views', () => {
     expect(screen.queryByText('Задача нотатки')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Вигляд і фільтри задач' }));
     await user.click(screen.getByRole('menuitem', { name: 'До активних задач' }));
-    expect(screen.getByText('Задача нотатки')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Робота.*2/ })).toBeInTheDocument();
+    expect(screen.queryByText('Задача нотатки')).not.toBeInTheDocument();
+  });
+  it('switches to date view when the active notes option is selected again', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole('button', { name: 'Вигляд і фільтри задач' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'За нотатками' }));
+    await user.click(screen.getByRole('button', { name: 'Вигляд і фільтри задач' }));
+    const active = screen.getByRole('menuitemradio', { name: 'За нотатками' });
+    expect(active).toHaveAttribute('aria-checked', 'true');
+    await user.click(active);
+    expect(screen.getByRole('tab', { name: 'Сьогодні' })).toHaveAttribute('aria-selected', 'true');
   });
   it('imports a pasted rich bullet list even when plain text has no markers', async () => {
     const user = userEvent.setup();

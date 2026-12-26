@@ -8,6 +8,7 @@ export interface MenuAction {
   onSelect: () => void;
   danger?: boolean;
   disabled?: boolean;
+  checked?: boolean;
 }
 
 interface ActionMenuProps {
@@ -130,7 +131,8 @@ export function ActionMenu({
                 <button
                   key={action.label}
                   type="button"
-                  role="menuitem"
+                  role={action.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                  aria-checked={action.checked}
                   disabled={action.disabled}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -144,6 +146,7 @@ export function ActionMenu({
                 >
                   <span className="flex shrink-0 items-center">{action.icon}</span>
                   <span className="min-w-0 flex-1 whitespace-normal break-words">{action.label}</span>
+                  {action.checked && <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-teal-300" />}
                 </button>
               ))}
             </div>

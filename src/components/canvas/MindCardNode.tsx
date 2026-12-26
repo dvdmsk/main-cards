@@ -1,10 +1,13 @@
 import { memo, useEffect, useMemo, useState } from 'react';
-import { Handle, Position, useUpdateNodeInternals, type Node, type NodeProps } from '@xyflow/react';
+import { Handle, Position, useConnection, useUpdateNodeInternals, type Node, type NodeProps } from '@xyflow/react';
 import { CheckCircle2, Image as ImageIcon, Link2, ListTodo, Palette, Settings2, Trash2, FilePlus2 } from 'lucide-react';
 import { formatShortTimestamp, stripMarkdownPreview } from '../../lib/clipboard';
 import { computeCardStats } from '../../lib/tree';
 import type { CardItem } from '../../types/card';
 import { NoteVisualBanner } from './NoteVisual';
+import { HoveredEdgeContext } from '../../contexts/HoveredEdgeContext';
+import { useContext } from 'react';
+import { noteColor } from '../../lib/graphConnection';
 import { TaskProgressBar } from '../ui/TaskProgressBar';
 
 export interface MindCardNodeData extends Record<string, unknown> {
@@ -29,9 +32,13 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
   const { card, isSelected, childCount, onAddChild, onVisual, onToggleTasks, showTasks, taskCount, onDeleteCard } = data;
   const [hovered, setHovered] = useState(false);
   const [pinned, setPinned] = useState(false);
-  const settings = hovered || pinned;
+  const connecting = useConnection(state => state.inProgress && state.fromNode?.id === card.id);
+  const settings = hovered || pinned || connecting;
+  const hoveredEdge = useContext(HoveredEdgeContext);
+  const related = hoveredEdge?.source === card.id || hoveredEdge?.target === card.id;
+  const color = noteColor(card.graphColor);
   const updateInternals = useUpdateNodeInternals();
-  useEffect(() => { updateInternals(card.id); }, [card.id, settings, card.graphVisual, updateInternals]);
+  useEffect(() => { updateInternals(card.id); }, [card.id, card.graphVisual, updateInternals]);
   const stats = useMemo(() => computeCardStats(card), [card]);
   const preview = useMemo(() => stripMarkdownPreview(card.contentMarkdown, 84), [card.contentMarkdown]);
   const shortDate = useMemo(() => formatShortTimestamp(card.copiedAt), [card.copiedAt]);
@@ -39,12 +46,14 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
   return <div
     onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true); }}
     onPointerLeave={event => { if (event.pointerType === 'mouse') setHovered(false); }}
+    onFocusCapture={event => { if (event.target.matches(":focus-visible")) setHovered(true); }}
+    onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHovered(false); }}
     onKeyDown={event => { if (event.key === 'Escape') { setPinned(false); setHovered(false); } }}
     onContextMenu={event => { event.preventDefault(); event.stopPropagation(); setPinned(true); }}
-    className="relative w-[248px]">
-    <div className={'relative min-h-[156px] rounded-xl border bg-[#263940] text-left transition-colors ' +
-      (settings ? '!rounded-r-none border-r-0 ' : '') +
-      (isSelected ? 'border-teal-400 shadow-[0_0_0_1px_rgba(45,212,191,0.4)]' : 'border-[#39545a]')}>
+    className="relative w-[248px]"
+    style={{ '--note-color' : color } as React.CSSProperties}>
+    <div className={'graph-note-surface relative min-h-[156px] rounded-xl border text-left ' +
+      (isSelected || related ? 'graph-note-active ' : '') + (settings ? 'graph-note-menu-open' : '')}>
       <Handle type="target" position={Position.Top} title="Точка підключення"
         className="!h-3 !w-6 !rounded-full !border-[#18272e] !bg-teal-500" />
       <NoteVisualBanner card={card} />
@@ -72,14 +81,9 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
       <Handle type="source" position={Position.Bottom} isConnectable={false}
         className="!h-2 !w-2 !border-[#18272e] !bg-teal-500" />
     </div>
-    {!settings && <button type="button" aria-label="Налаштування нотатки" aria-expanded={false}
-      onClick={event => { event.stopPropagation(); setPinned(true); }}
-      className="nodrag nopan absolute -right-5 top-1/2 flex h-10 w-5 -translate-y-1/2 items-center justify-center rounded-r-full border border-l-0 border-[#39545a] bg-[#263940] text-teal-300">
-      <Settings2 className="h-3.5 w-3.5" />
-    </button>}
-    {settings && <div className="nodrag nopan absolute inset-y-0 left-full z-10 w-[84px] rounded-r-[100%] border border-l-0 border-[#39545a] bg-[#263940]"
-      style={{ borderTopRightRadius: '100% 50%', borderBottomRightRadius: '100% 50%' }}>
-      {onVisual && <button type="button" title="Позначка" aria-label="Позначка" className={fanButton} style={{ top: '5%', left: 12 }}
+    <div aria-hidden={!settings} className={"graph-note-fan nodrag nopan absolute inset-y-0 left-full z-10 w-[84px] " + (settings ? "" : "invisible pointer-events-none")}
+      >
+      {onVisual && <button type="button" title="Вигляд нотатки" aria-label="Вигляд нотатки" className={fanButton} style={{ top: '5%', left: 12 }}
         onClick={event => { event.stopPropagation(); onVisual(card.id); }}><Palette className="h-4 w-4" /></button>}
       <Handle type="source" id="connect" position={Position.Right} title="Перетягни для зв’язку"
         style={{ top: '28%', left: 42, right: 'auto', transform: 'none' }}
@@ -97,8 +101,11 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
       {pinned && <button type="button" aria-label="Закрити налаштування" title="Закрити"
         onClick={event => { event.stopPropagation(); setPinned(false); setHovered(false); }}
         className="absolute -bottom-3 left-0 h-5 w-5 rounded-full bg-[#30464b] text-xs text-slate-300">×</button>}
-    </div>}
-    <Handle type="source" position={Position.Bottom} isConnectable={false}
-      className="!h-2 !w-2 !border-[#18272e] !bg-teal-500" />
+    </div>
+    <button type="button" aria-label="Налаштування нотатки" aria-expanded={settings}
+      onClick={event => { event.stopPropagation(); setPinned(!pinned); }}
+      className="graph-note-settings nodrag nopan absolute left-full top-1/2 z-20 flex h-10 w-5 -translate-y-1/2 items-center justify-center rounded-r-full text-teal-300">
+      <Settings2 className="h-3.5 w-3.5" />
+    </button>
   </div>;
 });

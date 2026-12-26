@@ -16,6 +16,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { FilePlus2, ListPlus, LayoutGrid, Plus } from 'lucide-react';
+import { HoveredEdgeContext } from '../../contexts/HoveredEdgeContext';
 import { EdgeNodesContext } from '../../contexts/EdgeNodesContext';
 import { buildGraphElements } from '../../lib/graphBuilder';
 import { isValidCardConnection } from '../../lib/tree';
@@ -78,6 +79,7 @@ function CanvasGraphInner({
   onConnectCards,
   onDisconnectCards,
 }: CanvasGraphInnerProps) {
+  const [hoveredEdge, setHoveredEdge] = useState<{ source: string; target: string } | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<{ source: string; target: string } | null>(null);
   const [noteVisibility, setNoteVisibility] = useState<Record<string, boolean>>(() =>
     readJsonStorage('mindcards_graph_visible_notes_v2', () => {
@@ -213,7 +215,8 @@ function CanvasGraphInner({
           { label: 'Вирівняти', icon: <LayoutGrid className="h-4 w-4" />, onSelect: handleAutoLayout },
         ]}
       >
-        <EdgeNodesContext.Provider value={initialNodes}>
+        <HoveredEdgeContext.Provider value={hoveredEdge}>
+        <EdgeNodesContext.Provider value={nodes}>
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -225,6 +228,8 @@ function CanvasGraphInner({
             nodeDragThreshold={8}
             paneClickDistance={8}
             onNodeClick={handleNodeClick}
+            onEdgeMouseEnter={(_event, edge) => setHoveredEdge({ source: edge.source, target: edge.target })}
+            onEdgeMouseLeave={() => setHoveredEdge(null)}
             onEdgeClick={(_event, edge) => setSelectedEdge({ source: edge.source, target: edge.target })}
             onNodeDragStop={handleNodeDragStop}
             onConnect={handleConnect}
@@ -247,6 +252,7 @@ function CanvasGraphInner({
             <Controls position="bottom-left" showInteractive={false} />
           </ReactFlow>
         </EdgeNodesContext.Provider>
+        </HoveredEdgeContext.Provider>
       </ActionMenu>
 
       {selectedEdge && (

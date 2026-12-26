@@ -1,5 +1,6 @@
 import type { Node, Edge } from '@xyflow/react';
 import type { CardItem, CardPosition, TodoItem } from '../types/card';
+import { noteColor } from './graphConnection';
 import type { StandaloneTask } from '../hooks/useStandaloneTasks';
 
 export interface GraphTask {
@@ -25,6 +26,7 @@ export function graphTasks(cards: CardItem[], tasks: StandaloneTask[]): GraphTas
 
 export function taskGraphElements(tasks: GraphTask[], noteNodes: Node[]): { nodes: Node[]; edges: Edge[] } {
   const positions = new Map(noteNodes.map(node => [node.id, node.position]));
+  const colors = new Map(noteNodes.map(node => [node.id, (node.data.card as CardItem | undefined)?.graphColor]));
   const counts = new Map<string, number>();
   const edges: Edge[] = [];
   const nodes = tasks.map((task, index): Node => {
@@ -34,8 +36,8 @@ export function taskGraphElements(tasks: GraphTask[], noteNodes: Node[]): { node
     const fallback: CardPosition = parent
       ? { x: parent.x + (slot % 3 - 1) * 210, y: parent.y + 200 + Math.floor(slot / 3) * 110 }
       : { x: -500 + (index % 3) * 200, y: Math.floor(index / 3) * 100 };
-    if (parent) edges.push({ id: 'task-edge:' + task.nodeId, source: task.noteId!, target: task.nodeId, type: 'smoothstep',
-      style: { stroke: '#5da99c', strokeWidth: 1.5 } });
+    if (parent) edges.push({ id: 'task-edge:' + task.nodeId, source: task.noteId!, target: task.nodeId, type: 'smart',
+      style: { stroke: noteColor(colors.get(task.noteId!)), strokeWidth: 2.2 } });
     return { id: task.nodeId, type: 'graphTask', position: task.item.graphPosition ?? fallback, data: { task } };
   });
   return { nodes, edges };

@@ -1,15 +1,25 @@
-import { useState } from 'react';
-import { BookOpen, FileText, FolderKanban, Lightbulb, ImagePlus, type LucideIcon } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
+import { BookOpen, FileText, FolderKanban, Lightbulb, ImagePlus, CalendarDays, Search, ListTodo, Library, Gavel, UserRound, Map, Archive, Smile, type LucideIcon } from 'lucide-react';
 import type { CardItem, NoteVisual, NoteVisualType } from '../../types/card';
 import { compressImageToDataUrl } from '../../lib/clipboard';
 import { createId } from '../../lib/tree';
 import { Modal } from '../ui/Modal';
+
+const EmojiPicker = lazy(() => import('emoji-picker-react'));
 
 const types: Record<NoteVisualType, { label: string; icon: LucideIcon }> = {
   idea: { label: 'Ідея', icon: Lightbulb },
   document: { label: 'Документ', icon: FileText },
   project: { label: 'Проєкт', icon: FolderKanban },
   reference: { label: 'Довідка', icon: BookOpen },
+  meeting: { label: 'Зустріч', icon: CalendarDays },
+  research: { label: 'Дослідження', icon: Search },
+  task: { label: 'Завдання', icon: ListTodo },
+  resource: { label: 'Ресурс', icon: Library },
+  decision: { label: 'Рішення', icon: Gavel },
+  person: { label: 'Людина', icon: UserRound },
+  plan: { label: 'План', icon: Map },
+  archive: { label: 'Архів', icon: Archive },
 };
 
 export function NoteVisualMark({ card }: { card: CardItem }) {
@@ -47,21 +57,39 @@ export function NoteVisualDialog({ card, onSave, onClose }: {
   const [visual, setVisual] = useState<NoteVisual | null>(card.graphVisual ?? null);
   const [images, setImages] = useState(card.images);
   const [emoji, setEmoji] = useState(card.graphVisual?.kind === 'emoji' ? card.graphVisual.value : '');
+  const [color, setColor] = useState(card.graphColor ?? '');
+  const [showEmoji, setShowEmoji] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const choice = (active: boolean) => 'rounded-lg border px-3 py-2 text-sm ' + (active ? 'border-teal-400 bg-teal-700/30 text-white' : 'border-[#4b636d] text-slate-300');
-  return <Modal ariaLabel="Позначка нотатки" onClose={onClose} zIndexClass="z-[120]">
-    <h2 className="mb-2 text-lg font-semibold text-white">Позначка в графі</h2>
-    <p className="mb-3 text-sm text-slate-400">Необов’язкова візуальна позначка нотатки.</p>
+  return <Modal ariaLabel="Вигляд нотатки" onClose={onClose} zIndexClass="z-[120]">
+    <h2 className="mb-2 text-lg font-semibold text-white">Вигляд нотатки</h2>
+    <p className="mb-3 text-sm text-slate-400">Колір, тип і зображення для графа.</p>
     <div className="space-y-3">
       <button type="button" className={choice(!visual)} onClick={() => setVisual(null)}>Без позначки</button>
-      <label className="block text-sm text-slate-300">Емодзі
-        <input value={emoji} placeholder="Наприклад, 💼" maxLength={16} onChange={event => {
-          const value = event.target.value;
-          setEmoji(value);
-          setVisual(value.trim() ? { kind: 'emoji', value: value.trim() } : null);
-        }} className="mt-1 w-full rounded-lg border border-[#4b636d] bg-[#1b2b33] p-2 text-white" />
-      </label>
+      <div>
+        <p className="mb-1 text-sm text-slate-300">Колір нотатки</p>
+        <div className="flex flex-wrap items-center gap-2">
+          {['#5ddbc3', '#60a5fa', '#a78bfa', '#f472b6', '#fb923c', '#facc15', '#4ade80', '#94a3b8'].map(value =>
+            <button key={value} type="button" aria-label={'Колір ' + value} aria-pressed={color === value}
+              onClick={() => setColor(value)} style={{ background: value }}
+              className={'h-7 w-7 rounded-full ' + (color === value ? 'ring-2 ring-white ring-offset-2 ring-offset-[#203139]' : '')} />)}
+          <input type="color" aria-label="Власний колір" value={color || '#5ddbc3'} onChange={event => setColor(event.target.value)} />
+          {color && <button type="button" className="text-xs text-slate-300" onClick={() => setColor('')}>За замовчуванням</button>}
+        </div>
+      </div>
+      <div>
+        <button type="button" aria-expanded={showEmoji} className={choice(visual?.kind === 'emoji')}
+          onClick={() => setShowEmoji(value => !value)}><Smile className="mr-1 inline h-4 w-4" /> {emoji || 'Обрати емодзі'}</button>
+        {showEmoji && <div className="mt-2 max-w-full overflow-auto">
+          <Suspense fallback={<p className="text-sm text-slate-400">Завантаження емодзі…</p>}>
+            <EmojiPicker emojiStyle="native" lazyLoadEmojis searchPlaceholder="Пошук емодзі"
+              width="100%" height={320} onEmojiClick={item => {
+                setEmoji(item.emoji); setVisual({ kind: 'emoji', value: item.emoji }); setShowEmoji(false);
+              }} />
+          </Suspense>
+        </div>}
+      </div>
       <div><p className="mb-1 text-sm text-slate-300">Тип нотатки</p>
         <div className="flex flex-wrap gap-2">{(Object.entries(types) as [NoteVisualType, typeof types[NoteVisualType]][]).map(([value, { label, icon: Icon }]) =>
           <button key={value} type="button" className={choice(visual?.kind === 'type' && visual.value === value)}
@@ -94,7 +122,7 @@ export function NoteVisualDialog({ card, onSave, onClose }: {
       <button type="button" onClick={onClose} className="text-sm text-slate-300">Скасувати</button>
       <button type="button" disabled={busy} onClick={() => {
         setBusy(true);
-        void Promise.resolve().then(() => onSave({ graphVisual: visual, ...(images !== card.images ? { images } : {}) }))
+        void Promise.resolve().then(() => onSave({ graphVisual: visual, graphColor: color || null, ...(images !== card.images ? { images } : {}) }))
           .then(onClose).catch(() => setError('Не вдалося зберегти позначку.')).finally(() => setBusy(false));
       }} className="rounded-lg bg-teal-700 px-3 py-2 text-sm text-white">Зберегти</button>
     </div>

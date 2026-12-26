@@ -4,6 +4,7 @@ import type { SmartEdgeType } from '../components/canvas/SmartEdge';
 import type { CardItem } from '../types/card';
 import { getAutoLayoutedElements } from './graphLayout';
 import { sortCardsByOrder } from './tree';
+import { noteColor } from './graphConnection';
 
 interface BuildGraphHandlers {
   onAddChild: (parentId: string) => void;
@@ -68,7 +69,7 @@ export function buildGraphElements(
   for (const [parentId, siblings] of childrenByParent.entries()) {
     siblings.forEach((c, idx) => {
       const isHighlighted = c.id === selectedCardId || parentId === selectedCardId;
-      const strokeColor = isHighlighted ? '#818cf8' : '#475569';
+      const strokeColor = noteColor(cards.find(card => card.id === parentId)?.graphColor);
       rawEdges.push({
         id: `e-${parentId}-${c.id}`,
         source: parentId,
@@ -87,7 +88,7 @@ export function buildGraphElements(
         },
         style: {
           stroke: strokeColor,
-          strokeWidth: isHighlighted ? 2.2 : 1.6,
+          strokeWidth: isHighlighted ? 3 : 2.2, opacity: isHighlighted ? 1 : 0.8,
         },
       });
     });

@@ -51,11 +51,12 @@ export interface CardPosition {
   y: number;
 }
 
-export type NoteVisualType = 'idea' | 'document' | 'project' | 'reference';
+export type NoteVisualType = 'idea' | 'document' | 'project' | 'reference' | 'meeting' | 'research' | 'task' | 'resource' | 'decision' | 'person' | 'plan' | 'archive';
 export type NoteVisual = { kind: 'emoji'; value: string } | { kind: 'type'; value: NoteVisualType } | { kind: 'image'; value: string };
 
 export interface CardItem {
   graphVisual?: NoteVisual | null;
+  graphColor?: string | null;
   id: string;
   userId: string;
   workspaceId: string;

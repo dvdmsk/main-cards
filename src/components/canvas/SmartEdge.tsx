@@ -1,7 +1,8 @@
-import { memo, useContext } from 'react';
-import { BaseEdge, type Edge, type EdgeProps, type Node } from '@xyflow/react';
+import { memo, useContext, useEffect, useRef, useState } from 'react';
+import { BaseEdge, type Edge, type EdgeProps } from '@xyflow/react';
 import { EdgeNodesContext } from '../../contexts/EdgeNodesContext';
-import { NODE_HEIGHT, NODE_WIDTH } from '../../lib/graphLayout';
+import { HoveredEdgeContext } from '../../contexts/HoveredEdgeContext';
+import { connectionCurve, curvePath, type ConnectionCurve, type Point } from '../../lib/graphConnection';
 
 export interface SmartEdgeData extends Record<string, unknown> {
   siblingIndex: number;
@@ -11,143 +12,56 @@ export interface SmartEdgeData extends Record<string, unknown> {
 
 export type SmartEdgeType = Edge<SmartEdgeData, 'smart'>;
 
-interface Rect {
-  id: string;
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-  cx: number;
-  cy: number;
+function interpolate(a: ConnectionCurve, b: ConnectionCurve, t: number): ConnectionCurve {
+  const point = (x: Point, y: Point): Point => ({ x: x.x + (y.x - x.x) * t, y: x.y + (y.y - x.y) * t });
+  return { start: point(a.start, b.start), end: point(a.end, b.end), c1: point(a.c1, b.c1), c2: point(a.c2, b.c2), sides: b.sides };
 }
 
-function segmentIntersectsRect(
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  r: Rect,
-): boolean {
-  const minX = Math.min(x1, x2);
-  const maxX = Math.max(x1, x2);
-  const minY = Math.min(y1, y2);
-  const maxY = Math.max(y1, y2);
-  if (maxX < r.left || minX > r.right || maxY < r.top || minY > r.bottom) {
-    return false;
-  }
-
-  for (let i = 1; i <= 7; i++) {
-    const t = i / 8;
-    const px = x1 + (x2 - x1) * t;
-    const py = y1 + (y2 - y1) * t;
-    if (px >= r.left && px <= r.right && py >= r.top && py <= r.bottom) {
-      return true;
+function useAnimatedCurve(curve: ConnectionCurve): ConnectionCurve {
+  const [rendered, setRendered] = useState(curve);
+  const current = useRef(curve);
+  const lastSide = useRef(curve.sides);
+  const frame = useRef<number | null>(null);
+  const target = useRef(curve);
+  target.current = curve;
+  useEffect(() => {
+    const next = target.current;
+    const changedSide = lastSide.current !== next.sides;
+    lastSide.current = next.sides;
+    if (changedSide && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+      const from = current.current;
+      const start = performance.now();
+      const tick = (now: number) => {
+        const t = Math.min(1, (now - start) / 190);
+        const eased = 1 - Math.pow(1 - t, 3);
+        current.current = interpolate(from, target.current, eased);
+        setRendered(current.current);
+        if (t < 1) frame.current = requestAnimationFrame(tick);
+        else frame.current = null;
+      };
+      frame.current = requestAnimationFrame(tick);
+    } else if (frame.current === null) {
+      current.current = next;
+      setRendered(next);
     }
-  }
-  return false;
+  }, [curve.sides, curve.start.x, curve.start.y, curve.end.x, curve.end.y, curve.c1.x, curve.c1.y, curve.c2.x, curve.c2.y]);
+  useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); }, []);
+  return rendered;
 }
 
-function getNodeRect(node: Node): Rect {
-  const width = node.measured?.width ?? NODE_WIDTH;
-  const height = node.measured?.height ?? NODE_HEIGHT;
-  const pad = 18;
-  const left = node.position.x - pad;
-  const top = node.position.y - pad;
-  const right = node.position.x + width + pad;
-  const bottom = node.position.y + height + pad;
-  return {
-    id: node.id,
-    left,
-    right,
-    top,
-    bottom,
-    cx: (left + right) / 2,
-    cy: (top + bottom) / 2,
+export const SmartEdge = memo(function SmartEdge({ id, source, target, sourceX, sourceY, targetX, targetY, style, markerEnd }: EdgeProps<SmartEdgeType>) {
+  const nodes = useContext(EdgeNodesContext);
+  const hovered = useContext(HoveredEdgeContext);
+  const a = nodes.find(node => node.id === source);
+  const b = nodes.find(node => node.id === target);
+  const curve = a && b ? connectionCurve(a, b) : {
+    start: { x: sourceX, y: sourceY }, end: { x: targetX, y: targetY },
+    c1: { x: sourceX, y: sourceY + 50 }, c2: { x: targetX, y: targetY - 50 }, sides: 'fallback',
   };
-}
-
-export const SmartEdge = memo(function SmartEdge({
-  id,
-  source,
-  target,
-  sourceX,
-  sourceY,
-  targetX,
-  targetY,
-  data,
-  style,
-  markerEnd,
-}: EdgeProps<SmartEdgeType>) {
-  const allNodes = useContext(EdgeNodesContext);
-
-  const siblingIndex = data?.siblingIndex ?? 0;
-  const siblingCount = data?.siblingCount ?? 1;
-
-  const centeredSlot = siblingIndex - (siblingCount - 1) / 2;
-  const exitOffset = Math.max(-36, Math.min(36, centeredSlot * 16));
-  const startX = sourceX + exitOffset;
-  const startY = sourceY;
-
-  const dx = targetX - startX;
-  const dy = targetY - startY;
-
-  const obstacles: Rect[] = [];
-  for (const node of allNodes.length <= 100 ? allNodes : []) {
-    if (node.id === source || node.id === target) continue;
-    const rect = getNodeRect(node);
-    if (segmentIntersectsRect(startX, startY, targetX, targetY, rect)) {
-      obstacles.push(rect);
-    }
-  }
-
-  let path: string;
-
-  if (obstacles.length > 0) {
-    const minLeft = Math.min(...obstacles.map((o) => o.left));
-    const maxRight = Math.max(...obstacles.map((o) => o.right));
-    const avgMidX = (startX + targetX) / 2;
-    const distLeft = Math.abs(avgMidX - minLeft);
-    const distRight = Math.abs(maxRight - avgMidX);
-
-    const laneSeparation = centeredSlot * 18;
-    const detourX =
-      distLeft <= distRight
-        ? minLeft - 42 - Math.abs(laneSeparation)
-        : maxRight + 42 + Math.abs(laneSeparation);
-
-    const c1y = startY + Math.max(55, Math.abs(dy) * 0.35);
-    const c2y = targetY - Math.max(55, Math.abs(dy) * 0.35);
-
-    path = `M ${startX} ${startY} C ${detourX} ${c1y}, ${detourX} ${c2y}, ${targetX} ${targetY}`;
-  } else if (dy < 24) {
-    const side = dx >= 0 ? 1 : -1;
-    const swing = Math.max(120, Math.abs(dx) * 0.45) + Math.abs(centeredSlot) * 20;
-    const c1x = startX + side * swing;
-    const c1y = startY + 75;
-    const c2x = targetX - side * swing;
-    const c2y = targetY - 75;
-    path = `M ${startX} ${startY} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${targetX} ${targetY}`;
-  } else {
-    const tension = Math.max(48, Math.min(140, Math.abs(dy) * 0.48));
-    const curveBias = centeredSlot * 14;
-    const c1x = startX + curveBias;
-    const c1y = startY + tension;
-    const c2x = targetX - curveBias * 0.4;
-    const c2y = targetY - tension;
-    path = `M ${startX} ${startY} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${targetX} ${targetY}`;
-  }
-
-  return (
-    <BaseEdge
-      id={id}
-      path={path}
-      markerEnd={markerEnd}
-      interactionWidth={32}
-      style={{
-        strokeLinecap: 'round',
-        strokeLinejoin: 'round',
-        ...style,
-      }}
-    />
-  );
+  const animated = useAnimatedCurve(curve);
+  const active = hovered?.source === source && hovered.target === target;
+  return <BaseEdge id={id} path={curvePath(animated)} markerEnd={markerEnd} interactionWidth={24}
+    style={{ ...style, strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: active ? 3.5 : style?.strokeWidth ?? 2.2,
+      filter: active ? 'drop-shadow(0 0 5px currentColor)' : undefined }} />;
 });

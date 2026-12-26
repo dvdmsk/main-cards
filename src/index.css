@@ -633,3 +633,32 @@ button.bg-indigo-600:disabled {
 @media (prefers-reduced-motion: reduce) {
   .brand-home > :first-child { transition: none; }
 }
+
+/* The action fan is outside the measured node and never affects its size. */
+.graph-note-surface, .graph-note-fan, .graph-note-settings {
+  background: color-mix(in srgb, var(--note-color) 12%, #203139);
+}
+.graph-note-surface {
+  border-color: color-mix(in srgb, var(--note-color) 36%, #39545a);
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+.graph-note-surface:hover, .graph-note-surface:focus-within, .graph-note-active {
+  border-color: var(--note-color);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--note-color) 30%, transparent);
+}
+.graph-note-menu-open { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right-color: transparent; }
+.graph-note-fan {
+  border: 1px solid color-mix(in srgb, var(--note-color) 36%, #39545a);
+  border-left: 0;
+  border-radius: 0 100% 100% 0 / 0 50% 50% 0;
+}
+.graph-note-settings { border: 1px solid color-mix(in srgb, var(--note-color) 36%, #39545a); border-left: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .graph-note-surface { transition: none; }
+}
+.graph-note-surface.graph-note-menu-open { border-right-color: transparent; }
+.graph-note-surface:has(~ .graph-note-fan:hover),
+.graph-note-surface:has(~ .graph-note-settings:hover),
+.graph-note-surface:has(~ .graph-note-settings:focus-visible) {
+  box-shadow: 0 0 18px color-mix(in srgb, var(--note-color) 30%, transparent);
+}

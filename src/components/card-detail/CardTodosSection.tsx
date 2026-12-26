@@ -1,3 +1,4 @@
+import './cardTodosTheme.css';
 import { ClearConfirmModal } from './ClearConfirmModal';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bell, CheckSquare, Plus, Square, Trash2, UserRound, X, Zap } from 'lucide-react';
@@ -211,7 +212,7 @@ export function CardTodosSection({
           {listMode ? `Список (${todos.length})` : `Чекліст (${stats.completed}/${stats.total})`}
         </h4>
         <div className="flex shrink-0 items-center gap-2">
-          <span className={`w-9 text-right text-xs font-semibold text-emerald-400 ${listMode || !stats.total ? 'invisible' : ''}`}>{stats.percent}%</span>
+          <span className={`task-percent w-9 text-right text-xs font-semibold text-emerald-400 ${listMode || !stats.total ? 'invisible' : ''}`}>{stats.percent}%</span>
           <PasteTextButton onText={text => { if (!importList(text)) openNewTodo(text); }}
             onFallback={() => setPasteHint('Встав список у поле нижче через Ctrl+V або команду «Вставити».')} />
         </div>
@@ -375,7 +376,7 @@ export function CardTodosSection({
               className="flex h-5 w-5 shrink-0 items-center justify-center disabled:opacity-35 text-slate-400 transition-colors hover:text-emerald-400"
             >
               {todo.isCompleted ? (
-                <CheckSquare className="h-4 w-4 text-emerald-400" />
+                <CheckSquare className="task-check-complete h-4 w-4 text-emerald-400" />
               ) : (
                 <Square className="h-4 w-4" />
               )}

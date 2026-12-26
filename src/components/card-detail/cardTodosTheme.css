@@ -1,0 +1,42 @@
+/* Checklist surfaces follow the note's selected accent. */
+.note-theme .task-panel {
+  border-color: var(--note-border);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--note-color) 24%, #18272e),
+    var(--note-surface) 58%,
+    color-mix(in srgb, var(--note-color) 19%, #202735));
+}
+.note-theme .task-panel .todo-row {
+  border-color: var(--note-border);
+  background: linear-gradient(110deg, var(--note-raised),
+    color-mix(in srgb, var(--note-color) 19%, #26343d));
+}
+.note-theme .task-panel .todo-row:hover,
+.note-theme .task-panel .todo-row:focus-within {
+  border-color: var(--note-border-strong);
+}
+.note-theme .task-panel .task-progress-fill {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--note-color) 75%, #203139),
+    var(--note-color),
+    color-mix(in srgb, var(--note-color) 70%, #c4b5fd));
+}
+.note-theme .task-panel :where(
+  [class~="bg-indigo-500/15"], [class~="bg-indigo-600"], [class~="bg-indigo-500"]
+) {
+  background-color: var(--note-accent-mid);
+}
+.note-theme .task-panel :where(
+  [class~="text-indigo-200"], [class~="text-indigo-300"], [class~="text-indigo-400"]
+) {
+  color: color-mix(in srgb, var(--note-color) 85%, white);
+}
+.note-theme .task-panel .task-percent,
+.note-theme .task-panel .task-check-complete {
+  color: color-mix(in srgb, var(--note-color) 85%, white);
+}
+.note-theme .task-panel :where([class~="bg-indigo-600"]) {
+  background-image: linear-gradient(120deg,
+    color-mix(in srgb, var(--note-color) 75%, #26343d),
+    color-mix(in srgb, var(--note-color) 55%, #554761));
+}

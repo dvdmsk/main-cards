@@ -42,6 +42,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
   const stats = useMemo(() => computeCardStats(card), [card]);
   const preview = useMemo(() => stripMarkdownPreview(card.contentMarkdown, 84), [card.contentMarkdown]);
   const shortDate = useMemo(() => formatShortTimestamp(card.copiedAt), [card.copiedAt]);
+  const hasTaskToggle = Boolean(onToggleTasks && taskCount);
   const fanButton = 'nodrag nopan absolute flex h-8 w-8 items-center justify-center graph-note-action rounded-full transition-colors';
   return <div
     onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true); }}
@@ -68,11 +69,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
         </div>}
         <div className="flex items-center gap-2 text-[10px] text-slate-500">
           <span>{shortDate}</span>
-          {onToggleTasks && Boolean(taskCount) && <button type="button" aria-label={showTasks ? 'Сховати задачі нотатки' : 'Показати задачі нотатки'}
-            aria-pressed={Boolean(showTasks)} onClick={event => { event.stopPropagation(); onToggleTasks(card.id); }}
-            className={'nodrag nopan inline-flex items-center gap-1 rounded px-1.5 py-1 ' + (showTasks ? 'graph-note-task-active' : 'hover:bg-[#39545a] text-slate-400')}>
-            <ListTodo className="h-3.5 w-3.5" />{taskCount}
-          </button>}
+          {hasTaskToggle && <span className="inline-flex items-center gap-1"><ListTodo className="h-3.5 w-3.5" />{taskCount}</span>}
           {card.links.length > 0 && <span className="inline-flex items-center gap-0.5"><Link2 className="h-3 w-3" />{card.links.length}</span>}
           {card.images.length > 0 && <span className="inline-flex items-center gap-0.5"><ImageIcon className="h-3 w-3" />{card.images.length}</span>}
           {childCount > 0 && <span>+{childCount}</span>}
@@ -83,19 +80,25 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
     </div>
     <div aria-hidden={!settings} className={"graph-note-fan nodrag nopan " + (settings ? "" : "invisible pointer-events-none")}
       >
-      {onVisual && <button type="button" title="Вигляд нотатки" aria-label="Вигляд нотатки" className={fanButton} style={{ top: 4, left: 6 }}
+      {onVisual && <button type="button" title="Вигляд нотатки" aria-label="Вигляд нотатки" className={fanButton} style={{ top: hasTaskToggle ? 1 : 4, left: 6 }}
         onClick={event => { event.stopPropagation(); onVisual(card.id); }}><Palette className="h-4 w-4" /></button>}
       <Handle type="source" id="connect" position={Position.Right} title="Перетягни для зв’язку"
-        style={{ top: 32, left: 32, right: 'auto', transform: 'none' }}
+        style={{ top: hasTaskToggle ? 25 : 32, left: 30, right: 'auto', transform: 'none' }}
         className="graph-note-action nodrag nopan !flex !h-7 !w-7 !items-center !justify-center !rounded-full !border-0">
         <Link2 className="pointer-events-none h-4 w-4" />
       </Handle>
+      {onToggleTasks && hasTaskToggle && <button type="button" title={showTasks ? 'Сховати вкладені задачі' : 'Показати вкладені задачі'}
+        aria-label={showTasks ? 'Сховати вкладені задачі' : 'Показати вкладені задачі'} aria-pressed={Boolean(showTasks)}
+        className={fanButton + (showTasks ? ' graph-note-toggle-active' : '')}
+        style={{ top: 50, left: 36 }} onClick={event => { event.stopPropagation(); onToggleTasks(card.id); }}>
+        <ListTodo className="h-4 w-4" />
+      </button>}
       <button type="button" title="Додати дочірню нотатку" aria-label="Додати дочірню нотатку" className={fanButton}
-        style={{ top: 68, left: 32 }} onClick={event => { event.stopPropagation(); onAddChild(card.id); }}>
+        style={{ top: hasTaskToggle ? 75 : 68, left: 26 }} onClick={event => { event.stopPropagation(); onAddChild(card.id); }}>
         <FilePlus2 className="h-4 w-4" />
       </button>
       <button type="button" title="Видалити нотатку" aria-label="Видалити нотатку" className={fanButton + ' graph-note-delete'}
-        style={{ top: 96, left: 6 }} onClick={event => { event.stopPropagation(); onDeleteCard(card.id); }}>
+        style={{ top: hasTaskToggle ? 100 : 96, left: 4 }} onClick={event => { event.stopPropagation(); onDeleteCard(card.id); }}>
         <Trash2 className="h-4 w-4" />
       </button>
       {pinned && <button type="button" aria-label="Закрити налаштування" title="Закрити"

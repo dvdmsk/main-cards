@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, deleteDoc, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../lib/firebase';
 import { readJsonStorage, writeJsonStorage } from '../lib/storage';
 import { createId } from '../lib/tree';
@@ -16,6 +16,8 @@ export interface StandaloneTask {
   completedBy?: string | null;
   assigneeId?: string | null;
   dueAt?: string;
+  plannedDate?: string | null;
+  noteId?: string | null;
 }
 
 export function useStandaloneTasks(workspaceId: string | undefined, userId: string | null, enabled = true) {
@@ -54,10 +56,28 @@ export function useStandaloneTasks(workspaceId: string | undefined, userId: stri
       setTasks(next);
     }
   }
-  async function add(text: string) {
-    if (workspaceId && text.trim()) await save({
-      id: createId(), workspaceId, text: text.trim(), isCompleted: false, createdAt: new Date().toISOString(),
-    });
+  async function addMany(texts: string[], plannedDate?: string | null) {
+    if (!workspaceId) throw new Error('Розділ не вибрано.');
+    const createdAt = new Date().toISOString();
+    const additions: StandaloneTask[] = texts.map(text => text.trim()).filter(Boolean).map(text => ({
+      id: createId(), workspaceId, text, isCompleted: false, createdAt,
+      ...(plannedDate ? { plannedDate } : {}),
+    }));
+    if (!additions.length) return;
+    if (cloud && db) {
+      for (let i = 0; i < additions.length; i += 450) {
+        const batch = writeBatch(db);
+        additions.slice(i, i + 450).forEach(task => batch.set(doc(db!, 'workspaces', workspaceId, 'tasks', task.id), task));
+        await batch.commit();
+      }
+    } else {
+      const next = [...tasks, ...additions];
+      writeJsonStorage('mindcards_standalone_' + workspaceId, next);
+      setTasks(next);
+    }
   }
-  return { tasks: tasks.filter(task => task.workspaceId === workspaceId), error, add, save, remove };
+  async function add(text: string, plannedDate?: string | null) {
+    await addMany([text], plannedDate);
+  }
+  return { tasks: tasks.filter(task => task.workspaceId === workspaceId), error, add, addMany, save, remove };
 }

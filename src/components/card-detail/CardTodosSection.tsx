@@ -34,6 +34,7 @@ interface CardTodosSectionProps {
   onToggleTodo: (todoId: string) => void;
   onDeleteTodo: (todoId: string) => void;
   onOpenReminder: (todoId: string) => void;
+  onPlanTodo?: (todoId: string) => void;
   onAssignTodo?: (todoId: string, assigneeId: string | null) => void;
   onNudgeTodo?: (todo: TodoItem) => void;
 }
@@ -57,6 +58,7 @@ export function CardTodosSection({
   onToggleTodo,
   onDeleteTodo,
   onOpenReminder,
+  onPlanTodo,
   onAssignTodo,
   onNudgeTodo,
 }: CardTodosSectionProps) {
@@ -388,6 +390,7 @@ export function CardTodosSection({
                 ...(onAssignTodo && members.length > 0 ? [{ label: todo.assigneeId ? 'Виконавець: ' + (members.find(m => m.uid === todo.assigneeId)?.displayName ?? 'Учасник') : 'Призначити виконавця', icon: <UserRound className="h-5 w-5" />, onSelect: () => setDetailId(todo.id) }] : []),
                 ...(!todo.isCompleted && onNudgeTodo ? [{ label: 'Надіслати push', icon: <Zap className="h-5 w-5" />, disabled: nudgingTodoId === todo.id, onSelect: () => onNudgeTodo(todo) }] : []),
                 ...(!todo.isCompleted ? [{ label: reminders[todo.id] ? 'Змінити нагадування' : 'Запланувати нагадування', icon: <Bell className="h-5 w-5" />, onSelect: () => onOpenReminder(todo.id) }] : []),
+                ...(onPlanTodo ? [{ label: 'Запланувати на день', icon: <Bell className="h-5 w-5" />, onSelect: () => onPlanTodo(todo.id) }] : []),
                 { label: 'Деталі задачі', icon: <Square className="h-5 w-5" />, onSelect: () => setDetailId(todo.id) },
               ]}>{null}</ActionMenu>
               <button type="button" aria-label="Видалити задачу" title="Видалити задачу" onClick={() => onDeleteTodo(todo.id)}

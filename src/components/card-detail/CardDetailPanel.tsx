@@ -14,6 +14,7 @@ import {
 } from '../../lib/tree';
 import type { CardItem, TodoItem, WorkspaceMember } from '../../types/card';
 import { ReminderDialog } from '../reminders/ReminderDialog';
+import { TaskPlanDialog } from '../tasks/TaskPlanDialog';
 import { CardChildrenSection } from './CardChildrenSection';
 import { CardContentSection } from './CardContentSection';
 import { CardDeleteModal } from './CardDeleteModal';
@@ -54,6 +55,7 @@ export function CardDetailPanel({
   saveAction,
 }: CardDetailPanelProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [planningTodoId, setPlanningTodoId] = useState<string | null>(null);
   const [nudgingTodoId, setNudgingTodoId] = useState<string | null>(null);
   const [showAttachments, setShowAttachments] = useState(false);
   useEffect(() => { setShowAttachments(false); }, [card.id]);
@@ -118,6 +120,10 @@ export function CardDetailPanel({
 
   return (
     <>
+      {planningTodoId && <TaskPlanDialog
+        value={card.todos.find(todo => todo.id === planningTodoId)?.plannedDate}
+        onSave={plannedDate => onUpdate(card.id, { todos: card.todos.map(todo => todo.id === planningTodoId ? { ...todo, plannedDate } : todo) })}
+        onClose={() => setPlanningTodoId(null)} />}
       {reminderTodo && (
         <ReminderDialog
           userId={userId}
@@ -237,6 +243,7 @@ export function CardDetailPanel({
                   }
                   onNudgeTodo={(todo) => void handleNudgeTodo(todo)}
                   onOpenReminder={setReminderTodoId}
+                  onPlanTodo={setPlanningTodoId}
                 />
                 </div>
               {showAttachments && (

@@ -11,6 +11,8 @@ import { useWorkspaceSession } from '../../hooks/useWorkspaceSession';
 import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../../hooks/useWorkspaces';
 import { registerPush, sendNudge, sendTaskNudge, unlockReminderSound } from '../../lib/reminders';
 import { computeBranchStats } from '../../lib/tree';
+import { readClipboardPayload } from '../../lib/clipboard';
+import type { TaskStats } from '../../types/card';
 import type { WorkspaceMember } from '../../types/card';
 import { AssetLoadBoundary } from './AssetLoadBoundary';
 import { CardDetailModal } from '../card-detail/CardDetailModal';
@@ -48,6 +50,8 @@ export function MindCardsShell({
   const { toast, showToast } = useToast();
   const session = useWorkspaceSession(user?.uid ?? null);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
+  const [taskPaste, setTaskPaste] = useState<string | null>(null);
+  const [taskScopeStats, setTaskScopeStats] = useState<TaskStats | null>(null);
   const [membersWorkspaceId, setMembersWorkspaceId] = useState<string | null>(null);
   const [leaveWorkspaceId, setLeaveWorkspaceId] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -161,7 +165,7 @@ export function MindCardsShell({
   );
 
   const clipboard = useClipboardPaste({
-    disabled: Boolean(session.selectedCardId),
+    disabled: Boolean(session.selectedCardId) || view === 'tasks',
     onError: showToast,
   });
 
@@ -199,14 +203,19 @@ export function MindCardsShell({
     <div className="app-aurora flex h-screen flex-col overflow-hidden text-slate-100">
       <div aria-hidden="true" className="aurora-detail" />
       <TopBar
-        stats={stats}
+        stats={view === 'tasks' && taskScopeStats ? taskScopeStats : stats}
         statsScope={session.statsScope}
         onToggleStatsScope={session.toggleStatsScope}
-        hasSelectedCard={Boolean(selectedCard)}
+        hasSelectedCard={view !== 'tasks' && Boolean(selectedCard)}
         searchQuery={session.searchQuery}
         onSearchChange={session.setSearchQuery}
         onToggleSidebar={session.toggleSidebar}
-        onOpenPaste={clipboard.handleOpenPaste}
+        onOpenPaste={() => {
+          if (view !== 'tasks' || session.selectedCardId) { void clipboard.handleOpenPaste(); return; }
+          // Start the clipboard read directly in the user gesture.
+          void readClipboardPayload().then(payload => setTaskPaste(payload?.contentMarkdown ?? ''))
+            .catch(() => setTaskPaste(''));
+        }}
         onHome={() => {
           setView('cards');
           session.setMobileParentId(null);
@@ -346,7 +355,9 @@ export function MindCardsShell({
             <div className="h-full">
               <UnifiedTasksView key={currentWorkspaceId} cards={workspaceCards} tasks={standalone.tasks}
                 members={currentWorkspaceMembers} userId={user?.uid ?? null} error={standalone.error}
-                onAdd={standalone.add} onSave={standalone.save} onDelete={standalone.remove}
+                onAdd={standalone.add} onAddMany={standalone.addMany} onSave={standalone.save} onDelete={standalone.remove}
+                pasteText={taskPaste} onPasteTasks={setTaskPaste} onClosePaste={() => setTaskPaste(null)}
+                onScopeStats={setTaskScopeStats}
                 onUpdateCard={updateCard} onOpenCard={session.setSelectedCardId} onError={showToast}
                 onPingStandalone={task => {
                   if (!user || !task.assigneeId) return;

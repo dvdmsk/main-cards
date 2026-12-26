@@ -22,6 +22,7 @@ export interface TaskStatusEvent {
 }
 
 export interface TodoItem {
+  plannedDate?: string | null;
   createdAt?: string;
   id: string;
   text: string;

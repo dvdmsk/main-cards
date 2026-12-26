@@ -1,0 +1,33 @@
+import { parseTaskList, plainTaskText } from './parseTaskList';
+
+export type DayFilter = 'today' | 'tomorrow' | 'scheduled' | 'undated';
+
+export function localDateKey(date = new Date()): string {
+  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+}
+
+export function relativeDateKey(offset: number, now = new Date()): string {
+  const date = new Date(now);
+  date.setDate(date.getDate() + offset);
+  return localDateKey(date);
+}
+
+export function matchesDay(plannedDate: string | null | undefined, filter: DayFilter, now = new Date()): boolean {
+  const valid = Boolean(plannedDate && /^\d{4}-\d{2}-\d{2}$/.test(plannedDate));
+  if (filter === 'undated') return !valid;
+  if (!valid) return false;
+  if (filter === 'today') return plannedDate === relativeDateKey(0, now);
+  if (filter === 'tomorrow') return plannedDate === relativeDateKey(1, now);
+  return plannedDate! > relativeDateKey(1, now) || plannedDate! < relativeDateKey(0, now);
+}
+
+export function taskImportItems(text: string, html = ''): string[] {
+  const items = parseTaskList(text, html);
+  return items.length ? items : text.trim() ? [plainTaskText(text.trim())] : [];
+}
+
+export function taskClipboardText(text: string, html = ''): string {
+  if (parseTaskList(text).length > 1) return text;
+  const items = parseTaskList(text, html);
+  return items.length > 1 ? items.map(item => '- ' + item).join('\n') : text || items[0] || '';
+}

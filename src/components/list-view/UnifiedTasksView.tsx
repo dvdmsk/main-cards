@@ -2,19 +2,26 @@ import { TaskText, taskTextParts } from '../ui/TaskText';
 import { isTaskRowClick } from '../../lib/taskRowClick';
 import { TaskAttachments } from '../tasks/TaskAttachments';
 import { taskAttachmentKey } from '../../lib/taskAttachments';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Bell, FileText, History, Plus, Trash2, UserRound, X, Zap } from 'lucide-react';
 import type { CardItem, WorkspaceMember } from '../../types/card';
 import type { StandaloneTask } from '../../hooks/useStandaloneTasks';
 import { setTaskCompletion, taskHistory } from '../../lib/taskHistory';
 import { canCompleteInOrder } from '../../lib/todoOrder';
+import { createId } from '../../lib/tree';
 import { formatCreatedAt, noteCreatedAt, sortByCreated, type CreatedSort } from '../../lib/createdDates';
+import { TaskProgressBar } from '../ui/TaskProgressBar';
 import { CreatedSortPicker } from '../ui/CreatedSortPicker';
 import { OptionPicker } from '../ui/OptionPicker';
 import { Modal } from '../ui/Modal';
 import { ActionMenu } from '../ui/ActionMenu';
 import { ReminderDialog } from '../reminders/ReminderDialog';
 import { loadReminders, removeReminder } from '../../lib/reminders';
+import { localDateKey, relativeDateKey, matchesDay, taskClipboardText, type DayFilter } from '../../lib/taskPlanning';
+import { TaskPlanDialog } from '../tasks/TaskPlanDialog';
+import { TaskImportModal } from '../tasks/TaskImportModal';
+import type { TaskStats } from '../../types/card';
+import { parseTaskList } from '../../lib/parseTaskList';
 
 interface Props {
   cards: CardItem[];
@@ -22,7 +29,12 @@ interface Props {
   members: WorkspaceMember[];
   userId: string | null;
   error: string;
-  onAdd: (text: string) => Promise<void>;
+  onAdd: (text: string, date?: string | null) => Promise<void>;
+  onAddMany: (texts: string[], date?: string | null) => Promise<void>;
+  pasteText: string | null;
+  onPasteTasks: (text: string) => void;
+  onClosePaste: () => void;
+  onScopeStats: (stats: TaskStats) => void;
   onSave: (task: StandaloneTask) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onUpdateCard: (id: string, patch: Partial<CardItem>) => Promise<void>;
@@ -33,7 +45,12 @@ interface Props {
 }
 
 export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, onSave, onDelete,
-  onUpdateCard, onOpenCard, onPing, onPingStandalone, onError }: Props) {
+  onUpdateCard, onOpenCard, onPing, onPingStandalone, onError, onAddMany, pasteText, onPasteTasks, onClosePaste, onScopeStats }: Props) {
+  const [mode, setMode] = useState<'day' | 'notes'>('day');
+  const [day, setDay] = useState<DayFilter>('today');
+  const [noteId, setNoteId] = useState('');
+  const [scheduledDate, setScheduledDate] = useState(() => relativeDateKey(2));
+  const [planning, setPlanning] = useState<{ id: string; cardId?: string; draft?: boolean } | null>(null);
   const [filter, setFilter] = useState<'all' | 'mine'>('all');
   const [text, setText] = useState('');
   const [history, setHistory] = useState(false);
@@ -56,13 +73,75 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
     url.searchParams.delete('workspace');
     window.history.replaceState(null, '', url);
   }, [tasks]);
-  const baseRows = [
-    ...tasks.map(task => ({ ...task, card: null as CardItem | null })),
-    ...cards.flatMap(card => card.todos.map(todo => ({ ...todo, workspaceId: card.workspaceId, card }))),
-  ].filter(row => (history ? taskHistory(row).some(event => event.status === 'completed') : !row.isCompleted)
-    && (filter === 'all' || (userId && row.assigneeId === userId)))
-    .sort((a, b) => history ? (b.completedAt ?? '').localeCompare(a.completedAt ?? '') : 0);
-  const rows = sortByCreated(baseRows, sort, row => row.createdAt);
+  const selectedNote = cards.find(card => card.id === noteId) ?? cards[0];
+  const allRows = useMemo(() => [
+    ...tasks.map(task => ({ ...task, card: null as CardItem | null, linkedNoteId: task.noteId ?? null })),
+    ...cards.flatMap(card => card.todos.map(todo => ({ ...todo, workspaceId: card.workspaceId, card, linkedNoteId: card.id }))),
+  ], [tasks, cards]);
+  const scopedRows = allRows.filter(row =>
+    (mode === 'day' ? matchesDay(row.plannedDate, day) : Boolean(selectedNote && row.linkedNoteId === selectedNote.id))
+    && (filter === 'all' || (userId && row.assigneeId === userId)));
+  const completed = scopedRows.filter(row => row.isCompleted).length;
+  const total = scopedRows.length;
+  useEffect(() => {
+    onScopeStats({ total, completed, remaining: total - completed, percent: total ? Math.round(100 * completed / total) : 0 });
+  }, [total, completed, onScopeStats]);
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      if (event.defaultPrevented || pasteText !== null || editing || cardDetail || planning || assigning || reminder || deleting) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+      const raw = event.clipboardData?.getData('text/plain') ?? '';
+      const html = event.clipboardData?.getData('text/html') ?? '';
+      const content = taskClipboardText(raw, html);
+      if (!content.trim()) return;
+      event.preventDefault();
+      onPasteTasks(content);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [pasteText, editing, cardDetail, planning, assigning, reminder, deleting, onPasteTasks]);
+  const rows = sortByCreated(scopedRows
+    .filter(row => history ? taskHistory(row).some(event => event.status === 'completed') : !row.isCompleted)
+    .sort((a, b) => history ? (b.completedAt ?? '').localeCompare(a.completedAt ?? '') : 0), sort, row => row.createdAt);
+  const quickDate = mode === 'notes' ? null : day === 'today' ? localDateKey()
+    : day === 'tomorrow' ? relativeDateKey(1) : day === 'scheduled' ? scheduledDate : null;
+
+  async function addToScope(value: string) {
+    if (mode === 'notes') {
+      if (!selectedNote) throw new Error('Обери нотатку.');
+      await onUpdateCard(selectedNote.id, { todos: [...selectedNote.todos, {
+        id: createId(), text: value.trim(), isCompleted: false, createdAt: new Date().toISOString(),
+      }] });
+    } else await onAdd(value, quickDate);
+  }
+
+  async function importTasks(items: string[], cardId: string | null, date: string | null) {
+    if (!cardId) { await onAddMany(items, date); return; }
+    const card = cards.find(item => item.id === cardId);
+    if (!card) throw new Error('Нотатку не знайдено.');
+    const createdAt = new Date().toISOString();
+    await onUpdateCard(card.id, { todos: [...card.todos, ...items.map(text => ({
+      id: createId(), text, isCompleted: false, createdAt, ...(date ? { plannedDate: date } : {}),
+    }))] });
+  }
+
+  async function savePlan(date: string | null) {
+    if (!planning) return;
+    if (planning.draft) {
+      setEditing(previous => previous ? { ...previous, plannedDate: date } : previous);
+      return;
+    }
+    if (planning.cardId) {
+      const card = cards.find(item => item.id === planning.cardId);
+      if (!card) throw new Error('Нотатку не знайдено.');
+      await onUpdateCard(card.id, { todos: card.todos.map(todo => todo.id === planning.id ? { ...todo, plannedDate: date } : todo) });
+    } else {
+      const task = tasks.find(item => item.id === planning.id);
+      if (!task) throw new Error('Задачу не знайдено.');
+      await onSave({ ...task, plannedDate: date });
+    }
+  }
 
   async function openReminder(row: typeof rows[number]) {
     const cardId = row.card?.id ?? row.id;
@@ -101,6 +180,24 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
           <h1 className="text-xl font-semibold text-white">{history ? 'Історія виконання' : 'Задачі'}</h1>
           <CreatedSortPicker value={sort} onChange={setSort} />
         </div>
+        <div className="flex flex-wrap gap-2" aria-label="Режим задач">
+          {(['day', 'notes'] as const).map(value => <button key={value} type="button" aria-pressed={mode === value}
+            onClick={() => { setMode(value); setHistory(false); }}
+            className={`rounded-lg px-3 py-2 text-sm font-medium ${mode === value ? 'bg-indigo-600 text-white' : 'bg-[#263940] text-slate-300'}`}>
+            {value === 'day' ? 'На день' : 'За нотатками'}
+          </button>)}
+        </div>
+        {mode === 'day' ? <div className="flex flex-wrap gap-2">
+          {([['today', 'Сьогодні'], ['tomorrow', 'Завтра'], ['scheduled', 'Інші дні'], ['undated', 'Без дати']] as const).map(([value, label]) =>
+            <button key={value} type="button" aria-pressed={day === value} onClick={() => { setDay(value); setHistory(false); }}
+              className={`rounded-lg px-3 py-2 text-sm ${day === value ? 'bg-indigo-500/20 text-indigo-200' : 'bg-[#263940] text-slate-400'}`}>{label}</button>)}
+        </div> : <OptionPicker label="Нотатка" className="w-full" value={selectedNote?.id ?? ''} onChange={setNoteId}
+          options={cards.length ? cards.map(card => ({ value: card.id, label: card.title })) : [{ value: '', label: 'Немає нотаток' }]} />}
+        <div className="rounded-xl border border-[#39545a] bg-[#263940] p-3 text-sm text-slate-300">
+          {mode === 'day' ? ({ today: 'Сьогодні', tomorrow: 'Завтра', scheduled: 'Інші дні', undated: 'Без дати' }[day]) : selectedNote?.title ?? 'Нотатка'}
+          {' · '}{completed}/{total} виконано
+          <div className="mt-2"><TaskProgressBar percent={total ? Math.round(100 * completed / total) : 0} /></div>
+        </div>
         <div className="flex items-center gap-2">
           {(['all', 'mine'] as const).map(value => <button key={value} type="button" onClick={() => setFilter(value)}
             aria-pressed={filter === value} className={`rounded-lg px-3 py-2 text-sm ${filter === value ? 'bg-indigo-600 text-white' : 'bg-[#263940] text-slate-400'}`}>
@@ -115,14 +212,24 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
         </div>
         {!history && <form className="flex gap-2" onSubmit={event => {
           event.preventDefault();
-          if (text.trim()) void run(async () => { await onAdd(text); setText(''); });
+          if (text.trim()) void run(async () => { await addToScope(text); setText(''); });
         }}>
           <input value={text} onChange={event => setText(event.target.value)} placeholder="Нова задача"
+            onPaste={event => {
+              const raw = event.clipboardData.getData('text/plain');
+              const html = event.clipboardData.getData('text/html');
+              if (parseTaskList(raw, html).length > 1) { event.preventDefault(); onPasteTasks(taskClipboardText(raw, html)); }
+            }}
             aria-label="Нова задача" className="min-h-11 min-w-0 flex-1 rounded-xl border border-[#4b636d] bg-[#263940] px-3 text-base text-white outline-indigo-400" />
-          <button disabled={busy || !text.trim()} className="rounded-xl bg-indigo-600 px-3 text-white disabled:opacity-50" aria-label="Додати задачу"><Plus className="h-5 w-5" /></button>
+          <button disabled={busy || !text.trim() || (mode === 'notes' && !selectedNote)} className="rounded-xl bg-indigo-600 px-3 text-white disabled:opacity-50" aria-label="Додати задачу"><Plus className="h-5 w-5" /></button>
         </form>}
+        {!history && mode === 'day' && day === 'scheduled' && <label className="block text-xs text-slate-400">
+          Дата для нової задачі
+          <input type="date" value={scheduledDate} onChange={event => setScheduledDate(event.target.value || relativeDateKey(2))}
+            className="ml-2 rounded-lg bg-[#263940] p-2 text-slate-100" />
+        </label>}
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-        {!rows.length && <p className="text-sm text-slate-400">{history ? 'Історія поки порожня.' : 'Тут поки немає активних задач.'}</p>}
+        {!rows.length && <p className="text-sm text-slate-400">{history ? 'Історія цього списку поки порожня.' : 'У цьому списку поки немає активних задач.'}</p>}
         <div className="space-y-2">
           {rows.map(row => <div key={(row.card?.id ?? 'standalone') + ':' + row.id}
             onClick={event => {
@@ -146,10 +253,14 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
                 <TaskText text={row.text} />
               </div>
               <p className="mt-1 text-xs text-slate-400">Створено · {formatCreatedAt(row.createdAt)}</p>
-              {row.card && <div className="mt-1">
-                <button type="button" onClick={() => onOpenCard(row.card!.id)} className="block text-xs text-indigo-300">{row.card.title}</button>
-                <p className="text-xs text-slate-400">Нотатка · {formatCreatedAt(noteCreatedAt(row.card))}</p>
-              </div>}
+              {row.linkedNoteId && (() => {
+                const note = cards.find(card => card.id === row.linkedNoteId);
+                return note ? <div className="mt-1">
+                  <button type="button" onClick={() => onOpenCard(note.id)} className="block text-xs text-indigo-300">{note.title}</button>
+                  <p className="text-xs text-slate-400">Нотатка · {formatCreatedAt(noteCreatedAt(note))}</p>
+                </div> : null;
+              })()}
+              {row.plannedDate && <p className="text-xs text-teal-300">Заплановано · {row.plannedDate}</p>}
               {history && <details className="mt-1 text-xs text-slate-400">
                 <summary className="cursor-pointer">{row.isCompleted ? 'Виконано' : 'Знову активна'} · {row.completedAt ? new Date(row.completedAt).toLocaleString('uk-UA') : 'Дата невідома'}</summary>
                 <ul className="mt-1 space-y-1 pl-2">
@@ -166,6 +277,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
               else await onSave(setTaskCompletion(tasks.find(t => t.id === row.id)!, false, userId));
             })} className="rounded-lg bg-indigo-500/15 px-3 py-2 text-xs font-medium text-indigo-200">Відновити</button>}
             <ActionMenu label="Дії з задачею" actions={[
+              { label: 'Запланувати на день', icon: <History className="h-5 w-5" />, onSelect: () => setPlanning({ id: row.id, cardId: row.card?.id }) },
               { label: 'Деталі задачі', icon: <FileText className="h-5 w-5" />, onSelect: () => {
                 if (row.card) setCardDetail({ id: row.id, cardId: row.card.id });
                 else setEditing(tasks.find(task => task.id === row.id) ?? null);
@@ -186,6 +298,13 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
           </div>)}
         </div>
       </div>
+      {pasteText !== null && <TaskImportModal initialText={pasteText} cards={cards}
+        initialCardId={mode === 'notes' ? selectedNote?.id : undefined} initialDate={quickDate ?? undefined}
+        onImport={importTasks} onClose={onClosePaste} />}
+      {planning && <TaskPlanDialog
+        value={planning.draft ? editing?.plannedDate : planning.cardId ? cards.find(card => card.id === planning.cardId)?.todos.find(todo => todo.id === planning.id)?.plannedDate
+          : tasks.find(task => task.id === planning.id)?.plannedDate}
+        onSave={savePlan} onClose={() => setPlanning(null)} />}
       {assigning && <Modal onClose={() => setAssigning(null)} ariaLabel="Призначити виконавця" zIndexClass="z-[110]">
         <h2 className="mb-3 text-lg font-semibold text-white">Виконавець задачі</h2>
         <OptionPicker label="Виконавець" className="w-full"
@@ -225,12 +344,15 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
         </div>
         <p className="whitespace-pre-wrap break-words text-base text-slate-100"><TaskText text={detailTodo.text} /></p>
         <p className="mt-2 text-xs text-slate-400">Створено · {formatCreatedAt(detailTodo.createdAt)}</p>
+        {detailTodo.plannedDate && <p className="text-xs text-slate-400">Заплановано · {detailTodo.plannedDate}</p>}
         <p className="mt-3 text-sm text-slate-400">{detailTodo.isCompleted ? 'Виконано' : 'Активна'} · {members.find(m => m.uid === detailTodo.assigneeId)?.displayName ?? 'Без виконавця'}</p>
         <button type="button" onClick={() => { setCardDetail(null); onOpenCard(detailCard.id); }}
           className="mt-3 inline-flex items-center gap-2 rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-teal-200">
           <FileText className="h-4 w-4" /> Перейти до нотатки · {detailCard.title}
         </button>
         <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => { setPlanning(cardDetail); setCardDetail(null); }}
+            className="rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-slate-200">Запланувати</button>
           <button type="button" onClick={() => { setAssigning(cardDetail); setCardDetail(null); }}
             className="rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-slate-200">Виконавець</button>
           {!detailTodo.isCompleted && <button type="button" onClick={() => {
@@ -254,9 +376,14 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
           <input value={editing.text} onChange={event => setEditing({ ...editing, text: event.target.value })}
             className="mb-3 w-full rounded-lg bg-[#1b2b33] p-3 text-white" aria-label="Текст задачі" />
           {taskTextParts(editing.text).some(part => part.href) && <p className="mb-3 whitespace-pre-wrap break-words text-sm text-slate-200"><TaskText text={editing.text} /></p>}
+          <p className="mb-1 text-xs text-slate-400">Нотатка</p>
+          <OptionPicker label="Прикріпити до нотатки" className="mb-3 w-full" value={editing.noteId ?? ''}
+            onChange={value => setEditing({ ...editing, noteId: value || null })}
+            options={[{ value: '', label: 'Без нотатки' }, ...cards.map(card => ({ value: card.id, label: card.title }))]} />
           <OptionPicker label="Виконавець" value={editing.assigneeId ?? ''} onChange={value => setEditing({ ...editing, assigneeId: value || null })}
             options={[{ value: '', label: 'Без виконавця' }, ...members.map(m => ({ value: m.uid, label: m.displayName, avatar: m.photoURL, person: true }))]} />
           <div className="mt-4 flex justify-between gap-2">
+            <button type="button" onClick={() => setPlanning({ id: editing.id, draft: true })} className="text-sm text-teal-300">Запланувати</button>
             <button type="button" onClick={() => { setDeleting({ id: editing.id }); setEditing(null); }} className="text-sm text-rose-400">Видалити</button>
             <button disabled={busy || !editing.text.trim()} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white">Зберегти</button>
           </div>

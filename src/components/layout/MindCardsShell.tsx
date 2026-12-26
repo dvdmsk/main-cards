@@ -9,7 +9,7 @@ import { useToast } from '../../hooks/useToast';
 import { useWorkspaceInvite } from '../../hooks/useWorkspaceInvite';
 import { useWorkspaceSession } from '../../hooks/useWorkspaceSession';
 import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../../hooks/useWorkspaces';
-import { registerPush, sendNudge, sendTaskNudge, unlockReminderSound } from '../../lib/reminders';
+import { registerPush, removeReminder, sendNudge, sendTaskNudge, unlockReminderSound } from '../../lib/reminders';
 import { computeBranchStats } from '../../lib/tree';
 import { readTaskClipboard } from '../../lib/taskPlanning';
 import { detachNoteTask } from '../../lib/detachTask';
@@ -398,6 +398,20 @@ export function MindCardsShell({
               onSaveTask={standalone.save}
               onAddTask={standalone.add}
               onDetachTask={(card, todoId) => detachNoteTask(card, todoId, user?.uid ?? null, standalone.save, standalone.remove, updateCard)}
+              onDeleteTask={async task => {
+                if (task.cardId) {
+                  const card = workspaceCards.find(item => item.id === task.cardId);
+                  if (!card) throw new Error('Нотатку не знайдено.');
+                  await updateCard(card.id, { todos: card.todos.filter(todo => todo.id !== task.id) });
+                } else await standalone.remove(task.id);
+                if (user && import.meta.env.VITE_PUSH_API_URL) {
+                  try {
+                    await removeReminder(user.uid, task.cardId ?? task.id, task.cardId ? task.id : 'standalone');
+                    const origin = standalone.tasks.find(item => item.id === task.id)?.reminderOrigin;
+                    if (!task.cardId && origin) await removeReminder(user.uid, origin.cardId, origin.todoId);
+                  } catch { showToast('Задачу видалено, але нагадування не вдалося скасувати.'); }
+                }
+              }}
               onUpdateCard={updateCard}
               onError={showToast}
               selectedCardId={null}

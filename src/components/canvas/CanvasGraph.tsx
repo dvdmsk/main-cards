@@ -55,6 +55,7 @@ interface CanvasGraphInnerProps {
   onUpdateCard: (id: string, patch: Partial<CardItem>) => Promise<void>;
   onAddTask: (text: string) => Promise<void>;
   onDetachTask: (card: CardItem, todoId: string) => Promise<void>;
+  onDeleteTask: (task: GraphTask) => Promise<void>;
   onError: (message: string) => void;
   selectedCardId: string | null;
   onSelectCard: (id: string) => void;
@@ -67,7 +68,7 @@ interface CanvasGraphInnerProps {
 }
 
 function CanvasGraphInner({
-  cards, tasks, taskError, onSaveTask, onUpdateCard, onAddTask, onDetachTask, onError,
+  cards, tasks, taskError, onSaveTask, onUpdateCard, onAddTask, onDetachTask, onDeleteTask, onError,
   selectedCardId,
   onSelectCard,
   onAddChild,
@@ -87,6 +88,8 @@ function CanvasGraphInner({
   const [visualCardId, setVisualCardId] = useState<string | null>(null);
   const visualCard = cards.find(card => card.id === visualCardId);
   const [taskEditor, setTaskEditor] = useState<{ task?: GraphTask; noteId: string | null; text: string; completed: boolean } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const { fitView } = useReactFlow();
   const openNewTask = useCallback((noteId: string | null) => {
     setTaskEditor({ noteId, text: '', completed: false });
@@ -265,7 +268,7 @@ function CanvasGraphInner({
           }}
         />
       )}
-      {taskEditor && <Modal ariaLabel="Задача графа" onClose={() => setTaskEditor(null)} zIndexClass="z-[110]">
+      {taskEditor && <Modal ariaLabel="Задача графа" onClose={() => { if (!confirmDelete && !deleting) setTaskEditor(null); }} zIndexClass="z-[110]">
         <h2 className="mb-3 text-lg font-semibold text-white">{taskEditor.task ? 'Деталі задачі' : 'Нова задача'}</h2>
         <form onSubmit={event => {
           event.preventDefault();
@@ -300,8 +303,28 @@ function CanvasGraphInner({
           {taskEditor.task && <div className="mb-3">
             <StyledCheckbox checked={taskEditor.completed} onChange={completed => setTaskEditor({ ...taskEditor, completed })}>Виконано</StyledCheckbox>
           </div>}
-          <button disabled={!taskEditor.text.trim()} className="rounded-lg bg-teal-700 px-4 py-2 text-sm text-white disabled:opacity-50">Зберегти</button>
+          <div className="flex items-center justify-between gap-3">
+            {taskEditor.task && <button type="button" onClick={() => setConfirmDelete(true)}
+              className="rounded-lg border border-rose-500/40 px-3 py-2 text-sm text-rose-300 hover:bg-rose-500/15">Видалити</button>}
+            <button disabled={!taskEditor.text.trim()} className="ml-auto rounded-lg bg-teal-700 px-4 py-2 text-sm text-white disabled:opacity-50">Зберегти</button>
+          </div>
         </form>
+      </Modal>}
+      {confirmDelete && taskEditor?.task && <Modal ariaLabel="Видалити задачу" zIndexClass="z-[130]"
+        onClose={() => { if (!deleting) setConfirmDelete(false); }}>
+        <h2 className="text-lg font-semibold text-white">Видалити задачу?</h2>
+        <p className="my-3 break-words text-sm text-slate-300">{taskEditor.task.item.text}</p>
+        <p className="text-sm text-slate-400">Цю дію неможливо скасувати.</p>
+        <div className="mt-4 flex justify-end gap-3">
+          <button type="button" disabled={deleting} onClick={() => setConfirmDelete(false)} className="text-sm text-slate-300">Скасувати</button>
+          <button type="button" disabled={deleting} onClick={() => {
+            const task = taskEditor.task;
+            if (!task) return;
+            setDeleting(true);
+            void onDeleteTask(task).then(() => { setConfirmDelete(false); setTaskEditor(null); })
+              .catch(() => onError('Не вдалося видалити задачу.')).finally(() => setDeleting(false));
+          }} className="rounded-lg bg-rose-600 px-3 py-2 text-sm text-white disabled:opacity-50">Видалити задачу</button>
+        </div>
       </Modal>}
 
       {taskError && <p role="alert" className="absolute bottom-12 left-3 rounded-lg bg-[#263940] p-2 text-sm text-rose-300">{taskError}</p>}

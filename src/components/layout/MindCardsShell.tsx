@@ -396,7 +396,6 @@ export function MindCardsShell({
               taskError={standalone.error}
               onSaveTask={standalone.save}
               onUpdateCard={updateCard}
-              onAddTask={standalone.add}
               onError={showToast}
               selectedCardId={null}
               onSelectCard={session.setSelectedCardId}

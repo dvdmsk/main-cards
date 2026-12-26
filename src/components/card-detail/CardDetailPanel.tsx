@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Paperclip } from 'lucide-react';
+import { CheckCircle2, Paperclip, Palette } from 'lucide-react';
+import { NoteVisualDialog } from '../canvas/NoteVisual';
 import { useCardReminders } from '../../hooks/useCardReminders';
 import { noteCreatedAt, formatCreatedAt } from '../../lib/createdDates';
 import { removeImageReferences } from '../../lib/inlineImages';
@@ -58,7 +59,8 @@ export function CardDetailPanel({
   const [planningTodoId, setPlanningTodoId] = useState<string | null>(null);
   const [nudgingTodoId, setNudgingTodoId] = useState<string | null>(null);
   const [showAttachments, setShowAttachments] = useState(false);
-  useEffect(() => { setShowAttachments(false); }, [card.id]);
+  const [showVisual, setShowVisual] = useState(false);
+  useEffect(() => { setShowAttachments(false); setShowVisual(false); }, [card.id]);
 
   const {
     reminders,
@@ -120,6 +122,8 @@ export function CardDetailPanel({
 
   return (
     <>
+      {showVisual && <NoteVisualDialog card={card} onSave={patch => onUpdate(card.id, patch)}
+        onClose={() => setShowVisual(false)} />}
       {planningTodoId && <TaskPlanDialog
         value={card.todos.find(todo => todo.id === planningTodoId)?.plannedDate}
         onSave={plannedDate => onUpdate(card.id, { todos: card.todos.map(todo => todo.id === planningTodoId ? { ...todo, plannedDate } : todo) })}
@@ -176,6 +180,10 @@ export function CardDetailPanel({
             </div>
 
             <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setShowVisual(true)}
+                className="inline-flex items-center gap-2 rounded-lg border border-[#39545a] px-3 py-2 text-xs text-slate-300">
+                <Palette className="h-4 w-4" /> Позначка в графі
+              </button>
               <button type="button" onClick={() => setShowAttachments(v => !v)}
                 className="inline-flex items-center gap-2 rounded-lg border border-[#39545a] px-3 py-2 text-xs text-slate-300">
                 <Paperclip className="h-4 w-4" /> {showAttachments ? 'Сховати вкладення' : 'Вкладення'}

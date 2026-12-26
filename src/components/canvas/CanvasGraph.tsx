@@ -15,7 +15,7 @@ import {
   type OnNodeDrag,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { LayoutGrid, Plus, ListTodo, CheckSquare } from 'lucide-react';
+import { LayoutGrid, Plus, ListTodo } from 'lucide-react';
 import { EdgeNodesContext } from '../../contexts/EdgeNodesContext';
 import { buildGraphElements } from '../../lib/graphBuilder';
 import { isValidCardConnection } from '../../lib/tree';
@@ -31,6 +31,8 @@ import { createId } from '../../lib/tree';
 import { setTaskCompletion } from '../../lib/taskHistory';
 import { Modal } from '../ui/Modal';
 import { OptionPicker } from '../ui/OptionPicker';
+import { NoteVisualDialog } from './NoteVisual';
+import { readJsonStorage, writeJsonStorage } from '../../lib/storage';
 
 const FIT_VIEW_OPTIONS = { padding: 0.22 };
 const PRO_OPTIONS = { hideAttribution: true };
@@ -50,7 +52,6 @@ interface CanvasGraphInnerProps {
   taskError: string;
   onSaveTask: (task: StandaloneTask) => Promise<void>;
   onUpdateCard: (id: string, patch: Partial<CardItem>) => Promise<void>;
-  onAddTask: (text: string) => Promise<void>;
   onError: (message: string) => void;
   selectedCardId: string | null;
   onSelectCard: (id: string) => void;
@@ -63,7 +64,7 @@ interface CanvasGraphInnerProps {
 }
 
 function CanvasGraphInner({
-  cards, tasks, taskError, onSaveTask, onUpdateCard, onAddTask, onError,
+  cards, tasks, taskError, onSaveTask, onUpdateCard, onError,
   selectedCardId,
   onSelectCard,
   onAddChild,
@@ -74,7 +75,9 @@ function CanvasGraphInner({
   onDisconnectCards,
 }: CanvasGraphInnerProps) {
   const [selectedEdge, setSelectedEdge] = useState<{ source: string; target: string } | null>(null);
-  const [filter, setFilter] = useState<'all' | 'notes' | 'tasks'>('all');
+  const [showTasks, setShowTasks] = useState(() => readJsonStorage('mindcards_graph_show_tasks', () => false));
+  const [visualCardId, setVisualCardId] = useState<string | null>(null);
+  const visualCard = cards.find(card => card.id === visualCardId);
   const [taskEditor, setTaskEditor] = useState<{ task?: GraphTask; noteId: string | null; text: string; completed: boolean } | null>(null);
   const { fitView } = useReactFlow();
   const openNewTask = useCallback((noteId: string | null) => {
@@ -83,14 +86,14 @@ function CanvasGraphInner({
   const graphTaskList = useMemo(() => graphTasks(cards, tasks), [cards, tasks]);
   const { nodes: initialNodes, edges: initialEdges } = useMemo(() => {
     const notes = buildGraphElements(cards, selectedCardId, {
-      onAddChild, onSelectCard, onDeleteCard, onAddTask: openNewTask,
+      onAddChild, onSelectCard, onDeleteCard, onAddTask: openNewTask, onVisual: setVisualCardId,
     });
-    const taskElements = taskGraphElements(graphTaskList, notes.nodes);
+    const taskElements = taskGraphElements(showTasks ? graphTaskList : [], notes.nodes);
     return {
-      nodes: [...(filter === 'tasks' ? [] : notes.nodes), ...(filter === 'notes' ? [] : taskElements.nodes)] as Node[],
-      edges: [...(filter === 'tasks' ? [] : notes.edges), ...(filter === 'all' ? taskElements.edges : [])] as Edge[],
+      nodes: [...notes.nodes, ...taskElements.nodes] as Node[],
+      edges: [...notes.edges, ...taskElements.edges] as Edge[],
     };
-  }, [cards, selectedCardId, onAddChild, onSelectCard, onDeleteCard, openNewTask, graphTaskList, filter]);
+  }, [cards, selectedCardId, onAddChild, onSelectCard, onDeleteCard, openNewTask, graphTaskList, showTasks]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialEdges);
@@ -176,7 +179,6 @@ function CanvasGraphInner({
         label="Дії з полотном"
         actions={[
           { label: 'Додати нотатку', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddChild(null) },
-          { label: 'Додати задачу', icon: <ListTodo className="h-4 w-4" />, onSelect: () => openNewTask(null) },
           { label: 'Вирівняти', icon: <LayoutGrid className="h-4 w-4" />, onSelect: handleAutoLayout },
         ]}
       >
@@ -252,7 +254,7 @@ function CanvasGraphInner({
               const card = cards.find(item => item.id === editor.noteId);
               if (!card) throw new Error('Нотатку не знайдено.');
               await onUpdateCard(card.id, { todos: [...card.todos, { id: createId(), text: editor.text.trim(), isCompleted: false, createdAt: new Date().toISOString() }] });
-            } else await onAddTask(editor.text.trim());
+            } else throw new Error('Обери нотатку для задачі.');
           };
           void save().then(() => setTaskEditor(null)).catch(() => onError('Не вдалося зберегти задачу.'));
         }}>
@@ -269,13 +271,15 @@ function CanvasGraphInner({
       </Modal>}
 
       {taskError && <p role="alert" className="absolute bottom-12 left-3 rounded-lg bg-[#263940] p-2 text-sm text-rose-300">{taskError}</p>}
-      <div className="absolute left-3 top-3 z-10 flex items-center gap-1 rounded-xl border border-[#39545a] bg-[#263940] p-1">
-        {([['all', 'Усе'], ['notes', 'Нотатки'], ['tasks', 'Задачі']] as const).map(([value, label]) =>
-          <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}
-            className={'rounded-lg px-2 py-1.5 text-xs ' + (filter === value ? 'bg-teal-700 text-white' : 'text-slate-300')}>{label}</button>)}
-        <button type="button" aria-label="Додати задачу" title="Додати задачу" onClick={() => openNewTask(null)}
-          className="rounded-lg p-1.5 text-teal-300 hover:bg-[#39545a]"><CheckSquare className="h-4 w-4" /></button>
-      </div>
+      {visualCard && <NoteVisualDialog key={visualCard.id} card={visualCard}
+        onSave={patch => onUpdateCard(visualCard.id, patch)} onClose={() => setVisualCardId(null)} />}
+      <label className="absolute left-3 top-3 z-10 flex items-center gap-2 rounded-xl border border-[#39545a] bg-[#263940] px-3 py-2 text-xs text-slate-200">
+        <input type="checkbox" checked={showTasks} onChange={event => {
+          setShowTasks(event.target.checked);
+          writeJsonStorage('mindcards_graph_show_tasks', event.target.checked);
+        }} className="accent-teal-500" />
+        <ListTodo className="h-4 w-4 text-teal-300" /> Вкладені задачі
+      </label>
       <button
         type="button"
         onClick={handleAutoLayout}

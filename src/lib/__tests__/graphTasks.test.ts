@@ -10,7 +10,11 @@ const card: CardItem = {
 
 describe('graph tasks', () => {
   it('links note todos and standalone tasks to notes with stable separate node ids', () => {
-    const tasks = graphTasks([card], [{ id: 't', workspaceId: 'w', text: 'Підготувати CV', isCompleted: false, noteId: 'note' }]);
+    const tasks = graphTasks([card], [
+      { id: 't', workspaceId: 'w', text: 'Підготувати CV', isCompleted: false, noteId: 'note' },
+      { id: 'orphan', workspaceId: 'w', text: 'Окрема задача', isCompleted: false },
+    ]);
+    expect(tasks).toHaveLength(2);
     expect(tasks[0].nodeId).not.toBe(tasks[1].nodeId);
     expect(tasks[1].nodeId).toBe(graphTaskId('t', 'note'));
     const result = taskGraphElements(tasks, [{ id: 'note', position: { x: 100, y: 100 }, data: {} }]);

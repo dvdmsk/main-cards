@@ -4,6 +4,7 @@ import { CheckCircle2, Image as ImageIcon, Link2, ListTodo, Pencil, Plus, Trash2
 import { formatShortTimestamp, stripMarkdownPreview } from '../../lib/clipboard';
 import { computeCardStats } from '../../lib/tree';
 import type { CardItem } from '../../types/card';
+import { NoteVisualMark } from './NoteVisual';
 import { ActionMenu } from '../ui/ActionMenu';
 import { TaskProgressBar } from '../ui/TaskProgressBar';
 
@@ -13,6 +14,7 @@ export interface MindCardNodeData extends Record<string, unknown> {
   childCount: number;
   onAddChild: (parentId: string) => void;
   onAddTask?: (parentId: string) => void;
+  onVisual?: (id: string) => void;
   onSelectCard: (id: string) => void;
   onDeleteCard: (id: string) => void;
 }
@@ -22,7 +24,7 @@ export type MindCardNode = Node<MindCardNodeData, 'mindCard'>;
 export const MindCardNodeComponent = memo(function MindCardNodeComponent({
   data,
 }: NodeProps<MindCardNode>) {
-  const { card, isSelected, childCount, onAddChild, onAddTask, onSelectCard, onDeleteCard } = data;
+  const { card, isSelected, childCount, onAddChild, onAddTask, onVisual, onSelectCard, onDeleteCard } = data;
   const stats = useMemo(() => computeCardStats(card), [card]);
   const preview = useMemo(
     () => stripMarkdownPreview(card.contentMarkdown, 84),
@@ -37,6 +39,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
       actions={[
         { label: 'Редагувати', icon: <Pencil className="h-4 w-4" />, onSelect: () => onSelectCard(card.id) },
         { label: 'Додати дочірню', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddChild(card.id) },
+        ...(onVisual ? [{ label: 'Позначка в графі', icon: <Pencil className="h-4 w-4" />, onSelect: () => onVisual(card.id) }] : []),
         ...(onAddTask ? [{ label: 'Додати задачу', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddTask(card.id) }] : []),
         { label: 'Видалити', icon: <Trash2 className="h-4 w-4" />, onSelect: () => onDeleteCard(card.id), danger: true },
       ]}
@@ -56,7 +59,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
         />
 
         <div className="mb-1 flex items-start justify-between gap-2">
-          <h3 className="line-clamp-1 text-sm font-semibold text-slate-100">{card.title}</h3>
+          <div className="flex min-w-0 items-center gap-2"><NoteVisualMark card={card} /><h3 className="line-clamp-1 text-sm font-semibold text-slate-100">{card.title}</h3></div>
           {stats.total > 0 && (
             <span
               className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${

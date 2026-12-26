@@ -15,8 +15,9 @@ export function graphTaskId(id: string, cardId?: string): string {
 }
 
 export function graphTasks(cards: CardItem[], tasks: StandaloneTask[]): GraphTask[] {
+  const noteIds = new Set(cards.map(card => card.id));
   return [
-    ...tasks.map(item => ({ nodeId: graphTaskId(item.id), id: item.id, noteId: item.noteId ?? null, item })),
+    ...tasks.filter(item => item.noteId && noteIds.has(item.noteId)).map(item => ({ nodeId: graphTaskId(item.id), id: item.id, noteId: item.noteId ?? null, item })),
     ...cards.flatMap(card => card.todos.map(item => ({
       nodeId: graphTaskId(item.id, card.id), id: item.id, cardId: card.id, noteId: card.id, item,
     }))),

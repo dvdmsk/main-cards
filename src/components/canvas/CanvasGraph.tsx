@@ -15,7 +15,7 @@ import {
   type OnNodeDrag,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Eye, EyeOff, LayoutGrid, Plus } from 'lucide-react';
+import { FilePlus2, ListPlus, LayoutGrid, Plus } from 'lucide-react';
 import { EdgeNodesContext } from '../../contexts/EdgeNodesContext';
 import { buildGraphElements } from '../../lib/graphBuilder';
 import { isValidCardConnection } from '../../lib/tree';
@@ -78,8 +78,6 @@ function CanvasGraphInner({
   onDisconnectCards,
 }: CanvasGraphInnerProps) {
   const [selectedEdge, setSelectedEdge] = useState<{ source: string; target: string } | null>(null);
-  const [showStandalone, setShowStandalone] = useState(() => readJsonStorage('mindcards_graph_show_standalone', () =>
-    readJsonStorage('mindcards_graph_show_tasks', () => false)));
   const [noteVisibility, setNoteVisibility] = useState<Record<string, boolean>>(() =>
     readJsonStorage('mindcards_graph_visible_notes_v2', () => {
       const previous = readJsonStorage<Record<string, boolean>>('mindcards_graph_note_visibility', () => ({}));
@@ -102,9 +100,9 @@ function CanvasGraphInner({
       if (task.noteId && noteIds.has(task.noteId)) taskCounts.set(task.noteId, (taskCounts.get(task.noteId) ?? 0) + 1);
     }
     const visibleTasks = graphTaskList.filter(task => task.noteId && noteIds.has(task.noteId)
-      ? visibleTaskNotes.has(task.noteId) : showStandalone);
+      ? visibleTaskNotes.has(task.noteId) : true);
     return { visibleTaskNotes, taskCounts, visibleTasks };
-  }, [cards, graphTaskList, noteVisibility, showStandalone]);
+  }, [cards, graphTaskList, noteVisibility]);
   const toggleNoteTasks = useCallback((id: string) => {
     setNoteVisibility(previous => {
       const next = { ...previous };
@@ -283,10 +281,13 @@ function CanvasGraphInner({
               const card = cards.find(item => item.id === editor.noteId);
               if (!card) throw new Error('Нотатку не знайдено.');
               await onUpdateCard(card.id, { todos: [...card.todos, { id: createId(), text: editor.text.trim(), isCompleted: false, createdAt: new Date().toISOString() }] });
+              setNoteVisibility(previous => {
+                const next = { ...previous, [card.id]: true };
+                writeJsonStorage('mindcards_graph_visible_notes_v2', next);
+                return next;
+              });
             } else {
               await onAddTask(editor.text.trim());
-              setShowStandalone(true);
-              writeJsonStorage('mindcards_graph_show_standalone', true);
             }
           };
           void save().then(() => setTaskEditor(null)).catch(() => onError('Не вдалося зберегти задачу.'));
@@ -306,17 +307,15 @@ function CanvasGraphInner({
       {taskError && <p role="alert" className="absolute bottom-12 left-3 rounded-lg bg-[#263940] p-2 text-sm text-rose-300">{taskError}</p>}
       {visualCard && <NoteVisualDialog key={visualCard.id} card={visualCard}
         onSave={patch => onUpdateCard(visualCard.id, patch)} onClose={() => setVisualCardId(null)} />}
-      <div className="absolute left-3 top-3 z-10 flex items-center gap-2 rounded-xl border border-[#39545a] bg-[#263940] px-3 py-2">
-        <button type="button" aria-pressed={showStandalone} onClick={() => {
-          setShowStandalone(previous => {
-            writeJsonStorage('mindcards_graph_show_standalone', !previous);
-            return !previous;
-          });
-        }} className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${showStandalone ? 'bg-teal-700 text-white' : 'text-slate-300 hover:bg-[#39545a]'}`}>
-          {showStandalone ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />} Окремі задачі
+      <div className="absolute left-3 top-3 z-10 flex items-center gap-1 rounded-xl border border-[#39545a] bg-[#263940] p-1">
+        <button type="button" aria-label="Додати задачу" title="Додати задачу" onClick={() => openNewTask(null)}
+          className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-teal-300 hover:bg-[#39545a]">
+          <ListPlus className="h-5 w-5" /><span className="sm:hidden">Задача</span><span className="hidden sm:inline">Додати задачу</span>
         </button>
-        <button type="button" aria-label="Додати окрему задачу" title="Додати окрему задачу" onClick={() => openNewTask(null)}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-teal-300 hover:bg-[#39545a]"><Plus className="h-4 w-4" /></button>
+        <button type="button" aria-label="Додати нотатку" title="Додати нотатку" onClick={() => onAddChild(null)}
+          className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-teal-300 hover:bg-[#39545a]">
+          <FilePlus2 className="h-5 w-5" /><span className="sm:hidden">Нотатка</span><span className="hidden sm:inline">Додати нотатку</span>
+        </button>
       </div>
       <button
         type="button"
@@ -325,7 +324,7 @@ function CanvasGraphInner({
         className="absolute right-3 top-3 z-10 inline-flex h-11 items-center gap-2 rounded-xl border border-[#39545a] bg-[#263940] px-3 text-sm font-semibold text-slate-300 transition-colors hover:border-indigo-500/50 hover:text-white"
       >
         <LayoutGrid className="h-5 w-5 text-indigo-400" />
-        Вирівняти
+        <span className="hidden sm:inline">Вирівняти</span>
       </button>
     </div>
   );

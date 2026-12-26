@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { ExportMenu } from '../ui/ExportMenu';
+import { notesExport } from '../../lib/listExport';
 import { CreatedSortPicker } from '../ui/CreatedSortPicker';
 import { formatCreatedAt, noteCreatedAt, sortByCreated, type CreatedSort } from '../../lib/createdDates';
 import {
@@ -98,7 +100,8 @@ export function MobileListView({
             </button>
           </div>
         ))}
-        <div className="ml-auto"><CreatedSortPicker value={sort} onChange={setSort} /></div>
+        <div className="ml-auto flex items-center gap-1"><CreatedSortPicker value={sort} onChange={setSort} />
+          <ExportMenu getTable={() => notesExport(visibleCards)} disabled={!visibleCards.length} /></div>
       </nav>
       <div key={currentParentId ?? 'root'} className="animate-tab-in space-y-2.5">
         {visibleCards.length > 0 ? (

@@ -20,6 +20,7 @@
     "@xyflow/react": "^12.4.4",
     "dagre": "^0.8.5",
     "dompurify": "^3.2.4",
+    "fflate": "^0.8.4",
     "firebase": "^11.4.0",
     "lucide-react": "^0.479.0",
     "react": "^19.0.0",

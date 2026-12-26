@@ -19,6 +19,7 @@ interface ActionMenuProps {
   label: string;
   showButton?: boolean;
   buttonClassName?: string;
+  triggerIcon?: ReactNode;
   onSurfaceClick?: () => void;
 }
 
@@ -30,6 +31,7 @@ export function ActionMenu({
   label,
   showButton = true,
   buttonClassName,
+  triggerIcon,
   onSurfaceClick,
 }: ActionMenuProps) {
   const [position, setPosition] = useState<{ x: number; y: number; above?: number } | null>(null);
@@ -101,7 +103,7 @@ export function ActionMenu({
           }}
           className={buttonClassName ?? "nodrag nopan flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-[#39545a] hover:text-white"}
         >
-          <MoreVertical className="h-5 w-5" />
+          {triggerIcon ?? <MoreVertical className="h-5 w-5" />}
         </button>
       )}
       {position &&

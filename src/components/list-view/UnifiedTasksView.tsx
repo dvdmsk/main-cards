@@ -13,6 +13,8 @@ import { formatCreatedAt, noteCreatedAt, sortByCreated, type CreatedSort } from 
 import { OptionPicker } from '../ui/OptionPicker';
 import { Modal } from '../ui/Modal';
 import { ActionMenu } from '../ui/ActionMenu';
+import { ExportMenu } from '../ui/ExportMenu';
+import { tasksExport } from '../../lib/listExport';
 import { ReminderDialog } from '../reminders/ReminderDialog';
 import { loadReminders, removeReminder } from '../../lib/reminders';
 import { localDateKey, relativeDateKey, matchesDay, taskClipboardText, taskImportItems, type DayFilter } from '../../lib/taskPlanning';
@@ -198,6 +200,10 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-semibold text-white">{history ? 'Історія виконання' : 'Задачі'}</h1>
           <div className="flex items-center gap-1">
+          <ExportMenu disabled={showingNoteList ? !noteGroups.length : !rows.length} getTable={() =>
+            showingNoteList
+              ? { title: 'Нотатки', columns: ['Назва', 'Активні задачі'], rows: noteGroups.map(group => [group.title, String(group.count)]) }
+              : tasksExport(rows, cards, members)} />
           <ActionMenu label="Вигляд і фільтри задач" actions={[
             ...([['date', 'За датою'], ['notes', 'За нотатками']] as const).map(([value, label]) => ({
               label,

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { useCards } from '../../hooks/useCards';
 import { useClipboardPaste } from '../../hooks/useClipboardPaste';
@@ -141,9 +141,9 @@ export function MindCardsShell({
   }, [workspaces, session.activeWorkspaceId, session.selectWorkspace]);
 
   const currentWorkspaceId = resolvedWorkspace?.id ?? DEFAULT_WORKSPACE_ID;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
-    const color = resolvedWorkspace?.appearance?.color;
+    const color = resolvedWorkspace?.appearance?.color ?? '#14a890';
     if (color && /^#[0-9a-f]{6}$/i.test(color)) {
       root.style.setProperty('--workspace-color', color);
       for (const [shade, white, black] of [
@@ -374,7 +374,7 @@ export function MindCardsShell({
 
         <main className="relative h-full min-w-0 flex-1 overflow-hidden">
           <div className="flex h-full min-h-0 flex-col">
-          <div className="flex shrink-0 items-center gap-1.5 border-b border-[#39545a] px-3 py-2">
+          <div className="glass-chrome-sub flex shrink-0 items-center gap-1.5 border-b border-white/10 px-3 py-2">
             {(['cards', 'tasks'] as const).map(item => (
               <button key={item} type="button" onClick={() => setView(item)} aria-pressed={view === item}
                 className={`rounded-lg px-3 py-2 text-sm ${view === item ? 'bg-indigo-600 text-white' : 'bg-[#263940] text-slate-400'}`}>

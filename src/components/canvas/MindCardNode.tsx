@@ -7,7 +7,6 @@ import type { CardItem } from '../../types/card';
 import { NoteVisualBanner } from './NoteVisual';
 import { HoveredEdgeContext } from '../../contexts/HoveredEdgeContext';
 import { useContext } from 'react';
-import { noteColor } from '../../lib/graphConnection';
 import { TaskProgressBar } from '../ui/TaskProgressBar';
 
 export interface MindCardNodeData extends Record<string, unknown> {
@@ -36,7 +35,8 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
   const settings = hovered || pinned || connecting;
   const hoveredEdge = useContext(HoveredEdgeContext);
   const related = hoveredEdge?.nodes.has(card.id) ?? false;
-  const color = noteColor(card.graphColor);
+  const hasCustomColor = Boolean(card.graphColor && /^#[0-9a-f]{6}$/i.test(card.graphColor));
+  const color = hasCustomColor ? card.graphColor! : undefined;
   const updateInternals = useUpdateNodeInternals();
   useEffect(() => { updateInternals(card.id); }, [card.id, card.graphVisual, updateInternals]);
   const stats = useMemo(() => computeCardStats(card), [card]);
@@ -56,9 +56,10 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
       if (!window.matchMedia('(pointer: coarse)').matches) setPinned(true);
     }}
     className="relative w-[248px]"
-    style={{ '--note-color' : color } as React.CSSProperties}>
+    style={color ? ({ '--note-color': color } as React.CSSProperties) : undefined}>
     <div className={'graph-note-surface relative min-h-[156px] rounded-xl border text-left ' +
       (isSelected || related ? 'graph-note-active' : '')}>
+      <span aria-hidden="true" className="graph-card-shimmer pointer-events-none absolute inset-0 overflow-hidden rounded-xl" />
       <Handle type="target" position={Position.Top} title="Точка підключення"
         className="graph-note-handle !h-3 !w-6 !rounded-full" />
       <NoteVisualBanner card={card} />

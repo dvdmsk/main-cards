@@ -69,7 +69,7 @@ export function TopBar({
     };
   }, [accountOpen]);
   return (
-    <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[#39545a] bg-[#18272e] px-3 md:px-4">
+    <header className="glass-chrome z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 md:px-4">
       <div className="flex items-center gap-2.5">
         <button
           type="button"

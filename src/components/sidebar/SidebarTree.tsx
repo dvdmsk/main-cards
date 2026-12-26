@@ -65,7 +65,7 @@ export const SidebarTree = memo(function SidebarTree({
   }, [workspaceCards, normalizedQuery]);
 
   return (
-    <aside className="animate-slide-right-in flex h-full w-64 shrink-0 flex-col border-r border-[#39545a] bg-[#1b2b33]">
+    <aside className="glass-chrome animate-slide-right-in flex h-full w-64 shrink-0 flex-col border-r border-white/10">
       <WorkspaceListSection
         onOpenSettings={onOpenWorkspaceSettings}
         workspaces={workspaces}

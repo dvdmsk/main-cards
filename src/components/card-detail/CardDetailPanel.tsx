@@ -165,7 +165,7 @@ export function CardDetailPanel({
                 type="text"
                 value={card.title}
                 onChange={(e) => onUpdate(card.id, { title: e.target.value })}
-                className="w-full bg-transparent text-2xl font-bold tracking-tight text-white outline-none placeholder-slate-600 md:text-3xl"
+                className="note-title-input w-full bg-transparent text-2xl font-bold tracking-tight text-white outline-none placeholder-slate-600 md:text-3xl"
                 placeholder="Назва сторінки..."
               />
               <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-500">

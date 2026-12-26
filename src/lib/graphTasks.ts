@@ -1,6 +1,5 @@
 import type { Node, Edge } from '@xyflow/react';
 import type { CardItem, CardPosition, TodoItem } from '../types/card';
-import { noteColor } from './graphConnection';
 import type { StandaloneTask } from '../hooks/useStandaloneTasks';
 
 export interface GraphTask {
@@ -36,9 +35,10 @@ export function taskGraphElements(tasks: GraphTask[], noteNodes: Node[]): { node
     const fallback: CardPosition = parent
       ? { x: parent.x + (slot % 3 - 1) * 210, y: parent.y + 200 + Math.floor(slot / 3) * 110 }
       : { x: -500 + (index % 3) * 200, y: Math.floor(index / 3) * 100 };
-    const parentColor = parent ? noteColor(colors.get(task.noteId!)) : undefined;
+    const rawColor = parent ? colors.get(task.noteId!) : undefined;
+    const parentColor = rawColor && /^#[0-9a-f]{6}$/i.test(rawColor) ? rawColor : undefined;
     if (parent) edges.push({ id: 'task-edge:' + task.nodeId, source: task.noteId!, target: task.nodeId, type: 'smart',
-      style: { stroke: parentColor, strokeWidth: 2.2 } });
+      style: { stroke: parentColor ?? 'var(--workspace-color, #5ddbc3)', strokeWidth: 2.2 } });
     return { id: task.nodeId, type: 'graphTask', position: task.item.graphPosition ?? fallback, data: { task, parentColor } };
   });
   return { nodes, edges };

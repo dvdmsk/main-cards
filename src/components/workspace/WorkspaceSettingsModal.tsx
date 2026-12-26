@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import EmojiPicker from 'emoji-picker-react';
 import { Check, Pencil, Plus, Settings2, Trash2, Users, X, LogOut } from 'lucide-react';
 import type { Workspace, WorkspaceAppearance } from '../../types/card';
@@ -87,16 +87,24 @@ export function WorkspaceSettingsModal(props: Props) {
         <button disabled={!name.trim() || busy} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Зберегти</button>
       </div>
     </form> : <>
-      <div className="space-y-2">{props.workspaces.map(ws => <div key={ws.id} className="flex items-center gap-1 rounded-xl border border-[#39545a] p-2">
+      <div className="space-y-2">{props.workspaces.map(ws => <div key={ws.id} style={{ '--row-color': ws.appearance?.color ?? defaultAppearance.color } as CSSProperties}
+        data-selected={ws.id === props.selectedId}
+        onClick={event => {
+          if (event.target instanceof Element && !event.target.closest('button')) {
+            props.onSelect(ws.id); props.onClose();
+          }
+        }}
+        className="workspace-list-row flex items-center gap-1 rounded-xl border">
         <button type="button" onClick={() => { props.onSelect(ws.id); props.onClose(); }}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm text-white">
-          <span style={{ color: ws.appearance?.color }}>{ws.appearance?.icon ?? '🗂️'}</span><span className="truncate">{ws.name}</span>
-          {ws.id === props.selectedId && <Check className="h-4 w-4 shrink-0 text-teal-300" />}</button>
-        <button type="button" aria-label={'Спільний доступ: ' + ws.name} onClick={() => props.onShare(ws.id)} className="p-2 text-slate-300"><Users className="h-4 w-4" /></button>
-        <button type="button" aria-label={'Редагувати: ' + ws.name} onClick={() => start(ws)} className="p-2 text-slate-300"><Pencil className="h-4 w-4" /></button>
+          aria-pressed={ws.id === props.selectedId}
+          className="workspace-select flex min-w-0 flex-1 items-center gap-2 text-left text-sm text-white">
+          <span style={{ color: ws.appearance?.color }}>{ws.appearance?.icon ?? '🗂️'}</span><span className="min-w-0 flex-1 truncate">{ws.name}</span>
+          {ws.id === props.selectedId && <Check className="workspace-row-action h-4 w-4 shrink-0" />}</button>
+        <button type="button" aria-label={'Спільний доступ: ' + ws.name} onClick={() => props.onShare(ws.id)} className="workspace-row-action rounded-lg p-2"><Users className="h-4 w-4" /></button>
+        <button type="button" aria-label={'Редагувати: ' + ws.name} onClick={() => start(ws)} className="workspace-row-action rounded-lg p-2"><Pencil className="h-4 w-4" /></button>
         {(!props.userId || ws.userId === props.userId)
           ? <button type="button" aria-label={'Видалити: ' + ws.name} onClick={() => props.onDelete(ws.id)} className="p-2 text-rose-300"><Trash2 className="h-4 w-4" /></button>
-          : <button type="button" aria-label={'Вийти: ' + ws.name} onClick={() => props.onLeave(ws.id)} className="p-2 text-slate-300"><LogOut className="h-4 w-4" /></button>}
+          : <button type="button" aria-label={'Вийти: ' + ws.name} onClick={() => props.onLeave(ws.id)} className="workspace-row-action rounded-lg p-2"><LogOut className="h-4 w-4" /></button>}
       </div>)}</div>
       <button type="button" onClick={() => start()} className="mt-4 flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-sm text-white"><Plus className="h-4 w-4" />Новий простір</button>
     </>}

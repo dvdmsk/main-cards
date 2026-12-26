@@ -269,7 +269,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
             return <button key={group.id ?? 'unlinked'} type="button"
               onClick={() => setSelectedNote({ id: group.id })}
               style={themedColor ? ({ '--note-color': themedColor } as React.CSSProperties) : undefined}
-              className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left ${themedColor
+              className={`task-list-row flex w-full items-center gap-3 rounded-xl border p-3 text-left ${themedColor
                 ? 'task-row-themed'
                 : 'border-[#39545a] bg-[#263940] hover:border-teal-500'}`}>
               <FileText className={`h-5 w-5 shrink-0 ${themedColor ? 'task-row-accent' : 'text-teal-300'}`} />
@@ -317,7 +317,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
               if (row.card) setCardDetail({ id: row.id, cardId: row.card.id });
               else setEditing(tasks.find(task => task.id === row.id) ?? null);
             }}
-            className={`flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border p-3 transition-colors ${themedColor
+            className={`task-list-row flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border p-3 transition-colors ${themedColor
               ? 'task-row-themed'
               : 'border-[#39545a] bg-[#263940]'}`}>
             {!history && <button type="button" disabled={busy || Boolean(row.card?.strictTaskOrder && !row.isCompleted && !canCompleteInOrder(row.card.todos, row.id))} aria-label="Виконати"

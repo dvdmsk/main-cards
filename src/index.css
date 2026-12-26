@@ -467,8 +467,15 @@ button[role="switch"]:disabled > span > span {
 button.bg-indigo-600:enabled {
   border: 1px solid transparent;
   background:
-    linear-gradient(115deg, #087c70, #116e77, #087c70, #087c70) padding-box,
-    conic-gradient(from var(--mind-highlight-angle), #2dd4b3, #6ee7c2, #38b9bd, #2dd4b3) border-box;
+    linear-gradient(115deg,
+      color-mix(in srgb, var(--workspace-color, #14a890) 72%, #18272e),
+      color-mix(in srgb, var(--workspace-color, #14a890) 54%, #283347),
+      color-mix(in srgb, var(--workspace-color, #14a890) 72%, #18272e)) padding-box,
+    conic-gradient(from var(--mind-highlight-angle),
+      var(--workspace-color, #14a890),
+      color-mix(in srgb, var(--workspace-color, #14a890) 60%, white),
+      color-mix(in srgb, var(--workspace-color, #14a890) 72%, #5895bb),
+      var(--workspace-color, #14a890)) border-box;
   background-size: 250% 100%, 100% 100%;
   background-position: 0% 50%, 0 0;
   transition: box-shadow 180ms ease, filter 180ms ease, scale 140ms ease;
@@ -477,7 +484,7 @@ button.bg-indigo-600:enabled {
 .accent-button:enabled:focus-visible,
 button.bg-indigo-600:enabled:focus-visible {
   animation: mind-border-rotate 3s linear infinite, mind-color-flow 4s ease-in-out infinite;
-  box-shadow: 0 0 16px #2dd4b34d;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--workspace-color, #14a890) 32%, transparent);
 }
 
 .note-surface {
@@ -488,7 +495,7 @@ button.bg-indigo-600:enabled:focus-visible {
   .accent-button:enabled:hover,
   button.bg-indigo-600:enabled:hover {
     animation: mind-border-rotate 3s linear infinite, mind-color-flow 4s ease-in-out infinite;
-    box-shadow: 0 0 18px #2dd4b350;
+    box-shadow: 0 0 18px color-mix(in srgb, var(--workspace-color, #14a890) 34%, transparent);
     filter: brightness(1.08);
   }
 
@@ -590,13 +597,14 @@ button.bg-indigo-600:disabled {
 .mind-graph .react-flow__viewport {
   will-change: transform;
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) {
   .app-aurora::before,
-  .app-aurora::after {
-    animation: none;
+  .app-aurora::after,
+  .aurora-detail {
+    animation: none !important;
     will-change: auto;
   }
-  .app-aurora::before { opacity: .65; }
+  .app-aurora::before { opacity: .82; }
   .app-aurora::after { display: none; }
   .graph-note-surface { box-shadow: none; }
   .graph-note-surface.graph-note-active {
@@ -666,17 +674,17 @@ button.bg-indigo-600:disabled {
 
 /* Graph actions overlay the canvas without changing the measured note size. */
 .graph-note-surface, .graph-note-fan, .graph-note-settings {
-  background: color-mix(in srgb, var(--note-color) 25%, #203139);
+  background: color-mix(in srgb, var(--note-color, var(--workspace-color, #5ddbc3)) 24%, #1a1f28);
 }
 .graph-note-surface, .graph-note-fan, .graph-note-settings {
-  border-color: color-mix(in srgb, var(--note-color) 55%, #39545a);
+  border-color: color-mix(in srgb, var(--note-color, var(--workspace-color, #5ddbc3)) 55%, #3a4250);
 }
 .graph-note-surface { transition: box-shadow 180ms ease, border-color 180ms ease; }
 .graph-note-surface:hover, .graph-note-surface:focus-within, .graph-note-active,
 .graph-note-surface:has(~ .graph-note-fan:hover),
 .graph-note-surface:has(~ .graph-note-settings:hover),
 .graph-note-surface:has(~ .graph-note-settings:focus-visible) {
-  box-shadow: 0 0 28px 3px color-mix(in srgb, var(--note-color) 48%, transparent);
+  box-shadow: 0 0 28px 3px color-mix(in srgb, var(--note-color, var(--workspace-color, #5ddbc3)) 48%, transparent);
 }
 .graph-note-fan {
   position: absolute;
@@ -686,49 +694,49 @@ button.bg-indigo-600:disabled {
   width: 64px;
   height: 128px;
   transform: translateY(-50%);
-  border: 1px solid color-mix(in srgb, var(--note-color) 55%, #39545a);
+  border: 1px solid color-mix(in srgb, var(--note-color, var(--workspace-color, #5ddbc3)) 55%, #3a4250);
   border-left: 0;
   border-radius: 0 100% 100% 0 / 0 50% 50% 0;
 }
 .graph-note-fan button:not([aria-label="Закрити налаштування"]) { width: 28px; height: 28px; }
-.graph-note-settings { border: 1px solid color-mix(in srgb, var(--note-color) 55%, #39545a); border-left: 0; }
-.graph-note-action { color: var(--note-color); }
+.graph-note-settings { border: 1px solid color-mix(in srgb, var(--note-color, var(--workspace-color, #5ddbc3)) 55%, #3a4250); border-left: 0; }
+.graph-note-action { color: var(--note-color, var(--workspace-color, #5ddbc3)); }
 .graph-note-fan .graph-note-action:hover, .react-flow__handle.graph-note-action:hover {
   background: transparent;
 }
 .graph-note-action svg { transition: color 160ms ease, filter 160ms ease; }
 .graph-note-action:hover svg, .graph-note-action:focus-visible svg, .graph-note-toggle-active svg {
   color: white;
-  filter: drop-shadow(0 0 4px var(--note-color));
+  filter: drop-shadow(0 0 4px var(--note-color, var(--workspace-color, #5ddbc3)));
 }
 .graph-note-action:focus-visible { outline: none; }
 .graph-note-delete { color: #fda4af; }
 .graph-note-delete:hover { background: transparent; }
 .graph-note-delete:hover svg, .graph-note-delete:focus-visible svg { filter: drop-shadow(0 0 4px #fb7185); }
-.graph-note-handle { background: var(--note-color); border-color: #18272e; }
-.graph-note-badge { background: color-mix(in srgb, var(--note-color) 18%, transparent); color: var(--note-color); }
-.graph-note-surface [class*="from-indigo-400"] { background: var(--note-color); }
-.graph-note-surface [class~="bg-[#39545a]"] { background-color: color-mix(in srgb, var(--note-color) 26%, #2b3038); }
+.graph-note-handle { background: var(--note-color, var(--workspace-color, #5ddbc3)); border-color: #18272e; }
+.graph-note-badge { background: color-mix(in srgb, var(--note-color, var(--workspace-color, #5ddbc3)) 18%, transparent); color: var(--note-color, var(--workspace-color, #5ddbc3)); }
+.graph-note-surface [class*="from-indigo-400"] { background: var(--note-color, var(--workspace-color, #5ddbc3)); }
+.graph-note-surface [class~="bg-[#39545a]"] { background-color: color-mix(in srgb, var(--note-color, var(--workspace-color, #5ddbc3)) 26%, #2b3038); }
 .graph-note-banner {
-  color: var(--note-color);
-  border-color: color-mix(in srgb, var(--note-color) 40%, transparent);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--note-color) 35%, #203139), #203139);
+  color: var(--note-color, var(--workspace-color, #5ddbc3));
+  border-color: color-mix(in srgb, var(--note-color, var(--workspace-color, #5ddbc3)) 40%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--note-color, var(--workspace-color, #5ddbc3)) 35%, #1d2128), #1d2128);
 }
 .react-flow__handle.graph-note-action { background: transparent; }
 
 .graph-task-surface {
-  background: color-mix(in srgb, var(--task-color, #5ddbc3) 20%, #1d2128);
-  border-color: color-mix(in srgb, var(--task-color, #5ddbc3) 52%, #3d434e);
+  background: color-mix(in srgb, var(--task-color, var(--workspace-color, #5ddbc3)) 20%, #1d2128);
+  border-color: color-mix(in srgb, var(--task-color, var(--workspace-color, #5ddbc3)) 52%, #3d434e);
 }
 .graph-task-handle {
-  background: var(--task-color, #5ddbc3) !important;
+  background: var(--task-color, var(--workspace-color, #5ddbc3)) !important;
 }
 .graph-task-icon {
-  color: color-mix(in srgb, var(--task-color, #5ddbc3) 85%, white);
+  color: color-mix(in srgb, var(--task-color, var(--workspace-color, #5ddbc3)) 85%, white);
 }
 .graph-task-surface:hover, .graph-task-surface:focus-within, .graph-task-surface.graph-task-related {
-  border-color: var(--task-link-color, var(--task-color, #5ddbc3));
-  box-shadow: 0 0 18px color-mix(in srgb, var(--task-link-color, var(--task-color, #5ddbc3)) 40%, transparent);
+  border-color: var(--task-link-color, var(--task-color, var(--workspace-color, #5ddbc3)));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--task-link-color, var(--task-color, var(--workspace-color, #5ddbc3))) 40%, transparent);
 }
 .task-row-themed {
   background-color: color-mix(in srgb, var(--note-color) 18%, #1d2128);
@@ -977,25 +985,475 @@ button.bg-indigo-600:disabled {
   background: transparent;
 }
 
-/* Workspace accent also colors the ambient light and graph grid. */
+/* Workspace accent also colors the ambient light and graph grid with distinct multi-tone shades. */
 :root[style*="--workspace-color"] .app-aurora {
-  background: color-mix(in srgb, var(--workspace-color) 12%, #101c24);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--workspace-color) 18%, #07090f) 0%,
+    color-mix(in srgb, var(--workspace-color) 6%, #0b0f1c) 48%,
+    color-mix(in srgb, var(--workspace-color) 24%, #100914) 100%
+  );
+  background: linear-gradient(
+    135deg,
+    oklch(from var(--workspace-color) 0.21 calc(c * 0.65) calc(h - 32)) 0%,
+    oklch(from var(--workspace-color) 0.16 calc(c * 0.50) calc(h + 45)) 52%,
+    oklch(from var(--workspace-color) 0.22 calc(c * 0.72) calc(h - 8)) 100%
+  );
 }
 :root[style*="--workspace-color"] .app-aurora::before {
+  /* Fallback for browsers without relative oklch() */
   background:
-    radial-gradient(ellipse 38% 34% at 20% 30%, color-mix(in srgb, var(--workspace-color) 38%, transparent), transparent 100%),
-    radial-gradient(ellipse 43% 39% at 70% 24%, color-mix(in srgb, var(--workspace-color) 29%, #44779855), transparent 100%),
-    radial-gradient(ellipse 40% 34% at 55% 82%, color-mix(in srgb, var(--workspace-color) 24%, transparent), transparent 100%),
-    radial-gradient(ellipse 33% 40% at 92% 62%, #756dbb42, transparent 100%);
+    radial-gradient(ellipse 36% 32% at 12% 18%, color-mix(in srgb, var(--workspace-color) 68%, transparent) 0%, transparent 100%),
+    radial-gradient(ellipse 34% 30% at 86% 16%, rgba(78, 118, 232, 0.42) 0%, transparent 100%),
+    radial-gradient(ellipse 38% 32% at 48% 88%, rgba(212, 86, 160, 0.42) 0%, transparent 100%),
+    radial-gradient(ellipse 30% 34% at 90% 72%, rgba(62, 186, 196, 0.34) 0%, transparent 100%);
+  /* Distinct hues & brightness around --workspace-color so pools stay separate instead of averaging out */
+  background:
+    radial-gradient(ellipse 36% 32% at 12% 18%, oklch(from var(--workspace-color) calc(l + 0.08) calc(c * 1.35) h / 0.64) 0%, transparent 100%),
+    radial-gradient(ellipse 34% 30% at 86% 16%, oklch(from var(--workspace-color) calc(l + 0.06) calc(c * 1.3) calc(h + 72) / 0.48) 0%, transparent 100%),
+    radial-gradient(ellipse 38% 32% at 48% 88%, oklch(from var(--workspace-color) calc(l + 0.04) calc(c * 1.35) calc(h - 68) / 0.50) 0%, transparent 100%),
+    radial-gradient(ellipse 30% 34% at 90% 72%, oklch(from var(--workspace-color) calc(l + 0.16) calc(c * 1.1) calc(h + 128) / 0.36) 0%, transparent 100%);
 }
-:root[style*="--workspace-color"] .app-aurora::after,
+:root[style*="--workspace-color"] .app-aurora::after {
+  background:
+    radial-gradient(ellipse 28% 24% at 32% 52%, oklch(from var(--workspace-color) calc(l + 0.22) calc(c * 0.9) calc(h - 24) / 0.34) 0%, transparent 72%),
+    radial-gradient(ellipse 26% 26% at 72% 40%, oklch(from var(--workspace-color) calc(l + 0.14) calc(c * 1.2) calc(h + 95) / 0.30) 0%, transparent 70%),
+    radial-gradient(ellipse 24% 26% at 16% 84%, oklch(from var(--workspace-color) calc(l + 0.12) calc(c * 1.15) calc(h - 90) / 0.28) 0%, transparent 70%);
+}
 :root[style*="--workspace-color"] .aurora-detail {
-  background: radial-gradient(ellipse at 38% 62%, color-mix(in srgb, var(--workspace-color) 20%, transparent), transparent 65%),
-    radial-gradient(ellipse at 80% 30%, #9586d12b, transparent 60%);
+  background:
+    radial-gradient(ellipse 28% 26% at 78% 26%, oklch(from var(--workspace-color) calc(l + 0.18) calc(c * 1.15) calc(h + 52) / 0.30) 0%, transparent 100%),
+    radial-gradient(ellipse 30% 28% at 22% 72%, oklch(from var(--workspace-color) calc(l + 0.12) calc(c * 1.2) calc(h - 54) / 0.28) 0%, transparent 100%);
 }
 :root[style*="--workspace-color"] .mind-graph .react-flow__background pattern line {
   stroke: color-mix(in srgb, var(--workspace-color) 28%, transparent);
 }
 :root[style*="--workspace-color"] {
   --workspace-grid-color: color-mix(in srgb, var(--workspace-color) 28%, transparent);
+}
+
+/* Shimmer (diagonal light sweep) for interactive buttons & refined focus borders */
+@keyframes mind-shimmer-sweep {
+  0% { transform: translate3d(-85%, 0, 0); opacity: 0.9; }
+  85% { opacity: 0.9; }
+  100% { transform: translate3d(105%, 0, 0); opacity: 0; }
+}
+@keyframes mind-shimmer-idle {
+  0%, 74% { transform: translate3d(-115%, 0, 0); opacity: 0; }
+  78% { opacity: 0.9; }
+  94% { transform: translate3d(115%, 0, 0); opacity: 0.9; }
+  100% { transform: translate3d(115%, 0, 0); opacity: 0; }
+}
+@keyframes mind-bg-shimmer {
+  0%, 55% { transform: translate3d(-120%, 0, 0); opacity: 0; }
+  65% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translate3d(120%, 0, 0); opacity: 0; }
+}
+
+/* Gentle diagonal shimmer band drifting across the workspace background (desktop only) */
+@media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+  .aurora-detail::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      115deg,
+      transparent 35%,
+      color-mix(in srgb, var(--workspace-color, #5ddbc3) 14%, rgba(255, 255, 255, 0.08)) 50%,
+      transparent 65%
+    );
+    animation: mind-bg-shimmer 18s ease-in-out infinite;
+    will-change: transform, opacity;
+  }
+}
+
+button:enabled:is(
+  .accent-button,
+  [class~="border"],
+  [class~="bg-indigo-600"],
+  [class~="bg-teal-600"],
+  [class~="bg-teal-700"],
+  [class~="bg-indigo-500/15"],
+  [role="tab"],
+  [role="switch"]
+):not([class~="absolute"]):not([class~="fixed"]):not([role="option"]):not([role="menuitem"]):not([role="menuitemradio"]):not(.react-flow__controls-button) {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+button:enabled:is(
+  .accent-button,
+  [class~="border"],
+  [class~="bg-indigo-600"],
+  [class~="bg-teal-600"],
+  [class~="bg-teal-700"],
+  [class~="bg-indigo-500/15"],
+  [role="tab"],
+  [role="switch"]
+):not([class~="absolute"]):not([class~="fixed"]):not([role="option"]):not([role="menuitem"]):not([role="menuitemradio"]):not(.react-flow__controls-button)::after {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    115deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.30) 50%,
+    transparent 76%
+  );
+  transform: translate3d(-115%, 0, 0);
+  opacity: 0;
+}
+button:enabled:is(
+  .accent-button,
+  [class~="border"],
+  [class~="bg-indigo-600"],
+  [class~="bg-teal-600"],
+  [class~="bg-teal-700"],
+  [class~="bg-indigo-500/15"],
+  [role="tab"],
+  [role="switch"]
+):not([class~="absolute"]):not([class~="fixed"]):not([role="option"]):not([role="menuitem"]):not([role="menuitemradio"]):not(.react-flow__controls-button):is(:hover, :focus-visible)::after {
+  animation: mind-shimmer-sweep 1900ms linear both;
+}
+
+/* Diagonal shimmer sweep on task rows, note cards (list & graph), and workspace rows */
+:is(.todo-row, .task-list-row, .task-row-themed, .note-surface, .workspace-list-row) {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+:is(.todo-row, .task-list-row, .task-row-themed, .note-surface, .workspace-list-row)::after,
+.graph-card-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    115deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.26) 50%,
+    transparent 76%
+  );
+  transform: translate3d(-115%, 0, 0);
+  opacity: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.todo-row, .task-list-row, .task-row-themed, .note-surface, .workspace-list-row):hover::after,
+  .graph-note-surface:hover > .graph-card-shimmer::after,
+  .graph-task-surface:hover > .graph-card-shimmer::after {
+    animation: mind-shimmer-sweep 2100ms linear both;
+  }
+  :is(.accent-button, button.bg-indigo-600):enabled:not(:hover):not(:focus-visible)::after {
+    animation: mind-shimmer-idle 14s ease-in-out infinite;
+  }
+}
+
+/* Light frosted glass for top header, sidebar, and view switcher bar */
+.glass-chrome,
+:root[style*="--workspace-color"] .glass-chrome {
+  background-color: color-mix(in srgb, var(--workspace-color, #1e3338) 12%, rgba(12, 16, 24, 0.54));
+  border-color: rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  backdrop-filter: blur(14px) saturate(130%);
+}
+.glass-chrome-sub,
+:root[style*="--workspace-color"] .glass-chrome-sub {
+  background-color: color-mix(in srgb, var(--workspace-color, #1e3338) 8%, rgba(12, 16, 24, 0.36));
+  border-color: rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(120%);
+}
+@media (max-width: 768px), (pointer: coarse) {
+  .glass-chrome,
+  .glass-chrome-sub,
+  :root[style*="--workspace-color"] .glass-chrome,
+  :root[style*="--workspace-color"] .glass-chrome-sub {
+    background-color: color-mix(in srgb, var(--workspace-color, #1e3338) 14%, rgba(14, 18, 26, 0.82));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.task-panel:focus-within {
+  border-color: color-mix(in srgb, var(--note-color, var(--workspace-color, #2dd4b3)) 62%, #4a5e68);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--note-color, var(--workspace-color, #2dd4b3)) 24%, transparent);
+}
+.note-theme :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea):focus {
+  border-color: color-mix(in srgb, var(--note-color) 75%, white);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--note-color) 24%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .aurora-detail::after,
+  button:enabled::after,
+  :is(.todo-row, .task-list-row, .task-row-themed, .note-surface, .workspace-list-row)::after {
+    animation: none !important;
+    display: none;
+  }
+}
+
+/* Neutral controls and floating menus share the current workspace tint.
+   Note-specific themes take precedence within note editors. */
+:where(:root[style*="--workspace-color"]) :where(:not(.note-theme, .note-theme *)) [class~="bg-[#263940]"],
+:where(:root[style*="--workspace-color"]) [class~="bg-[#263940]"]:where(:not(.note-theme, .note-theme *)) {
+  background-color: color-mix(in srgb, var(--workspace-color) 10%, #233039);
+}
+:where(:root[style*="--workspace-color"]) [class~="bg-[#1b2b33]"]:where(:not(.note-theme, .note-theme *)) {
+  background-color: color-mix(in srgb, var(--workspace-color) 6%, #19252e);
+}
+:where(:root[style*="--workspace-color"]) [class~="bg-[#293d48]"]:where(:not(.note-theme, .note-theme *)),
+:where(:root[style*="--workspace-color"]) [class~="bg-[#303a50]"]:where(:not(.note-theme, .note-theme *)) {
+  background-color: color-mix(in srgb, var(--workspace-color) 12%, #25313c);
+}
+:where(:root[style*="--workspace-color"]) [class~="bg-[#1b2b33]"]:where(:not(.note-theme, .note-theme *)),
+:where(:root[style*="--workspace-color"]) [class~="bg-[#263940]"]:where(:not(.note-theme, .note-theme *)) {
+  border-color: color-mix(in srgb, var(--workspace-color) 22%, #39545a);
+}
+:where(:root[style*="--workspace-color"]) .workspace-list-row {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--row-color) 19%, #202c35), #263940);
+  border-color: color-mix(in srgb, var(--row-color) 48%, #39545a);
+}
+.workspace-list-row {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--row-color) 19%, #202c35), #263940);
+  border-color: color-mix(in srgb, var(--row-color) 48%, #39545a);
+}
+.workspace-list-row .workspace-row-action {
+  color: color-mix(in srgb, var(--row-color) 75%, white);
+}
+.workspace-list-row .workspace-row-action:hover {
+  background: color-mix(in srgb, var(--row-color) 22%, transparent);
+}
+
+/* Shared workspace surfaces, including portals mounted under document.body. */
+:where(:root[style*="--workspace-color"]) [class~="bg-[#18272e]"]:where(:not(.note-theme, .note-theme *)),
+:where(:root[style*="--workspace-color"]) [class~="bg-[#1b2b33]"]:where(:not(.note-theme, .note-theme *)),
+:where(:root[style*="--workspace-color"]) [class~="bg-[#263940]"]:where(:not(.note-theme, .note-theme *)),
+:where(:root[style*="--workspace-color"]) [class~="bg-[#23343d]"]:where(:not(.note-theme, .note-theme *)),
+:where(:root[style*="--workspace-color"]) [class~="bg-[#1e2f35]"]:where(:not(.note-theme, .note-theme *)) {
+  background-color: color-mix(in srgb, var(--workspace-color) 13%, #202a34);
+}
+:where(:root[style*="--workspace-color"]) [class~="bg-[#304650]"]:where(:not(.note-theme, .note-theme *)),
+:where(:root[style*="--workspace-color"]) [class~="bg-[#39545a]"]:where(:not(.note-theme, .note-theme *)),
+:where(:root[style*="--workspace-color"]) [class~="bg-[#293d48]"]:where(:not(.note-theme, .note-theme *)) {
+  background-color: color-mix(in srgb, var(--workspace-color) 19%, #26313d);
+}
+.workspace-list-row {
+  padding: 0;
+  overflow: hidden;
+  transition: box-shadow 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+.workspace-list-row .workspace-select {
+  align-self: stretch;
+  padding: .8rem .65rem;
+}
+.workspace-list-row:hover, .workspace-list-row:focus-within {
+  border-color: color-mix(in srgb, var(--row-color) 75%, #39545a);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--row-color) 24%, transparent);
+}
+.workspace-list-row[data-selected="true"] {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--row-color) 35%, #202c35),
+    color-mix(in srgb, var(--row-color) 18%, #26313d));
+  border-color: var(--row-color);
+  box-shadow: inset 3px 0 var(--row-color), 0 0 14px color-mix(in srgb, var(--row-color) 20%, transparent);
+}
+.workspace-list-row .workspace-row-action:last-child { margin-right: .4rem; }
+
+/* Workspace colors extend to the larger content surfaces and controls. */
+:where(:root[style*="--workspace-color"]) .note-surface:not(.note-theme *),
+:where(:root[style*="--workspace-color"]) .task-panel:not(.note-theme *) {
+  background: linear-gradient(120deg,
+    color-mix(in srgb, var(--workspace-color) 13%, #202b35),
+    color-mix(in srgb, var(--workspace-color) 7%, #26303d));
+  border-color: color-mix(in srgb, var(--workspace-color) 28%, #39545a);
+}
+:where(:root[style*="--workspace-color"]) .react-flow__controls,
+:where(:root[style*="--workspace-color"]) .react-flow__controls-button {
+  background: color-mix(in srgb, var(--workspace-color) 13%, #202b35) !important;
+  border-color: color-mix(in srgb, var(--workspace-color) 25%, #39545a) !important;
+}
+:where(:root[style*="--workspace-color"]) .react-flow__controls-button:hover {
+  background: color-mix(in srgb, var(--workspace-color) 28%, #202b35) !important;
+}
+:where(:root[style*="--workspace-color"]) .workspace-list-row:hover {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--row-color) 26%, #202c35), #263940);
+}
+:where(:root[style*="--workspace-color"]) .workspace-list-row[data-selected="true"]:hover {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--row-color) 40%, #202c35),
+    color-mix(in srgb, var(--row-color) 21%, #26313d));
+}
+.workspace-list-row { cursor: pointer; }
+.workspace-list-row button:focus-visible { outline: 2px solid var(--row-color); outline-offset: -2px; }
+
+/* Workspace palette for shared controls. A note can supply its own accent. */
+:root {
+  --ui-accent: var(--workspace-color, #14a890);
+  --ui-deep: color-mix(in srgb, var(--ui-accent) 7%, #17242c);
+  --ui-surface: color-mix(in srgb, var(--ui-accent) 13%, #202b35);
+  --ui-raised: color-mix(in srgb, var(--ui-accent) 20%, #26313d);
+  --ui-track: color-mix(in srgb, var(--ui-accent) 27%, #303842);
+  --ui-border: color-mix(in srgb, var(--ui-accent) 38%, #40505a);
+  --ui-light: color-mix(in srgb, var(--ui-accent) 72%, white);
+}
+.note-theme {
+  --ui-accent: var(--note-color);
+  --ui-deep: var(--note-deep);
+  --ui-surface: var(--note-surface);
+  --ui-raised: var(--note-raised);
+  --ui-track: var(--note-track);
+  --ui-border: var(--note-border);
+  --ui-light: color-mix(in srgb, var(--note-color) 72%, white);
+}
+.task-progress-fill {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ui-accent) 68%, #26313d),
+    var(--ui-accent), var(--ui-light));
+}
+.markdown-card a, .markdown-card a:hover {
+  color: var(--ui-light);
+}
+.markdown-card {
+  --tw-prose-links: var(--ui-light);
+  --tw-prose-counters: var(--ui-light);
+  --tw-prose-hr: var(--ui-border);
+  --tw-prose-th-borders: var(--ui-border);
+  --tw-prose-td-borders: var(--ui-border);
+}
+.markdown-card pre {
+  background: var(--ui-deep) !important;
+  border-color: var(--ui-border);
+}
+:where(input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"]), textarea, select) {
+  accent-color: var(--ui-accent);
+}
+:where(input, textarea, select):focus-visible {
+  outline-color: var(--ui-accent);
+}
+:root[style*="--workspace-color"] :is(input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"]), textarea, select):not(.note-theme *) {
+  border-color: var(--ui-border);
+  background-color: var(--ui-deep);
+}
+:root[style*="--workspace-color"] :is(input, textarea, select):not(.note-theme *):focus {
+  border-color: var(--ui-accent);
+}
+.note-theme :is(input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"]), textarea, select) {
+  background-color: var(--ui-deep);
+  border-color: var(--ui-border);
+}
+.note-theme :is(input, textarea, select):focus {
+  border-color: var(--ui-accent);
+}
+:is(:root[style*="--workspace-color"], .note-theme) :is([class~="bg-[#162328]"], [class~="bg-[#19282d]"]) {
+  background-color: var(--ui-deep);
+}
+:is(:root[style*="--workspace-color"], .note-theme) :is([class~="bg-[#24373e]"], [class~="bg-[#2a4149]"], [class~="bg-[#304650]"], [class~="bg-[#324a52]"]) {
+  background-color: var(--ui-raised);
+}
+:is(:root[style*="--workspace-color"], .note-theme) :is([class~="border-[#324a52]"], [class~="border-[#3e5a63]"], [class~="border-[#4b636d]"], [class~="border-[#39545a]"]) {
+  border-color: var(--ui-border);
+}
+:is(:root[style*="--workspace-color"], .note-theme) :is([class~="text-indigo-200"], [class~="text-indigo-300"], [class~="text-indigo-400"], [class~="text-teal-200"], [class~="text-teal-300"], [class~="text-teal-400"]) {
+  color: var(--ui-light);
+}
+:is(:root[style*="--workspace-color"], .note-theme) :is([class~="bg-[#39545a]"]) {
+  background-color: var(--ui-track);
+}
+:is(:root[style*="--workspace-color"], .note-theme) :is([class~="bg-teal-600"], [class~="bg-teal-700"]) {
+  background-color: color-mix(in srgb, var(--ui-accent) 75%, #18272e);
+}
+
+/* Editing surfaces need a visible tint even on dark displays. */
+.note-theme {
+  --note-deep: color-mix(in srgb, var(--note-color) 27%, #211b24);
+  --note-panel: color-mix(in srgb, var(--note-color) 20%, #211c26);
+  --note-surface: color-mix(in srgb, var(--note-color) 26%, #25212b);
+  --note-raised: color-mix(in srgb, var(--note-color) 32%, #29242f);
+  --note-border: color-mix(in srgb, var(--note-color) 48%, #423743);
+}
+:root[style*="--workspace-color"] {
+  --ui-deep: color-mix(in srgb, var(--ui-accent) 24%, #211d27);
+}
+.note-edit-surface .note-title-input {
+  background: transparent !important;
+  border: 0;
+}
+.note-edit-surface textarea.note-content-input,
+.note-edit-surface .markdown-card {
+  background: linear-gradient(120deg,
+    color-mix(in srgb, var(--ui-accent) 30%, #211c26),
+    color-mix(in srgb, var(--ui-accent) 21%, #25212d));
+  border-color: color-mix(in srgb, var(--ui-accent) 55%, #423743);
+}
+.note-edit-surface input:not(.note-title-input),
+.note-edit-surface textarea {
+  caret-color: var(--ui-light);
+}
+
+/* Global cleanup: eliminate hardcoded teal/slate hovers & borders under workspace/note accents */
+:is(:root[style*="--workspace-color"], .note-theme) :is(
+  [class~="hover:bg-[#39545a]"],
+  [class~="hover:bg-[#304650]"],
+  [class~="hover:bg-[#263940]"],
+  [class~="hover:bg-[#2a4149]"],
+  [class~="hover:bg-[#222a39]"],
+  [class~="hover:bg-[#303a50]"],
+  [class~="hover:bg-[#2b3445]"],
+  [class~="hover:bg-[#324a52]"],
+  [class~="hover:bg-[#30474d]"],
+  [class~="hover:bg-[#1a2030]"],
+  [class~="hover:bg-[#1f2635]"],
+  [class~="hover:bg-[#24373e]"]
+):hover {
+  background-color: color-mix(in srgb, var(--ui-accent) 28%, rgba(255, 255, 255, 0.1)) !important;
+}
+:is(:root[style*="--workspace-color"], .note-theme) :is(
+  [class~="border-[#39545a]/70"],
+  [class~="border-[#365158]"],
+  [class~="border-[#343d50]"],
+  [class~="border-[#262d3d]"],
+  [class~="border-[#262d3d]/70"]
+) {
+  border-color: var(--ui-border);
+}
+:is(:root[style*="--workspace-color"], .note-theme) :is(
+  [class~="hover:border-teal-400"],
+  [class~="hover:border-teal-400/50"],
+  [class~="hover:border-teal-500"],
+  [class~="hover:border-indigo-500/50"],
+  [class~="hover:border-indigo-500/60"]
+):hover {
+  border-color: color-mix(in srgb, var(--ui-accent) 72%, rgba(255, 255, 255, 0.22));
+}
+
+/* Glassy translucent buttons preserving a strong accent color (no heavy blur per button) */
+:is(:root[style*="--workspace-color"], .note-theme) button:enabled:is(
+  .accent-button,
+  [class~="bg-indigo-600"],
+  [class~="bg-teal-600"],
+  [class~="bg-teal-700"]
+) {
+  background-color: color-mix(in srgb, var(--ui-accent) 64%, rgba(12, 16, 24, 0.34));
+  border-color: color-mix(in srgb, var(--ui-accent) 82%, rgba(255, 255, 255, 0.32));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+:is(:root[style*="--workspace-color"], .note-theme) button:enabled:is(
+  [class~="border"][class~="bg-[#263940]"],
+  [class~="border"][class~="bg-[#1b2b33]"],
+  [class~="border"][class~="bg-indigo-500/15"]
+) {
+  background-color: color-mix(in srgb, var(--ui-accent) 22%, rgba(12, 16, 24, 0.38));
+  border-color: color-mix(in srgb, var(--ui-accent) 44%, rgba(255, 255, 255, 0.16));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* True frosted glass blur only on large floating surfaces (desktop) */
+@media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+  :is([role="menu"], [role="listbox"], .note-popup) {
+    background-color: color-mix(in srgb, var(--ui-accent, #1e3338) 16%, rgba(14, 18, 26, 0.72));
+    border-color: color-mix(in srgb, var(--ui-accent, #39545a) 40%, rgba(255, 255, 255, 0.14));
+    -webkit-backdrop-filter: blur(14px) saturate(130%);
+    backdrop-filter: blur(14px) saturate(130%);
+  }
 }

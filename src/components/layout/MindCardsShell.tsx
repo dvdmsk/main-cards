@@ -12,6 +12,7 @@ import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../../hooks/useWorkspaces';
 import { registerPush, sendNudge, sendTaskNudge, unlockReminderSound } from '../../lib/reminders';
 import { computeBranchStats } from '../../lib/tree';
 import { readTaskClipboard } from '../../lib/taskPlanning';
+import { detachNoteTask } from '../../lib/detachTask';
 import type { TaskStats } from '../../types/card';
 import type { WorkspaceMember } from '../../types/card';
 import { AssetLoadBoundary } from './AssetLoadBoundary';
@@ -396,6 +397,7 @@ export function MindCardsShell({
               taskError={standalone.error}
               onSaveTask={standalone.save}
               onAddTask={standalone.add}
+              onDetachTask={(card, todoId) => detachNoteTask(card, todoId, user?.uid ?? null, standalone.save, standalone.remove, updateCard)}
               onUpdateCard={updateCard}
               onError={showToast}
               selectedCardId={null}

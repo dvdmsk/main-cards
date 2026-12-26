@@ -54,6 +54,7 @@ interface CanvasGraphInnerProps {
   onSaveTask: (task: StandaloneTask) => Promise<void>;
   onUpdateCard: (id: string, patch: Partial<CardItem>) => Promise<void>;
   onAddTask: (text: string) => Promise<void>;
+  onDetachTask: (card: CardItem, todoId: string) => Promise<void>;
   onError: (message: string) => void;
   selectedCardId: string | null;
   onSelectCard: (id: string) => void;
@@ -66,7 +67,7 @@ interface CanvasGraphInnerProps {
 }
 
 function CanvasGraphInner({
-  cards, tasks, taskError, onSaveTask, onUpdateCard, onAddTask, onError,
+  cards, tasks, taskError, onSaveTask, onUpdateCard, onAddTask, onDetachTask, onError,
   selectedCardId,
   onSelectCard,
   onAddChild,
@@ -219,12 +220,7 @@ function CanvasGraphInner({
             nodeDragThreshold={8}
             paneClickDistance={8}
             onNodeClick={handleNodeClick}
-            onEdgeClick={(_event, edge) => {
-              const task = graphTaskList.find(item => item.nodeId === edge.target);
-              if (task?.cardId) {
-                setTaskEditor({ task, noteId: task.noteId, text: task.item.text, completed: task.item.isCompleted });
-              } else setSelectedEdge({ source: edge.source, target: edge.target });
-            }}
+            onEdgeClick={(_event, edge) => setSelectedEdge({ source: edge.source, target: edge.target })}
             onNodeDragStop={handleNodeDragStop}
             onConnect={handleConnect}
             onConnectEnd={handleConnectEnd}
@@ -250,6 +246,7 @@ function CanvasGraphInner({
 
       {selectedEdge && (
         <EdgeDisconnectModal
+          taskLink={graphTaskList.some(task => task.nodeId === selectedEdge.target)}
           sourceTitle={cards.find(card => card.id === selectedEdge.source)?.title ?? ''}
           targetTitle={graphTaskList.find(task => task.nodeId === selectedEdge.target)?.item.text
             ?? cards.find(card => card.id === selectedEdge.target)?.title ?? ''}
@@ -257,7 +254,10 @@ function CanvasGraphInner({
           onDisconnect={() => {
             const task = graphTaskList.find(item => item.nodeId === selectedEdge.target);
             if (task && !task.cardId) safely(saveGraphTask(task, { noteId: null }));
-            else if (task) onError('Задача належить нотатці. Її можна редагувати у деталях.');
+            else if (task?.cardId) {
+              const card = cards.find(item => item.id === task.cardId);
+              if (card) safely(onDetachTask(card, task.id));
+            }
             else onDisconnectCards(selectedEdge.source, selectedEdge.target);
             setSelectedEdge(null);
           }}

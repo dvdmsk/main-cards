@@ -7,6 +7,8 @@ import type { CardPosition, TaskStatusEvent } from '../types/card';
 
 export interface StandaloneTask {
   graphPosition?: CardPosition;
+  attachmentKey?: string;
+  reminderOrigin?: { cardId: string; todoId: string };
   createdAt?: string;
   id: string;
   workspaceId: string;

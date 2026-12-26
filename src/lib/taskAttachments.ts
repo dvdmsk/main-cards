@@ -111,3 +111,8 @@ export function attachmentBlob(dataUrl: string): Blob {
   const bytes = Uint8Array.from(atob(match[2]), char => char.charCodeAt(0));
   return new Blob([bytes], { type: match[1] || 'application/octet-stream' });
 }
+
+/** Preserve the attachment collection when a note task becomes standalone. */
+export function standaloneAttachmentKey(task: { id: string; attachmentKey?: string }): string {
+  return task.attachmentKey ?? taskAttachmentKey(task.id);
+}

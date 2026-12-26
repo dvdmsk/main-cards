@@ -18,6 +18,7 @@ interface ReminderDialogProps {
   targetUid?: string | null;
   targetName?: string;
   itemKind?: 'card' | 'task';
+  legacyOrigin?: { cardId: string; todoId: string };
   onClose: () => void;
 }
 
@@ -31,6 +32,7 @@ export function ReminderDialog({
   targetUid,
   targetName,
   itemKind = 'card',
+  legacyOrigin,
   onClose,
 }: ReminderDialogProps) {
   const [date, setDate] = useState(() => {
@@ -50,6 +52,7 @@ export function ReminderDialog({
     setBusy(true);
     try {
       await saveReminder(userId, cardId, workspaceId, todoId, date.getTime(), text, targetUid, itemKind);
+      if (legacyOrigin) await removeReminder(userId, legacyOrigin.cardId, legacyOrigin.todoId);
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Не вдалося зберегти нагадування.');
@@ -63,6 +66,7 @@ export function ReminderDialog({
     setBusy(true);
     try {
       await removeReminder(userId, cardId, todoId);
+      if (legacyOrigin) await removeReminder(userId, legacyOrigin.cardId, legacyOrigin.todoId);
       onClose();
     } catch {
       setError('Не вдалося скасувати нагадування.');

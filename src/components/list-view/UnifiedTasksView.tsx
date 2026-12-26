@@ -1,7 +1,7 @@
 import { TaskText, taskTextParts } from '../ui/TaskText';
 import { isTaskRowClick } from '../../lib/taskRowClick';
 import { TaskAttachments } from '../tasks/TaskAttachments';
-import { taskAttachmentKey } from '../../lib/taskAttachments';
+import { taskAttachmentKey, standaloneAttachmentKey } from '../../lib/taskAttachments';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownUp, ArrowLeft, Bell, CalendarDays, FileText, History, Plus, Trash2, UserRound, X, Zap } from 'lucide-react';
 import type { CardItem, WorkspaceMember } from '../../types/card';
@@ -62,7 +62,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
   const [sort, setSort] = useState<CreatedSort>('newest');
   const [assigning, setAssigning] = useState<{ id: string; cardId?: string } | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; cardId?: string } | null>(null);
-  const [reminder, setReminder] = useState<{ id: string; cardId: string; text: string; task: boolean; assigneeId?: string | null; dueAt?: number } | null>(null);
+  const [reminder, setReminder] = useState<{ id: string; cardId: string; text: string; task: boolean; assigneeId?: string | null; dueAt?: number; legacyOrigin?: { cardId: string; todoId: string } } | null>(null);
   const [editing, setEditing] = useState<StandaloneTask | null>(null);
   const [cardDetail, setCardDetail] = useState<{ id: string; cardId: string } | null>(null);
   const detailCard = cards.find(card => card.id === cardDetail?.cardId);
@@ -166,12 +166,16 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
 
   async function openReminder(row: typeof rows[number]) {
     const cardId = row.card?.id ?? row.id;
+    const legacyOrigin = row.card ? undefined : tasks.find(task => task.id === row.id)?.reminderOrigin;
     let dueAt: number | undefined;
     if (userId && import.meta.env.VITE_PUSH_API_URL) {
-      try { dueAt = (await loadReminders(cardId))[row.card ? row.id : 'standalone']; }
+      try {
+        dueAt = (await loadReminders(cardId))[row.card ? row.id : 'standalone'];
+        if (!dueAt && legacyOrigin) dueAt = (await loadReminders(legacyOrigin.cardId))[legacyOrigin.todoId];
+      }
       catch { onError('Не вдалося перевірити наявне нагадування.'); }
     }
-    setReminder({ id: row.id, cardId, text: row.text, task: !row.card, assigneeId: row.assigneeId, dueAt });
+    setReminder({ id: row.id, cardId, text: row.text, task: !row.card, assigneeId: row.assigneeId, dueAt, legacyOrigin });
   }
 
   async function deleteTask() {
@@ -181,7 +185,14 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
       const card = cards.find(item => item.id === cardId);
       if (!card) throw new Error('Нотатку не знайдено');
       await onUpdateCard(cardId, { todos: card.todos.filter(todo => todo.id !== id) });
-    } else await onDelete(id);
+    } else {
+      const origin = tasks.find(task => task.id === id)?.reminderOrigin;
+      await onDelete(id);
+      if (origin && userId && import.meta.env.VITE_PUSH_API_URL) {
+        try { await removeReminder(userId, origin.cardId, origin.todoId); }
+        catch { onError('Не вдалося скасувати попереднє нагадування.'); }
+      }
+    }
     if (userId && import.meta.env.VITE_PUSH_API_URL) {
       try { await removeReminder(userId, cardId ?? id, cardId ? id : 'standalone'); }
       catch { onError('Задачу видалено, але нагадування не вдалося скасувати.'); }
@@ -300,7 +311,11 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
                 if (row.card) await onUpdateCard(row.card.id, { todos: row.card.todos.map(t => t.id === row.id ? setTaskCompletion(t, true, userId) : t) });
                 else await onSave(setTaskCompletion(tasks.find(t => t.id === row.id)!, true, userId));
                 if (userId && import.meta.env.VITE_PUSH_API_URL) {
-                  try { await removeReminder(userId, row.card?.id ?? row.id, row.card ? row.id : 'standalone'); }
+                  try {
+                    await removeReminder(userId, row.card?.id ?? row.id, row.card ? row.id : 'standalone');
+                    const origin = row.card ? undefined : tasks.find(task => task.id === row.id)?.reminderOrigin;
+                    if (origin) await removeReminder(userId, origin.cardId, origin.todoId);
+                  }
                   catch { onError('Задачу виконано, але нагадування не вдалося скасувати.'); }
                 }
               })}
@@ -383,7 +398,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
       </Modal>}
       {reminder && <ReminderDialog userId={userId} cardId={reminder.cardId} workspaceId={reminder.task ? tasks.find(t => t.id === reminder.id)?.workspaceId ?? '' : cards.find(c => c.id === reminder.cardId)?.workspaceId ?? ''}
         todoId={reminder.task ? 'standalone' : reminder.id} text={reminder.text} dueAt={reminder.dueAt}
-        itemKind={reminder.task ? 'task' : 'card'} targetUid={reminder.assigneeId}
+        itemKind={reminder.task ? 'task' : 'card'} legacyOrigin={reminder.legacyOrigin} targetUid={reminder.assigneeId}
         targetName={members.find(m => m.uid === reminder.assigneeId)?.displayName} onClose={() => setReminder(null)} />}
       {deleting && <Modal onClose={() => setDeleting(null)} ariaLabel="Видалити задачу" zIndexClass="z-[110]">
         <h2 className="text-lg font-semibold text-white">Видалити задачу?</h2>
@@ -445,7 +460,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
             <button disabled={busy || !editing.text.trim()} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white">Зберегти</button>
           </div>
         </form>
-        <TaskAttachments workspaceId={editing.workspaceId} taskKey={taskAttachmentKey(editing.id)} />
+        <TaskAttachments workspaceId={editing.workspaceId} taskKey={standaloneAttachmentKey(editing)} />
       </Modal>}
     </div>
   );

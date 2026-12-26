@@ -107,7 +107,7 @@ export function TopBar({
           </span>
         </span>
         <TaskProgressBar percent={stats.percent} className="h-1.5 w-24" />
-        <span className="font-semibold text-emerald-400">{stats.percent}%</span>
+        <span className="stats-percent font-semibold text-emerald-400">{stats.percent}%</span>
       </button>
 
       <div className="flex items-center gap-2">

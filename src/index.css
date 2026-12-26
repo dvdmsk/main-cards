@@ -1262,13 +1262,25 @@ button:enabled:is(
 }
 .workspace-list-row .workspace-row-action:last-child { margin-right: .4rem; }
 
-/* Workspace colors extend to the larger content surfaces and controls. */
-:where(:root[style*="--workspace-color"]) .note-surface:not(.note-theme *),
-:where(:root[style*="--workspace-color"]) .task-panel:not(.note-theme *) {
-  background: linear-gradient(120deg,
-    color-mix(in srgb, var(--workspace-color) 13%, #202b35),
-    color-mix(in srgb, var(--workspace-color) 7%, #26303d));
-  border-color: color-mix(in srgb, var(--workspace-color) 28%, #39545a);
+/* Workspace colors extend to the larger content surfaces and controls with glassy tint. */
+:root[style*="--workspace-color"] .note-surface:not(.note-theme *),
+:root[style*="--workspace-color"] .task-panel:not(.note-theme *) {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--note-color, var(--workspace-color)) 30%, rgba(255, 255, 255, 0.06)) 0%,
+    color-mix(in srgb, var(--note-color, var(--workspace-color)) 16%, rgba(10, 12, 20, 0.36)) 100%
+  ) !important;
+  border-color: color-mix(in srgb, var(--note-color, var(--workspace-color)) 58%, rgba(255, 255, 255, 0.22)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+:root[style*="--workspace-color"] .note-surface:not(.note-theme *):hover {
+  border-color: color-mix(in srgb, var(--note-color, var(--workspace-color)) 80%, rgba(255, 255, 255, 0.32)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 6px 22px color-mix(in srgb, var(--note-color, var(--workspace-color)) 30%, transparent);
+}
+:root[style*="--workspace-color"] .stats-percent {
+  color: var(--ui-light) !important;
 }
 :where(:root[style*="--workspace-color"]) .react-flow__controls,
 :where(:root[style*="--workspace-color"]) .react-flow__controls-button {
@@ -1434,21 +1446,31 @@ button:enabled:is(
   [class~="bg-teal-600"],
   [class~="bg-teal-700"]
 ) {
-  background-color: color-mix(in srgb, var(--ui-accent) 64%, rgba(12, 16, 24, 0.34));
-  border-color: color-mix(in srgb, var(--ui-accent) 82%, rgba(255, 255, 255, 0.32));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ui-accent) 52%, rgba(255, 255, 255, 0.18)) 0%,
+    color-mix(in srgb, var(--ui-accent) 32%, rgba(12, 16, 24, 0.30)) 100%
+  ) !important;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 82%, rgba(255, 255, 255, 0.38)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 4px 16px color-mix(in srgb, var(--ui-accent) 26%, transparent) !important;
 }
 :is(:root[style*="--workspace-color"], .note-theme) button:enabled:is(
   [class~="border"][class~="bg-[#263940]"],
   [class~="border"][class~="bg-[#1b2b33]"],
   [class~="border"][class~="bg-indigo-500/15"]
 ) {
-  background-color: color-mix(in srgb, var(--ui-accent) 22%, rgba(12, 16, 24, 0.38));
-  border-color: color-mix(in srgb, var(--ui-accent) 44%, rgba(255, 255, 255, 0.16));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ui-accent) 24%, rgba(255, 255, 255, 0.07)) 0%,
+    color-mix(in srgb, var(--ui-accent) 14%, rgba(12, 16, 24, 0.30)) 100%
+  ) !important;
+  border-color: color-mix(in srgb, var(--ui-accent) 48%, rgba(255, 255, 255, 0.2)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-/* True frosted glass blur only on large floating surfaces (desktop) */
+/* True frosted glass blur on large floating surfaces & modal shells (desktop) */
 @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
   :is([role="menu"], [role="listbox"], .note-popup) {
     background-color: color-mix(in srgb, var(--ui-accent, #1e3338) 16%, rgba(14, 18, 26, 0.72));
@@ -1456,4 +1478,84 @@ button:enabled:is(
     -webkit-backdrop-filter: blur(14px) saturate(130%);
     backdrop-filter: blur(14px) saturate(130%);
   }
+  [role="dialog"],
+  [role="alertdialog"] {
+    background:
+      radial-gradient(ellipse 65% 50% at 12% 14%, color-mix(in srgb, var(--ui-accent, #14a890) 32%, transparent) 0%, transparent 100%),
+      radial-gradient(ellipse 55% 48% at 90% 85%, color-mix(in srgb, var(--ui-accent, #14a890) 24%, transparent) 0%, transparent 100%),
+      linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--ui-accent, #1e3338) 22%, #11131a) 0%,
+        color-mix(in srgb, var(--ui-accent, #1e3338) 12%, #0e1118) 52%,
+        color-mix(in srgb, var(--ui-accent, #1e3338) 26%, #13111c) 100%
+      ) !important;
+    background:
+      radial-gradient(ellipse 60% 48% at 12% 14%, oklch(from var(--ui-accent, #14a890) calc(l + 0.04) calc(c * 1.1) h / 0.30) 0%, transparent 100%),
+      radial-gradient(ellipse 55% 45% at 88% 18%, oklch(from var(--ui-accent, #14a890) l calc(c * 1.0) calc(h + 54) / 0.22) 0%, transparent 100%),
+      radial-gradient(ellipse 58% 48% at 54% 92%, oklch(from var(--ui-accent, #14a890) calc(l - 0.02) calc(c * 1.05) calc(h - 48) / 0.24) 0%, transparent 100%),
+      linear-gradient(
+        135deg,
+        oklch(from var(--ui-accent, #14a890) 0.22 calc(c * 0.55) calc(h - 24)) 0%,
+        oklch(from var(--ui-accent, #14a890) 0.17 calc(c * 0.45) calc(h + 36)) 52%,
+        oklch(from var(--ui-accent, #14a890) 0.21 calc(c * 0.58) calc(h - 8)) 100%
+      ) !important;
+    border-color: color-mix(in srgb, var(--ui-accent, #39545a) 52%, rgba(255, 255, 255, 0.2)) !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 24px 64px rgba(0, 0, 0, 0.58);
+  }
+  [role="dialog"] .note-edit-surface {
+    background: transparent !important;
+  }
+  [role="dialog"] .note-edit-header,
+  [role="dialog"] .note-edit-footer {
+    background: color-mix(in srgb, var(--ui-accent, #1e3338) 10%, rgba(10, 12, 18, 0.28)) !important;
+  }
+  .note-theme .markdown-card,
+  .note-edit-surface textarea.note-content-input,
+  .note-edit-surface .markdown-card {
+    background: color-mix(in srgb, var(--ui-accent, #1e3338) 18%, rgba(10, 12, 18, 0.72)) !important;
+  }
+}
+
+/* Smoked glass for inactive tabs, segmented containers, stats pill, and disabled buttons */
+:root[style*="--workspace-color"] :is(
+  [role="tablist"],
+  button:not(.bg-indigo-600):not(.bg-teal-600):not(.bg-teal-700):not(.accent-button)[class~="bg-[#263940]"],
+  [class~="bg-[#1b2b33]"]:not(aside)
+):not(.note-theme *):not([role="dialog"] *) {
+  background: color-mix(in srgb, var(--ui-accent) 12%, rgba(255, 255, 255, 0.05)) !important;
+  border-color: color-mix(in srgb, var(--ui-accent) 26%, rgba(255, 255, 255, 0.12)) !important;
+}
+:is(:root[style*="--workspace-color"], .note-theme) button:disabled,
+:is(:root[style*="--workspace-color"], .note-theme) .accent-button:disabled,
+:is(:root[style*="--workspace-color"], .note-theme) button.bg-indigo-600:disabled {
+  background: color-mix(in srgb, var(--ui-accent) 12%, rgba(255, 255, 255, 0.06)) !important;
+  border-color: color-mix(in srgb, var(--ui-accent) 24%, rgba(255, 255, 255, 0.12)) !important;
+  color: rgba(255, 255, 255, 0.45) !important;
+}
+
+/* Glassy tint for uncolored task list rows & plain bordered action buttons/labels in forms */
+:root[style*="--workspace-color"] .task-list-row:not(.task-row-themed) {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--workspace-color) 28%, rgba(255, 255, 255, 0.06)) 0%,
+    color-mix(in srgb, var(--workspace-color) 16%, rgba(10, 12, 20, 0.36)) 100%
+  ) !important;
+  border-color: color-mix(in srgb, var(--workspace-color) 52%, rgba(255, 255, 255, 0.2)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+:is(:root[style*="--workspace-color"], .note-theme) :is(button:enabled, label):is(
+  [class~="border-[#4b636d]"],
+  [class~="border-[#39545a]"]
+):not([class~="bg-indigo-600"]):not([class~="bg-teal-600"]):not([class~="bg-teal-700"]):not(.accent-button) {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ui-accent) 24%, rgba(255, 255, 255, 0.07)) 0%,
+    color-mix(in srgb, var(--ui-accent) 14%, rgba(12, 16, 24, 0.30)) 100%
+  ) !important;
+  border-color: color-mix(in srgb, var(--ui-accent) 48%, rgba(255, 255, 255, 0.2)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }

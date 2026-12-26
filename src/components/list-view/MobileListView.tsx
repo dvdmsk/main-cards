@@ -52,7 +52,7 @@ export function MobileListView({
                 {stats.completed}/{stats.total}
               </span>
             </span>
-            <span className="font-semibold text-emerald-400">{stats.percent}%</span>
+            <span className="stats-percent font-semibold text-emerald-400">{stats.percent}%</span>
           </div>
           <TaskProgressBar percent={stats.percent} />
         </div>
@@ -71,10 +71,12 @@ export function MobileListView({
           {visibleCards.length > 0 ? (
             visibleCards.map((card) => {
               const cardStats = computeCardStats(card);
+              const customColor = card.graphColor && /^#[0-9a-f]{6}$/i.test(card.graphColor) ? card.graphColor : undefined;
               return (
                 <ActionMenu
                   key={card.id}
                   label="Дії з нотаткою"
+                  style={customColor ? ({ '--note-color': customColor } as React.CSSProperties) : undefined}
                   onSurfaceClick={() => onOpenCard(card.id)}
                   actions={[
                     { label: 'Редагувати', icon: <Pencil className="h-4 w-4" />, onSelect: () => onOpenCard(card.id) },

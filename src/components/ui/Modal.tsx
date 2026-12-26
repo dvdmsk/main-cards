@@ -23,7 +23,7 @@ export function Modal({
   ariaLabel,
   role = 'dialog',
   zIndexClass = 'z-50',
-  backdropClassName = 'bg-black/70 p-4',
+  backdropClassName = 'bg-black/45 p-4',
   panelClassName = 'w-full max-w-sm rounded-2xl border border-[#4b636d] bg-[#263940] p-5 shadow-2xl',
   accentColor,
   children,

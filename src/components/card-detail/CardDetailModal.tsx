@@ -82,7 +82,7 @@ function CardDraftSession(props: CardDetailModalProps) {
   }
 
   return (
-    <div className="animate-backdrop-in fixed inset-0 z-40 flex items-center justify-center bg-black/60 sm:p-5"
+    <div className="animate-backdrop-in fixed inset-0 z-40 flex items-center justify-center bg-black/40 sm:p-5"
       onKeyDown={event => {
         if (!event.currentTarget.contains(event.target as Node)) return;
         if (event.key === 'Escape' && !blockEscapeClose && !event.defaultPrevented) {

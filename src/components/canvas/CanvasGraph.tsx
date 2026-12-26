@@ -15,7 +15,7 @@ import {
   type OnNodeDrag,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { LayoutGrid, Plus, ListTodo } from 'lucide-react';
+import { Eye, EyeOff, LayoutGrid, Plus } from 'lucide-react';
 import { EdgeNodesContext } from '../../contexts/EdgeNodesContext';
 import { buildGraphElements } from '../../lib/graphBuilder';
 import { isValidCardConnection } from '../../lib/tree';
@@ -78,8 +78,14 @@ function CanvasGraphInner({
   onDisconnectCards,
 }: CanvasGraphInnerProps) {
   const [selectedEdge, setSelectedEdge] = useState<{ source: string; target: string } | null>(null);
-  const [showTasks, setShowTasks] = useState(() => readJsonStorage('mindcards_graph_show_tasks', () => false));
-  const [noteVisibility, setNoteVisibility] = useState<Record<string, boolean>>(() => readJsonStorage('mindcards_graph_note_visibility', () => ({})));
+  const [showStandalone, setShowStandalone] = useState(() => readJsonStorage('mindcards_graph_show_standalone', () =>
+    readJsonStorage('mindcards_graph_show_tasks', () => false)));
+  const [noteVisibility, setNoteVisibility] = useState<Record<string, boolean>>(() =>
+    readJsonStorage('mindcards_graph_visible_notes_v2', () => {
+      const previous = readJsonStorage<Record<string, boolean>>('mindcards_graph_note_visibility', () => ({}));
+      const wasShowingAll = readJsonStorage('mindcards_graph_show_tasks', () => false);
+      return { ...Object.fromEntries(cards.map(card => [card.id, wasShowingAll])), ...previous };
+    }));
   const [visualCardId, setVisualCardId] = useState<string | null>(null);
   const visualCard = cards.find(card => card.id === visualCardId);
   const [taskEditor, setTaskEditor] = useState<{ task?: GraphTask; noteId: string | null; text: string; completed: boolean } | null>(null);
@@ -89,26 +95,24 @@ function CanvasGraphInner({
   }, []);
   const graphTaskList = useMemo(() => graphTasks(cards, tasks), [cards, tasks]);
   const { visibleTaskNotes, taskCounts, visibleTasks } = useMemo(() => {
-    const visibleTaskNotes = new Set(cards.filter(card => noteVisibility[card.id] ?? showTasks).map(card => card.id));
+    const visibleTaskNotes = new Set(cards.filter(card => noteVisibility[card.id] ?? false).map(card => card.id));
     const taskCounts = new Map<string, number>();
     const noteIds = new Set(cards.map(card => card.id));
     for (const task of graphTaskList) {
       if (task.noteId && noteIds.has(task.noteId)) taskCounts.set(task.noteId, (taskCounts.get(task.noteId) ?? 0) + 1);
     }
     const visibleTasks = graphTaskList.filter(task => task.noteId && noteIds.has(task.noteId)
-      ? visibleTaskNotes.has(task.noteId) : showTasks);
+      ? visibleTaskNotes.has(task.noteId) : showStandalone);
     return { visibleTaskNotes, taskCounts, visibleTasks };
-  }, [cards, graphTaskList, noteVisibility, showTasks]);
+  }, [cards, graphTaskList, noteVisibility, showStandalone]);
   const toggleNoteTasks = useCallback((id: string) => {
     setNoteVisibility(previous => {
       const next = { ...previous };
-      const visible = !(previous[id] ?? showTasks);
-      if (visible === showTasks) delete next[id];
-      else next[id] = visible;
-      writeJsonStorage('mindcards_graph_note_visibility', next);
+      next[id] = !(previous[id] ?? false);
+      writeJsonStorage('mindcards_graph_visible_notes_v2', next);
       return next;
     });
-  }, [showTasks]);
+  }, []);
   const { nodes: initialNodes, edges: initialEdges } = useMemo(() => {
     const notes = buildGraphElements(cards, selectedCardId, {
       onAddChild, onSelectCard, onDeleteCard, onAddTask: openNewTask, onVisual: setVisualCardId,
@@ -281,8 +285,8 @@ function CanvasGraphInner({
               await onUpdateCard(card.id, { todos: [...card.todos, { id: createId(), text: editor.text.trim(), isCompleted: false, createdAt: new Date().toISOString() }] });
             } else {
               await onAddTask(editor.text.trim());
-              setShowTasks(true);
-              writeJsonStorage('mindcards_graph_show_tasks', true);
+              setShowStandalone(true);
+              writeJsonStorage('mindcards_graph_show_standalone', true);
             }
           };
           void save().then(() => setTaskEditor(null)).catch(() => onError('Не вдалося зберегти задачу.'));
@@ -303,12 +307,14 @@ function CanvasGraphInner({
       {visualCard && <NoteVisualDialog key={visualCard.id} card={visualCard}
         onSave={patch => onUpdateCard(visualCard.id, patch)} onClose={() => setVisualCardId(null)} />}
       <div className="absolute left-3 top-3 z-10 flex items-center gap-2 rounded-xl border border-[#39545a] bg-[#263940] px-3 py-2">
-        <StyledCheckbox checked={showTasks} onChange={checked => {
-          setShowTasks(checked);
-          setNoteVisibility({});
-          writeJsonStorage('mindcards_graph_show_tasks', checked);
-          writeJsonStorage('mindcards_graph_note_visibility', {});
-        }}><ListTodo className="h-4 w-4 text-teal-300" /> Показувати задачі</StyledCheckbox>
+        <button type="button" aria-pressed={showStandalone} onClick={() => {
+          setShowStandalone(previous => {
+            writeJsonStorage('mindcards_graph_show_standalone', !previous);
+            return !previous;
+          });
+        }} className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${showStandalone ? 'bg-teal-700 text-white' : 'text-slate-300 hover:bg-[#39545a]'}`}>
+          {showStandalone ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />} Окремі задачі
+        </button>
         <button type="button" aria-label="Додати окрему задачу" title="Додати окрему задачу" onClick={() => openNewTask(null)}
           className="flex h-7 w-7 items-center justify-center rounded-lg text-teal-300 hover:bg-[#39545a]"><Plus className="h-4 w-4" /></button>
       </div>

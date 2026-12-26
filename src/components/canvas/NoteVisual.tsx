@@ -4,6 +4,7 @@ import type { CardItem, NoteVisual, NoteVisualType } from '../../types/card';
 import { compressImageToDataUrl } from '../../lib/clipboard';
 import { createId } from '../../lib/tree';
 import { Modal } from '../ui/Modal';
+import { NoteColorPicker } from './NoteColorPicker';
 
 const EmojiPicker = lazy(() => import('emoji-picker-react'));
 
@@ -62,22 +63,12 @@ export function NoteVisualDialog({ card, onSave, onClose }: {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const choice = (active: boolean) => 'rounded-lg border px-3 py-2 text-sm ' + (active ? 'border-teal-400 bg-teal-700/30 text-white' : 'border-[#4b636d] text-slate-300');
-  return <Modal ariaLabel="Вигляд нотатки" onClose={onClose} zIndexClass="z-[120]">
+  return <Modal ariaLabel="Вигляд нотатки" accentColor={color} onClose={onClose} zIndexClass="z-[120]" panelClassName="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl border border-[#4b636d] bg-[#263940] p-5 shadow-2xl">
     <h2 className="mb-2 text-lg font-semibold text-white">Вигляд нотатки</h2>
     <p className="mb-3 text-sm text-slate-400">Колір, тип і зображення для графа.</p>
     <div className="space-y-3">
       <button type="button" className={choice(!visual)} onClick={() => setVisual(null)}>Без позначки</button>
-      <div>
-        <p className="mb-1 text-sm text-slate-300">Колір нотатки</p>
-        <div className="flex flex-wrap items-center gap-2">
-          {['#5ddbc3', '#60a5fa', '#a78bfa', '#f472b6', '#fb923c', '#facc15', '#4ade80', '#94a3b8'].map(value =>
-            <button key={value} type="button" aria-label={'Колір ' + value} aria-pressed={color === value}
-              onClick={() => setColor(value)} style={{ background: value }}
-              className={'h-7 w-7 rounded-full ' + (color === value ? 'ring-2 ring-white ring-offset-2 ring-offset-[#203139]' : '')} />)}
-          <input type="color" aria-label="Власний колір" value={color || '#5ddbc3'} onChange={event => setColor(event.target.value)} />
-          {color && <button type="button" className="text-xs text-slate-300" onClick={() => setColor('')}>За замовчуванням</button>}
-        </div>
-      </div>
+      <NoteColorPicker color={color} onChange={setColor} />
       <div>
         <button type="button" aria-expanded={showEmoji} className={choice(visual?.kind === 'emoji')}
           onClick={() => setShowEmoji(value => !value)}><Smile className="mr-1 inline h-4 w-4" /> {emoji || 'Обрати емодзі'}</button>

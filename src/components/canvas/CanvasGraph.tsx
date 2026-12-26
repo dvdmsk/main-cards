@@ -294,7 +294,7 @@ function CanvasGraphInner({
           }}
         />
       )}
-      {taskEditor && <Modal ariaLabel="Задача графа" onClose={() => { if (!confirmDelete && !deleting) setTaskEditor(null); }} zIndexClass="z-[110]">
+      {taskEditor && <Modal accentColor={cards.find(card => card.id === taskEditor.noteId)?.graphColor} ariaLabel="Задача графа" onClose={() => { if (!confirmDelete && !deleting) setTaskEditor(null); }} zIndexClass="z-[110]">
         <h2 className="mb-3 text-lg font-semibold text-white">{taskEditor.task ? 'Деталі задачі' : 'Нова задача'}</h2>
         <form onSubmit={event => {
           event.preventDefault();

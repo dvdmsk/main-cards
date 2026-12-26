@@ -36,7 +36,7 @@ export function CardDetailHeader({
   }
 
   return (
-    <header className="flex shrink-0 items-center gap-2 border-b border-[#39545a] bg-[#1b2b33] px-3 py-2 md:px-6">
+    <header className="note-edit-header flex shrink-0 items-center gap-2 border-b border-[#39545a] bg-[#1b2b33] px-3 py-2 md:px-6">
       <button type="button" onClick={onClose}
         className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-slate-300 hover:bg-[#263940] hover:text-white">
         <ArrowLeft className="h-4 w-4" /> Назад
@@ -59,7 +59,7 @@ export function CardDetailHeader({
           { label: 'Видалити нотатку', icon: <Trash2 className="h-4 w-4" />, danger: true, onSelect: onRequestDelete },
         ]}>{null}</ActionMenu>
       </div>
-      {moving && createPortal(<Modal ariaLabel="Розташування нотатки" zIndexClass="z-[110]" onClose={() => setMoving(false)}>
+      {moving && createPortal(<Modal accentColor={card.graphColor} ariaLabel="Розташування нотатки" zIndexClass="z-[110]" onClose={() => setMoving(false)}>
         <h2 className="mb-2 text-lg font-semibold text-white">Перемістити нотатку</h2>
         <p className="mb-4 text-sm text-slate-400">Обери батьківську нотатку або головний рівень простору.</p>
         <OptionPicker label="Розташування" value={card.parentId ?? ''} onChange={value => {

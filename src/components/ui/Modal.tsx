@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useDismissable } from '../../hooks/useDismissable';
 
@@ -10,6 +10,7 @@ interface ModalProps {
   zIndexClass?: string;
   backdropClassName?: string;
   panelClassName?: string;
+  accentColor?: string | null;
   children: ReactNode;
 }
 
@@ -24,6 +25,7 @@ export function Modal({
   zIndexClass = 'z-50',
   backdropClassName = 'bg-black/70 p-4',
   panelClassName = 'w-full max-w-sm rounded-2xl border border-[#4b636d] bg-[#263940] p-5 shadow-2xl',
+  accentColor,
   children,
 }: ModalProps) {
   useDismissable({ open, onDismiss: onClose });
@@ -41,7 +43,8 @@ export function Modal({
         role={role}
         aria-modal="true"
         aria-label={ariaLabel}
-        className={`animate-modal-in ${panelClassName}`}
+        className={`animate-modal-in ${panelClassName} ${accentColor && /^#[0-9a-f]{6}$/i.test(accentColor) ? 'note-theme' : ''}`}
+        style={accentColor && /^#[0-9a-f]{6}$/i.test(accentColor) ? { '--note-color': accentColor } as CSSProperties : undefined}
       >
         {children}
       </div>

@@ -145,7 +145,7 @@ export function CardDetailPanel({
         />
       )}
 
-      <div className="flex h-full w-full flex-col bg-[#18272e]">
+      <div className="note-edit-surface flex h-full w-full flex-col bg-[#18272e]">
         <CardDetailHeader
           card={card}
           workspaceName={workspaceName}
@@ -182,7 +182,7 @@ export function CardDetailPanel({
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setShowVisual(true)}
                 className="inline-flex items-center gap-2 rounded-lg border border-[#39545a] px-3 py-2 text-xs text-slate-300">
-                <Palette className="h-4 w-4" /> Позначка в графі
+                <Palette className="h-4 w-4" /> Вигляд нотатки
               </button>
               <button type="button" onClick={() => setShowAttachments(v => !v)}
                 className="inline-flex items-center gap-2 rounded-lg border border-[#39545a] px-3 py-2 text-xs text-slate-300">
@@ -206,6 +206,7 @@ export function CardDetailPanel({
                 )}
                   <div>
                 <CardTodosSection
+                  accentColor={card.graphColor}
                   key={card.id}
                   listMode={card.taskListMode === 'list'}
                   onListModeChange={listMode => onUpdate(card.id, { taskListMode: listMode ? 'list' : 'checklist' })}

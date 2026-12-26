@@ -408,7 +408,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
           <button type="button" disabled={busy} onClick={() => void run(deleteTask)} className="rounded-lg bg-rose-600 px-3 py-2 text-sm text-white">Видалити</button>
         </div>
       </Modal>}
-      {cardDetail && detailCard && detailTodo && <Modal onClose={() => setCardDetail(null)} ariaLabel="Деталі задачі" zIndexClass="z-[110]"
+      {cardDetail && detailCard && detailTodo && <Modal accentColor={detailCard.graphColor} onClose={() => setCardDetail(null)} ariaLabel="Деталі задачі" zIndexClass="z-[110]"
         panelClassName="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#4b636d] bg-[#263940] p-5 shadow-2xl">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-white">Деталі задачі</h2>

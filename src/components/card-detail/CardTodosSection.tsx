@@ -16,6 +16,7 @@ import { formatCreatedAt } from '../../lib/createdDates';
 import { isTaskRowClick } from '../../lib/taskRowClick';
 
 interface CardTodosSectionProps {
+  accentColor?: string | null;
   todos: TodoItem[];
   stats: TaskStats;
   reminders: Record<string, number>;
@@ -40,6 +41,7 @@ interface CardTodosSectionProps {
 }
 
 export function CardTodosSection({
+  accentColor,
   todos,
   stats,
   reminders,
@@ -163,7 +165,7 @@ export function CardTodosSection({
           openNewTodo(text.trim());
         }
       }}>
-      {detail && <Modal onClose={() => setDetailId(null)} ariaLabel="Деталі задачі" zIndexClass="z-[110]"
+      {detail && <Modal accentColor={accentColor} onClose={() => setDetailId(null)} ariaLabel="Деталі задачі" zIndexClass="z-[110]"
         panelClassName="max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-2xl border border-[#4b636d] bg-[#263940] p-4 shadow-2xl sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-medium text-slate-400">Деталі задачі</h3>

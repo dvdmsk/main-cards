@@ -687,3 +687,48 @@ button.bg-indigo-600:disabled {
 @media (prefers-reduced-motion: reduce) {
   .graph-note-surface { transition: none; }
 }
+
+/* A note's accent also follows its editor and its portal dialogs. */
+.note-theme {
+  --note-panel: color-mix(in srgb, var(--note-color) 13%, #18272e);
+  --note-raised: color-mix(in srgb, var(--note-color) 19%, #203139);
+  --note-border: color-mix(in srgb, var(--note-color) 48%, #39545a);
+}
+.note-theme, .note-theme .note-edit-surface { background-color: var(--note-panel); }
+.note-theme .note-edit-header, .note-theme .note-edit-footer { background-color: var(--note-raised); border-color: var(--note-border); }
+.note-theme :where([class~="border-[#39545a]"], [class~="border-[#4b636d]"], [class~="border-[#365158]"]) {
+  border-color: var(--note-border);
+}
+.note-theme :where([class~="bg-[#263940]"], [class~="bg-[#23343d]"], [class~="bg-[#1b2b33]"], [class~="bg-[#18272e]"]) {
+  background-color: var(--note-raised);
+}
+.note-theme :where([class~="bg-indigo-600"], [class~="bg-teal-700"], [class~="bg-indigo-500"]) {
+  background-color: color-mix(in srgb, var(--note-color) 65%, #203139);
+}
+.note-theme :where([class~="text-indigo-300"], [class~="text-indigo-400"], [class~="text-indigo-200"], [class~="text-teal-300"], [class~="text-teal-400"]) {
+  color: var(--note-color);
+}
+.note-theme :where([class~="border-indigo-400"], [class~="border-teal-400"]) { border-color: var(--note-color); }
+.note-theme :where(input, textarea, button):focus-visible { outline-color: var(--note-color); }
+.note-hue-slider {
+  appearance: none;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+.note-hue-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 1px 4px #0008;
+}
+.note-hue-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: transparent;
+}

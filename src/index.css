@@ -678,6 +678,7 @@ button.bg-indigo-600:disabled {
 .graph-note-handle { background: var(--note-color); border-color: #18272e; }
 .graph-note-badge { background: color-mix(in srgb, var(--note-color) 18%, transparent); color: var(--note-color); }
 .graph-note-surface [class*="from-indigo-400"] { background: var(--note-color); }
+.graph-note-surface [class~="bg-[#39545a]"] { background-color: color-mix(in srgb, var(--note-color) 26%, #2b3038); }
 .graph-note-banner {
   color: var(--note-color);
   border-color: color-mix(in srgb, var(--note-color) 40%, transparent);
@@ -685,36 +686,244 @@ button.bg-indigo-600:disabled {
 }
 .react-flow__handle.graph-note-action { background: transparent; }
 
+.graph-task-surface {
+  background: color-mix(in srgb, var(--task-color, #5ddbc3) 20%, #1d2128);
+  border-color: color-mix(in srgb, var(--task-color, #5ddbc3) 52%, #3d434e);
+}
+.graph-task-handle {
+  background: var(--task-color, #5ddbc3) !important;
+}
+.graph-task-icon {
+  color: color-mix(in srgb, var(--task-color, #5ddbc3) 85%, white);
+}
 .graph-task-surface:hover, .graph-task-surface:focus-within, .graph-task-surface.graph-task-related {
-  border-color: var(--task-link-color, #5ddbc3);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--task-link-color, #5ddbc3) 40%, transparent);
+  border-color: var(--task-link-color, var(--task-color, #5ddbc3));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--task-link-color, var(--task-color, #5ddbc3)) 40%, transparent);
+}
+.task-row-themed {
+  background-color: color-mix(in srgb, var(--note-color) 18%, #1d2128);
+  border-color: color-mix(in srgb, var(--note-color) 46%, #3d434e);
+}
+.task-row-themed:hover,
+.task-row-themed:focus-within {
+  border-color: color-mix(in srgb, var(--note-color) 68%, #4f5764);
+}
+.task-row-themed .task-row-check {
+  border-color: color-mix(in srgb, var(--note-color) 75%, white);
+}
+.task-row-themed .task-row-accent {
+  color: color-mix(in srgb, var(--note-color) 85%, white);
+}
+.task-row-themed .task-row-pill {
+  background-color: color-mix(in srgb, var(--note-color) 20%, transparent);
+  color: color-mix(in srgb, var(--note-color) 85%, white);
 }
 @media (prefers-reduced-motion: reduce) {
   .graph-note-surface { transition: none; }
 }
 
-/* A note's accent also follows its editor and its portal dialogs. */
+/* A note's accent builds a cohesive dark tonal scale for its editor and dialogs. */
 .note-theme {
-  --note-panel: color-mix(in srgb, var(--note-color) 13%, #18272e);
-  --note-raised: color-mix(in srgb, var(--note-color) 19%, #203139);
-  --note-border: color-mix(in srgb, var(--note-color) 48%, #39545a);
+  --note-deep: color-mix(in srgb, var(--note-color) 10%, #101216);
+  --note-panel: color-mix(in srgb, var(--note-color) 14%, #171a1f);
+  --note-surface: color-mix(in srgb, var(--note-color) 19%, #1d2128);
+  --note-raised: color-mix(in srgb, var(--note-color) 26%, #252a33);
+  --note-border: color-mix(in srgb, var(--note-color) 42%, #3d434e);
+  --note-border-strong: color-mix(in srgb, var(--note-color) 62%, #4f5764);
+  --note-accent-soft: color-mix(in srgb, var(--note-color) 18%, transparent);
+  --note-accent-mid: color-mix(in srgb, var(--note-color) 58%, #1e2228);
+  --note-track: color-mix(in srgb, var(--note-color) 28%, #2d323b);
 }
-.note-theme, .note-theme .note-edit-surface { background-color: var(--note-panel); }
-.note-theme .note-edit-header, .note-theme .note-edit-footer { background-color: var(--note-raised); border-color: var(--note-border); }
-.note-theme :where([class~="border-[#39545a]"], [class~="border-[#4b636d]"], [class~="border-[#365158]"]) {
+.note-theme,
+.note-theme .note-edit-surface {
+  background-color: var(--note-panel);
+}
+.note-theme .note-edit-header,
+.note-theme .note-edit-footer {
+  background-color: var(--note-surface);
   border-color: var(--note-border);
 }
-.note-theme :where([class~="bg-[#263940]"], [class~="bg-[#23343d]"], [class~="bg-[#1b2b33]"], [class~="bg-[#18272e]"]) {
+
+/* Borders */
+.note-theme :where(
+  [class~="border-[#262d3d]"],
+  [class~="border-[#262d3d]/70"],
+  [class~="border-[#324a52]"],
+  [class~="border-[#343d50]"],
+  [class~="border-[#365158]"],
+  [class~="border-[#39545a]"],
+  [class~="border-[#3e5a63]"],
+  [class~="border-[#4b636d]"]
+) {
+  border-color: var(--note-border);
+}
+
+/* Deep / recessed surfaces (inputs, markdown body, textareas, code blocks) */
+.note-theme :where(
+  [class~="bg-[#0d1017]"],
+  [class~="bg-[#0f131b]"],
+  [class~="bg-[#10141d]"],
+  [class~="bg-[#162328]"]
+) {
+  background-color: var(--note-deep);
+}
+
+/* Mid surfaces (sections, cards, checklist wrapper, modal inner chrome) */
+.note-theme :where(
+  [class~="bg-[#121620]"],
+  [class~="bg-[#161b26]"],
+  [class~="bg-[#161b26]/70"],
+  [class~="bg-[#18272e]"],
+  [class~="bg-[#19282d]"],
+  [class~="bg-[#1b2b33]"],
+  [class~="bg-[#1e2f35]"]
+) {
+  background-color: var(--note-surface);
+}
+
+/* Raised surfaces (rows, secondary buttons, badges, nested cards) */
+.note-theme :where(
+  [class~="bg-[#1f2635]"],
+  [class~="bg-[#23343d]"],
+  [class~="bg-[#24373e]"],
+  [class~="bg-[#263940]"],
+  [class~="bg-[#2a4149]"],
+  [class~="bg-[#304650]"]
+) {
   background-color: var(--note-raised);
 }
-.note-theme :where([class~="bg-indigo-600"], [class~="bg-teal-700"], [class~="bg-indigo-500"]) {
-  background-color: color-mix(in srgb, var(--note-color) 65%, #203139);
+
+/* Tracks & neutral control backgrounds (progress bars, off switches) */
+.note-theme :where(
+  [class~="bg-[#39545a]"],
+  [class~="bg-slate-600"],
+  [class~="bg-slate-700"]
+) {
+  background-color: var(--note-track);
 }
-.note-theme :where([class~="text-indigo-300"], [class~="text-indigo-400"], [class~="text-indigo-200"], [class~="text-teal-300"], [class~="text-teal-400"]) {
-  color: var(--note-color);
+
+/* Markdown preview inside a themed note */
+.note-theme .markdown-card {
+  background-color: var(--note-deep);
+  border-color: var(--note-border);
 }
-.note-theme :where([class~="border-indigo-400"], [class~="border-teal-400"]) { border-color: var(--note-color); }
-.note-theme :where(input, textarea, button):focus-visible { outline-color: var(--note-color); }
+.note-theme .markdown-card pre {
+  background-color: color-mix(in srgb, var(--note-color) 6%, #090d11) !important;
+  border-color: var(--note-border);
+}
+.note-theme .markdown-card th {
+  background-color: var(--note-raised);
+}
+.note-theme .markdown-card th,
+.note-theme .markdown-card td {
+  border-color: var(--note-border);
+}
+.note-theme .markdown-card a {
+  color: color-mix(in srgb, var(--note-color) 85%, #ffffff);
+}
+
+/* Solid & soft accent buttons/pills */
+.note-theme :where(
+  [class~="bg-indigo-600"],
+  [class~="bg-indigo-500"],
+  [class~="bg-teal-600"],
+  [class~="bg-teal-700"]
+) {
+  background-color: var(--note-accent-mid);
+}
+.note-theme :where(
+  [class~="bg-indigo-500/15"],
+  [class~="bg-indigo-600/20"],
+  [class~="bg-teal-500/15"]
+) {
+  background-color: var(--note-accent-soft);
+}
+.note-theme :where(
+  [class~="text-indigo-200"],
+  [class~="text-indigo-300"],
+  [class~="text-indigo-400"],
+  [class~="text-teal-200"],
+  [class~="text-teal-300"],
+  [class~="text-teal-400"]
+) {
+  color: color-mix(in srgb, var(--note-color) 85%, #ffffff);
+}
+.note-theme :where(
+  [class~="border-indigo-400"],
+  [class~="border-indigo-500/40"],
+  [class~="border-indigo-500/50"],
+  [class~="border-indigo-500/60"],
+  [class~="border-teal-400"],
+  [class~="border-teal-500/30"],
+  [class~="border-teal-500/50"]
+) {
+  border-color: var(--note-border-strong);
+}
+
+/* Override global teal gradient/glow on accent & primary buttons inside themed notes */
+.note-theme .accent-button:enabled,
+.note-theme button.bg-indigo-600:enabled {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--note-color) 62%, #1d2128),
+      color-mix(in srgb, var(--note-color) 48%, #252a33),
+      color-mix(in srgb, var(--note-color) 62%, #1d2128)
+    ) padding-box,
+    conic-gradient(
+      from var(--mind-highlight-angle),
+      color-mix(in srgb, var(--note-color) 85%, white),
+      var(--note-color),
+      color-mix(in srgb, var(--note-color) 65%, white),
+      color-mix(in srgb, var(--note-color) 85%, white)
+    ) border-box;
+  background-size: 250% 100%, 100% 100%;
+  background-position: 0% 50%, 0 0;
+}
+.note-theme .accent-button:enabled:focus-visible,
+.note-theme button.bg-indigo-600:enabled:focus-visible {
+  box-shadow: 0 0 16px color-mix(in srgb, var(--note-color) 40%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .note-theme .accent-button:enabled:hover,
+  .note-theme button.bg-indigo-600:enabled:hover {
+    box-shadow: 0 0 18px color-mix(in srgb, var(--note-color) 42%, transparent);
+  }
+}
+
+.note-theme button:disabled,
+.note-theme .accent-button:disabled,
+.note-theme button.bg-indigo-600:disabled {
+  background: var(--note-raised);
+  border-color: var(--note-border);
+  color: color-mix(in srgb, var(--note-color) 28%, #9aa3ad);
+}
+.note-theme button[role="switch"]:disabled > span {
+  background-color: var(--note-track);
+}
+.note-theme button[role="switch"]:disabled > span > span {
+  background-color: color-mix(in srgb, var(--note-color) 25%, #b8c0c8);
+}
+
+.note-theme :where(input, textarea, button):focus-visible {
+  outline-color: var(--note-color);
+}
+.note-theme.note-popup {
+  background-color: var(--note-surface);
+  border-color: var(--note-border);
+}
+.note-theme.note-popup button:hover,
+.note-theme.note-popup button:focus-visible {
+  background-color: var(--note-raised);
+}
+.note-theme.note-popup [aria-selected="true"] {
+  background-color: var(--note-accent-soft);
+  color: color-mix(in srgb, var(--note-color) 85%, white);
+}
+.note-theme.note-popup [class~="bg-teal-300"] {
+  background-color: var(--note-color);
+}
 .note-hue-slider {
   appearance: none;
   height: 12px;

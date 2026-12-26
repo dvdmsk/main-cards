@@ -31,12 +31,14 @@ interface Props {
 export function OptionPicker({ label, value, options, onChange, className = '', triggerContent }: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null);
+  const [position, setPosition] = useState<{ left: number; top: number; width: number; maxHeight: number; noteColor?: string } | null>(null);
   const selected = options.find(option => option.value === value);
 
   function open() {
-    const rect = trigger.current?.getBoundingClientRect();
-    if (!rect) return;
+    const el = trigger.current;
+    const rect = el?.getBoundingClientRect();
+    if (!rect || !el) return;
+    const noteColor = getComputedStyle(el).getPropertyValue('--note-color').trim() || undefined;
     const width = Math.min(Math.max(rect.width, 200), window.innerWidth - 16);
     const below = window.innerHeight - rect.bottom - 12;
     const above = rect.top - 12;
@@ -44,7 +46,7 @@ export function OptionPicker({ label, value, options, onChange, className = '', 
     const useAbove = below < height && above > below;
     const maxHeight = Math.min(280, Math.max(40, useAbove ? above : below));
     setPosition({
-      width, maxHeight,
+      width, maxHeight, noteColor,
       left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
       top: useAbove ? Math.max(8, rect.top - Math.min(height, maxHeight) - 4) : rect.bottom + 4,
     });
@@ -92,8 +94,15 @@ export function OptionPicker({ label, value, options, onChange, className = '', 
         </>}
       </button>
       {position && createPortal(
-        <div ref={popup} role="listbox" aria-label={label} style={position}
-          className="animate-dropdown-in fixed z-[150] overflow-y-auto rounded-xl border border-[#4b636d] bg-[#293d48] p-1.5 shadow-2xl">
+        <div ref={popup} role="listbox" aria-label={label}
+          style={{
+            left: position.left,
+            top: position.top,
+            width: position.width,
+            maxHeight: position.maxHeight,
+            ...(position.noteColor ? { '--note-color': position.noteColor } : {}),
+          } as React.CSSProperties}
+          className={`animate-dropdown-in fixed z-[150] overflow-y-auto rounded-xl border border-[#4b636d] bg-[#293d48] p-1.5 shadow-2xl ${position.noteColor ? 'note-theme note-popup' : ''}`}>
           {options.map(option => (
             <button key={option.value} type="button" role="option" aria-selected={option.value === value}
               onClick={() => { onChange(option.value); setPosition(null); trigger.current?.focus(); }}

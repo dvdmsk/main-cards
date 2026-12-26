@@ -104,9 +104,9 @@ export function MindCardsShell({
     addCard,
     updateCard,
     updatePosition,
+    updateCardLayouts,
     deleteCard,
     deleteWorkspaceCards,
-    resetPositions,
   } = useCards(user?.uid ?? null, workspaceIds,
     workspaces.find((w) => w.id === session.activeWorkspaceId)?.id ?? workspaces[0]?.id);
 
@@ -394,6 +394,8 @@ export function MindCardsShell({
             <CanvasGraph
               cards={workspaceCards}
               tasks={standalone.tasks}
+              members={currentWorkspaceMembers}
+              userId={user?.uid ?? null}
               taskError={standalone.error}
               onSaveTask={standalone.save}
               onAddTask={standalone.add}
@@ -417,11 +419,10 @@ export function MindCardsShell({
               selectedCardId={null}
               onSelectCard={session.setSelectedCardId}
               onAddChild={clipboard.handleCreateChild}
-              onDeleteCard={(id) => actions.setDeleteTarget({ kind: 'card', id })}
               onConnectCards={actions.handleConnectCards}
               onDisconnectCards={actions.handleDisconnectCards}
               onMoveNode={updatePosition}
-              onResetLayout={() => resetPositions(currentWorkspaceId)}
+              onApplyCardLayouts={updateCardLayouts}
             />
             </Suspense>
             </AssetLoadBoundary>

@@ -14,7 +14,7 @@ interface BuildGraphHandlers {
   visibleTaskNotes?: Set<string>;
   taskCounts?: Map<string, number>;
   onSelectCard: (id: string) => void;
-  onDeleteCard: (id: string) => void;
+  onAlignBranch?: (id: string) => void;
 }
 
 /**
@@ -49,7 +49,7 @@ export function buildGraphElements(
       showTasks: handlers.visibleTaskNotes?.has(card.id) ?? false,
       taskCount: handlers.taskCounts?.get(card.id) ?? 0,
       onSelectCard: handlers.onSelectCard,
-      onDeleteCard: handlers.onDeleteCard,
+      onAlignBranch: handlers.onAlignBranch,
     },
   }));
 

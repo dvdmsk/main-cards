@@ -11,6 +11,7 @@ import {
   subscribeWorkspacesCards,
   updateCloudCard,
   updateCloudCardPosition,
+  updateCloudCardLayouts,
 } from '../lib/repositories/cardRepository';
 import { createId, getSubtreeIds } from '../lib/tree';
 import { DEFAULT_WORKSPACE_ID } from './useWorkspaces';
@@ -171,6 +172,19 @@ export function useCards(userId: string | null, workspaceIds: string[] = [], act
     [cards, persistLocal, useCloud, userId],
   );
 
+  const updateCardLayouts = useCallback(async (patches: Map<string, Partial<CardItem>>) => {
+    if (useCloud && db && userId) {
+      const entries = cards.filter(card => patches.has(card.id)).map(card => ({
+        workspaceId: card.workspaceId, id: card.id, patch: patches.get(card.id)!,
+      }));
+      await updateCloudCardLayouts(db, entries);
+    } else {
+      const now = new Date().toISOString();
+      persistLocal(prev => prev.map(card => patches.has(card.id)
+        ? { ...card, ...patches.get(card.id), updatedAt: now } : card));
+    }
+  }, [cards, persistLocal, useCloud, userId]);
+
   const deleteCard = useCallback(
     async (id: string, mode: 'subtree' | 'reparent' = 'reparent') => {
       const target = cards.find((c) => c.id === id);
@@ -257,6 +271,7 @@ export function useCards(userId: string | null, workspaceIds: string[] = [], act
     addCard,
     updateCard,
     updatePosition,
+    updateCardLayouts,
     deleteCard,
     deleteWorkspaceCards,
     resetPositions,

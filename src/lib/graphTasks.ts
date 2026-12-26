@@ -36,9 +36,10 @@ export function taskGraphElements(tasks: GraphTask[], noteNodes: Node[]): { node
     const fallback: CardPosition = parent
       ? { x: parent.x + (slot % 3 - 1) * 210, y: parent.y + 200 + Math.floor(slot / 3) * 110 }
       : { x: -500 + (index % 3) * 200, y: Math.floor(index / 3) * 100 };
+    const parentColor = parent ? noteColor(colors.get(task.noteId!)) : undefined;
     if (parent) edges.push({ id: 'task-edge:' + task.nodeId, source: task.noteId!, target: task.nodeId, type: 'smart',
-      style: { stroke: noteColor(colors.get(task.noteId!)), strokeWidth: 2.2 } });
-    return { id: task.nodeId, type: 'graphTask', position: task.item.graphPosition ?? fallback, data: { task } };
+      style: { stroke: parentColor, strokeWidth: 2.2 } });
+    return { id: task.nodeId, type: 'graphTask', position: task.item.graphPosition ?? fallback, data: { task, parentColor } };
   });
   return { nodes, edges };
 }

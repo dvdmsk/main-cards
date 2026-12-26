@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -18,9 +18,11 @@ import '@xyflow/react/dist/style.css';
 import { FilePlus2, ListPlus, LayoutGrid, Plus } from 'lucide-react';
 import { HoveredEdgeContext } from '../../contexts/HoveredEdgeContext';
 import { EdgeNodesContext } from '../../contexts/EdgeNodesContext';
+import { adaptiveGraphLayout } from '../../lib/adaptiveGraphLayout';
 import { buildGraphElements } from '../../lib/graphBuilder';
 import { isValidCardConnection } from '../../lib/tree';
-import type { CardItem, CardPosition } from '../../types/card';
+import { noteColor } from '../../lib/graphConnection';
+import type { CardItem, CardPosition, WorkspaceMember } from '../../types/card';
 import { ActionMenu } from '../ui/ActionMenu';
 import { EdgeDisconnectModal } from './EdgeDisconnectModal';
 import { MindCardNodeComponent } from './MindCardNode';
@@ -33,7 +35,8 @@ import { setTaskCompletion } from '../../lib/taskHistory';
 import { Modal } from '../ui/Modal';
 import { OptionPicker } from '../ui/OptionPicker';
 import { NoteVisualDialog } from './NoteVisual';
-import { StyledCheckbox } from '../ui/StyledCheckbox';
+import { TaskDetailModal } from '../tasks/TaskDetailModal';
+import { taskAttachmentKey, standaloneAttachmentKey } from '../../lib/taskAttachments';
 import { readJsonStorage, writeJsonStorage } from '../../lib/storage';
 
 const FIT_VIEW_OPTIONS = { padding: 0.22 };
@@ -51,6 +54,8 @@ const edgeTypes = {
 interface CanvasGraphInnerProps {
   cards: CardItem[];
   tasks: StandaloneTask[];
+  members?: WorkspaceMember[];
+  userId?: string | null;
   taskError: string;
   onSaveTask: (task: StandaloneTask) => Promise<void>;
   onUpdateCard: (id: string, patch: Partial<CardItem>) => Promise<void>;
@@ -62,20 +67,18 @@ interface CanvasGraphInnerProps {
   onSelectCard: (id: string) => void;
   onAddChild: (parentId: string | null) => void;
   onMoveNode: (id: string, position: CardPosition) => void;
-  onResetLayout: () => void;
-  onDeleteCard: (id: string) => void;
+  onApplyCardLayouts: (patches: Map<string, Partial<CardItem>>) => Promise<void>;
   onConnectCards: (parentId: string, childId: string) => void;
   onDisconnectCards: (parentId: string, childId: string) => void;
 }
 
 function CanvasGraphInner({
-  cards, tasks, taskError, onSaveTask, onUpdateCard, onAddTask, onDetachTask, onDeleteTask, onError,
+  cards, tasks, members = [], userId = null, taskError, onSaveTask, onUpdateCard, onAddTask, onDetachTask, onDeleteTask, onError,
   selectedCardId,
   onSelectCard,
   onAddChild,
   onMoveNode,
-  onResetLayout,
-  onDeleteCard,
+  onApplyCardLayouts,
   onConnectCards,
   onDisconnectCards,
 }: CanvasGraphInnerProps) {
@@ -94,6 +97,8 @@ function CanvasGraphInner({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { fitView } = useReactFlow();
+  const alignRef = useRef<(id?: string) => void>(() => {});
+  const alignBranch = useCallback((id: string) => alignRef.current(id), []);
   const openNewTask = useCallback((noteId: string | null) => {
     setTaskEditor({ noteId, text: '', completed: false });
   }, []);
@@ -119,7 +124,7 @@ function CanvasGraphInner({
   }, []);
   const { nodes: initialNodes, edges: initialEdges } = useMemo(() => {
     const notes = buildGraphElements(cards, selectedCardId, {
-      onAddChild, onSelectCard, onDeleteCard, onAddTask: openNewTask, onVisual: setVisualCardId,
+      onAddChild, onSelectCard, onAlignBranch: alignBranch, onAddTask: openNewTask, onVisual: setVisualCardId,
       onToggleTasks: toggleNoteTasks, visibleTaskNotes, taskCounts,
     });
     const taskElements = taskGraphElements(visibleTasks, notes.nodes);
@@ -127,27 +132,79 @@ function CanvasGraphInner({
       nodes: [...notes.nodes, ...taskElements.nodes] as Node[],
       edges: [...notes.edges, ...taskElements.edges] as Edge[],
     };
-  }, [cards, selectedCardId, onAddChild, onSelectCard, onDeleteCard, openNewTask, visibleTasks, visibleTaskNotes, taskCounts, toggleNoteTasks]);
+  }, [cards, selectedCardId, onAddChild, onSelectCard, alignBranch, openNewTask, visibleTasks, visibleTaskNotes, taskCounts, toggleNoteTasks]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialEdges);
   const highlight = useMemo(() => {
     if (!hoveredNode && !hoveredEdge) return null;
-    const nodeIds = new Set<string>(hoveredNode ? [hoveredNode] : []);
+    const nodeIds = new Set<string>();
     const edgeIds = new Set<string>();
-    let color = hoveredEdge?.color;
-    for (const edge of edges) {
-      const matches = hoveredNode
-        ? edge.source === hoveredNode || edge.target === hoveredNode
-        : edge.source === hoveredEdge?.source && edge.target === hoveredEdge?.target;
-      if (!matches) continue;
-      edgeIds.add(edge.id);
-      nodeIds.add(edge.source);
-      nodeIds.add(edge.target);
-      if (!color && typeof edge.style?.stroke === 'string') color = edge.style.stroke;
+    const nodeColors = new Map<string, string>();
+    const cardColorById = new Map(cards.map(card => [card.id, noteColor(card.graphColor)]));
+
+    if (hoveredEdge && !hoveredNode) {
+      for (const edge of edges) {
+        if (edge.source === hoveredEdge.source && edge.target === hoveredEdge.target) {
+          edgeIds.add(edge.id);
+          nodeIds.add(edge.source);
+          nodeIds.add(edge.target);
+          const c = hoveredEdge.color ?? cardColorById.get(edge.source);
+          if (c) nodeColors.set(edge.target, c);
+        }
+      }
+      return {
+        nodes: nodeIds,
+        edges: edgeIds,
+        color: hoveredEdge.color ?? cardColorById.get(hoveredEdge.source),
+        nodeColors,
+      };
     }
-    return { nodes: nodeIds, edges: edgeIds, color };
-  }, [hoveredNode, hoveredEdge, edges]);
+
+    if (!hoveredNode) return null;
+
+    // Build outgoing adjacency list for downward-only traversal (node + all descendants)
+    const outgoing = new Map<string, Edge[]>();
+    for (const edge of edges) {
+      const list = outgoing.get(edge.source) ?? [];
+      list.push(edge);
+      outgoing.set(edge.source, list);
+    }
+
+    const queue = [hoveredNode];
+    nodeIds.add(hoveredNode);
+    const rootColor = cardColorById.get(hoveredNode);
+    if (rootColor) nodeColors.set(hoveredNode, rootColor);
+
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      const sourceColor = cardColorById.get(current) ?? rootColor;
+      for (const edge of outgoing.get(current) ?? []) {
+        edgeIds.add(edge.id);
+        const edgeColor = typeof edge.style?.stroke === 'string' ? edge.style.stroke : sourceColor;
+        // Each child/task uses its direct parent note's color rather than an ancestor's
+        if (edgeColor && !cardColorById.has(edge.target)) {
+          nodeColors.set(edge.target, edgeColor);
+        } else if (cardColorById.has(edge.target)) {
+          nodeColors.set(edge.target, cardColorById.get(edge.target)!);
+        }
+        if (!nodeIds.has(edge.target)) {
+          nodeIds.add(edge.target);
+          queue.push(edge.target);
+        }
+      }
+    }
+
+    // If hovering a task node itself, color it with its own parent note's color
+    if (!cardColorById.has(hoveredNode)) {
+      const hoveredTask = graphTaskList.find(t => t.nodeId === hoveredNode);
+      const parentColor = hoveredTask?.noteId ? cardColorById.get(hoveredTask.noteId) : undefined;
+      if (parentColor) nodeColors.set(hoveredNode, parentColor);
+      return { nodes: nodeIds, edges: edgeIds, color: parentColor, nodeColors };
+    }
+
+    return { nodes: nodeIds, edges: edgeIds, color: rootColor, nodeColors };
+  }, [hoveredNode, hoveredEdge, edges, cards, graphTaskList]);
   const saveGraphTask = useCallback(async (task: GraphTask, patch: Record<string, unknown>) => {
     if (task.cardId) {
       const card = cards.find(item => item.id === task.cardId);
@@ -166,12 +223,50 @@ function CanvasGraphInner({
     setEdges(initialEdges);
   }, [initialNodes, initialEdges, setNodes, setEdges]);
 
-  const handleAutoLayout = useCallback(() => {
-    onResetLayout();
-    setTimeout(() => {
-      fitView({ padding: 0.2, duration: 300 });
-    }, 60);
-  }, [fitView, onResetLayout]);
+  const handleAutoLayout = useCallback((rootId?: string) => {
+    const positions = adaptiveGraphLayout(nodes, edges, rootId);
+    if (!positions.size) return;
+    // Keep the current canvas location when reflowing the whole forest.
+    if (!rootId) {
+      const ids = [...positions.keys()].filter(id => nodes.some(node => node.id === id));
+      const before = new Map(nodes.map(node => [node.id, node.position]));
+      const dx = ids.reduce((sum, id) => sum + before.get(id)!.x - positions.get(id)!.x, 0) / ids.length;
+      const dy = ids.reduce((sum, id) => sum + before.get(id)!.y - positions.get(id)!.y, 0) / ids.length;
+      for (const [id, pos] of positions) positions.set(id, { x: pos.x + dx, y: pos.y + dy });
+    }
+    const patches = new Map<string, Partial<CardItem>>();
+    const taskSaves: Promise<void>[] = [];
+    const todosByCard = new Map<string, Map<string, CardPosition>>();
+    const cardsById = new Map(cards.map(card => [card.id, card]));
+    const tasksByNodeId = new Map(graphTaskList.map(task => [task.nodeId, task]));
+    const samePosition = (a: CardPosition | undefined, b: CardPosition) =>
+      Boolean(a && Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5);
+    for (const [id, position] of positions) {
+      const card = cardsById.get(id);
+      if (card) {
+        if (!samePosition(card.position, position)) patches.set(id, { position });
+        continue;
+      }
+      const task = tasksByNodeId.get(id);
+      if (!task || samePosition(task.item.graphPosition, position)) continue;
+      if (task.cardId) {
+        const list = todosByCard.get(task.cardId) ?? new Map<string, CardPosition>();
+        list.set(task.id, position); todosByCard.set(task.cardId, list);
+      } else {
+        taskSaves.push(onSaveTask({ ...task.item, graphPosition: position } as StandaloneTask));
+      }
+    }
+    for (const [cardId, todoPositions] of todosByCard) {
+      const card = cards.find(item => item.id === cardId);
+      if (card) patches.set(cardId, { ...patches.get(cardId),
+        todos: card.todos.map(todo => todoPositions.has(todo.id) ? { ...todo, graphPosition: todoPositions.get(todo.id)! } : todo) });
+    }
+    setNodes(previous => previous.map(node => positions.has(node.id) ? { ...node, position: positions.get(node.id)! } : node));
+    safely(Promise.all([...(patches.size ? [onApplyCardLayouts(patches)] : []), ...taskSaves]).then(() => {
+      if (!rootId) setTimeout(() => fitView({ padding: 0.2, duration: 300 }), 80);
+    }));
+  }, [nodes, edges, cards, graphTaskList, onSaveTask, onApplyCardLayouts, setNodes, safely, fitView]);
+  alignRef.current = handleAutoLayout;
 
   const handleNodeClick = useCallback(
     (_event: React.MouseEvent, node: Node) => {
@@ -230,7 +325,7 @@ function CanvasGraphInner({
         label="Дії з полотном"
         actions={[
           { label: 'Додати нотатку', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddChild(null) },
-          { label: 'Вирівняти', icon: <LayoutGrid className="h-4 w-4" />, onSelect: handleAutoLayout },
+          { label: 'Вирівняти', icon: <LayoutGrid className="h-4 w-4" />, onSelect: () => handleAutoLayout() },
         ]}
       >
         <HoveredEdgeContext.Provider value={highlight}>
@@ -294,48 +389,99 @@ function CanvasGraphInner({
           }}
         />
       )}
-      {taskEditor && <Modal accentColor={cards.find(card => card.id === taskEditor.noteId)?.graphColor} ariaLabel="Задача графа" onClose={() => { if (!confirmDelete && !deleting) setTaskEditor(null); }} zIndexClass="z-[110]">
-        <h2 className="mb-3 text-lg font-semibold text-white">{taskEditor.task ? 'Деталі задачі' : 'Нова задача'}</h2>
-        <form onSubmit={event => {
-          event.preventDefault();
-          if (!taskEditor.text.trim()) return;
-          const editor = taskEditor;
-          const save = async () => {
-            if (editor.task) {
-              const item = setTaskCompletion(editor.task.item, editor.completed, null);
-              const patch: Record<string, unknown> = { ...item, text: editor.text.trim() };
-              if (!editor.task.cardId) patch.noteId = editor.noteId;
-              await saveGraphTask(editor.task, patch);
-            } else if (editor.noteId) {
-              const card = cards.find(item => item.id === editor.noteId);
-              if (!card) throw new Error('Нотатку не знайдено.');
-              await onUpdateCard(card.id, { todos: [...card.todos, { id: createId(), text: editor.text.trim(), isCompleted: false, createdAt: new Date().toISOString() }] });
-              setNoteVisibility(previous => {
-                const next = { ...previous, [card.id]: true };
-                writeJsonStorage('mindcards_graph_visible_notes_v2', next);
-                return next;
-              });
-            } else {
-              await onAddTask(editor.text.trim());
-            }
-          };
-          void save().then(() => setTaskEditor(null)).catch(() => onError('Не вдалося зберегти задачу.'));
-        }}>
-          <textarea value={taskEditor.text} onChange={event => setTaskEditor({ ...taskEditor, text: event.target.value })}
-            aria-label="Текст задачі" className="mb-3 w-full rounded-lg bg-[#1b2b33] p-3 text-white" />
-          {(!taskEditor.task || !taskEditor.task.cardId) && <OptionPicker label="Нотатка" className="mb-3 w-full"
-            value={taskEditor.noteId ?? ''} onChange={value => setTaskEditor({ ...taskEditor, noteId: value || null })}
-            options={[{ value: '', label: 'Без нотатки' }, ...cards.map(card => ({ value: card.id, label: card.title }))]} />}
-          {taskEditor.task && <div className="mb-3">
-            <StyledCheckbox checked={taskEditor.completed} onChange={completed => setTaskEditor({ ...taskEditor, completed })}>Виконано</StyledCheckbox>
-          </div>}
-          <div className="flex items-center justify-between gap-3">
-            {taskEditor.task && <button type="button" onClick={() => setConfirmDelete(true)}
-              className="rounded-lg border border-rose-500/40 px-3 py-2 text-sm text-rose-300 hover:bg-rose-500/15">Видалити</button>}
-            <button disabled={!taskEditor.text.trim()} className="ml-auto rounded-lg bg-teal-700 px-4 py-2 text-sm text-white disabled:opacity-50">Зберегти</button>
-          </div>
-        </form>
-      </Modal>}
+      {taskEditor && taskEditor.task && (() => {
+        const activeTask = taskEditor.task;
+        const parentCard = activeTask.noteId ? cards.find(c => c.id === activeTask.noteId) : undefined;
+        const workspaceId = parentCard?.workspaceId ?? cards[0]?.workspaceId ?? '';
+        const standalone = !activeTask.cardId ? tasks.find(t => t.id === activeTask.id) : undefined;
+        const attKey = activeTask.cardId
+          ? taskAttachmentKey(activeTask.id, activeTask.cardId)
+          : standalone ? standaloneAttachmentKey(standalone) : undefined;
+        return (
+          <TaskDetailModal
+            accentColor={parentCard?.graphColor}
+            text={activeTask.item.text}
+            isCompleted={activeTask.item.isCompleted}
+            createdAt={activeTask.item.createdAt}
+            plannedDate={activeTask.item.plannedDate}
+            assigneeId={activeTask.item.assigneeId ?? null}
+            noteId={activeTask.noteId}
+            noteTitle={parentCard?.title}
+            canChangeNote={!activeTask.cardId}
+            cards={cards}
+            members={members}
+            workspaceId={workspaceId}
+            attachmentKey={attKey}
+            onClose={() => { if (!confirmDelete && !deleting) setTaskEditor(null); }}
+            onOpenNote={activeTask.cardId ? (id) => { setTaskEditor(null); onSelectCard(id); } : undefined}
+            onDelete={() => setConfirmDelete(true)}
+            onSave={(patch) => {
+              const item = setTaskCompletion(activeTask.item, patch.isCompleted, userId);
+              const nextPatch: Record<string, unknown> = {
+                ...item,
+                text: patch.text,
+                assigneeId: patch.assigneeId ?? null,
+              };
+              if (!activeTask.cardId && 'noteId' in patch) nextPatch.noteId = patch.noteId;
+              void saveGraphTask(activeTask, nextPatch)
+                .then(() => setTaskEditor(null))
+                .catch(() => onError('Не вдалося зберегти задачу.'));
+            }}
+          />
+        );
+      })()}
+      {taskEditor && !taskEditor.task && (
+        <Modal
+          accentColor={cards.find(card => card.id === taskEditor.noteId)?.graphColor}
+          ariaLabel="Нова задача"
+          onClose={() => setTaskEditor(null)}
+          zIndexClass="z-[110]"
+          panelClassName="w-full max-w-md rounded-2xl border border-[#39545a] bg-[#1e2f35] p-5 shadow-2xl"
+        >
+          <h2 className="mb-3 text-base font-semibold text-white">Нова задача</h2>
+          <form onSubmit={event => {
+            event.preventDefault();
+            if (!taskEditor.text.trim()) return;
+            const editor = taskEditor;
+            const save = async () => {
+              if (editor.noteId) {
+                const card = cards.find(item => item.id === editor.noteId);
+                if (!card) throw new Error('Нотатку не знайдено.');
+                await onUpdateCard(card.id, { todos: [...card.todos, { id: createId(), text: editor.text.trim(), isCompleted: false, createdAt: new Date().toISOString() }] });
+                setNoteVisibility(previous => {
+                  const next = { ...previous, [card.id]: true };
+                  writeJsonStorage('mindcards_graph_visible_notes_v2', next);
+                  return next;
+                });
+              } else {
+                await onAddTask(editor.text.trim());
+              }
+            };
+            void save().then(() => setTaskEditor(null)).catch(() => onError('Не вдалося зберегти задачу.'));
+          }}>
+            <textarea
+              autoFocus
+              rows={3}
+              value={taskEditor.text}
+              onChange={event => setTaskEditor({ ...taskEditor, text: event.target.value })}
+              placeholder="Опишіть задачу..."
+              aria-label="Текст задачі"
+              className="mb-3 w-full resize-y rounded-xl border border-[#324a52] bg-[#162328] p-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-teal-500/60"
+            />
+            <OptionPicker
+              label="Нотатка"
+              className="mb-4 w-full"
+              value={taskEditor.noteId ?? ''}
+              onChange={value => setTaskEditor({ ...taskEditor, noteId: value || null })}
+              options={[{ value: '', label: 'Без нотатки' }, ...cards.map(card => ({ value: card.id, label: card.title }))]}
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setTaskEditor(null)} className="h-9 rounded-lg px-3 text-xs font-medium text-slate-300 hover:bg-[#2a4149]">Скасувати</button>
+              <button disabled={!taskEditor.text.trim()} className="h-9 rounded-lg bg-teal-600 px-4 text-xs font-semibold text-white hover:bg-teal-500 disabled:opacity-50">Додати</button>
+            </div>
+          </form>
+        </Modal>
+      )}
       {confirmDelete && taskEditor?.task && <Modal ariaLabel="Видалити задачу" zIndexClass="z-[130]"
         onClose={() => { if (!deleting) setConfirmDelete(false); }}>
         <h2 className="text-lg font-semibold text-white">Видалити задачу?</h2>
@@ -368,7 +514,7 @@ function CanvasGraphInner({
       </div>
       <button
         type="button"
-        onClick={handleAutoLayout}
+        onClick={() => handleAutoLayout()}
         title="Автоматично вирівняти граф"
         className="absolute right-3 top-3 z-10 inline-flex h-11 items-center gap-2 rounded-xl border border-[#39545a] bg-[#263940] px-3 text-sm font-semibold text-slate-300 transition-colors hover:border-indigo-500/50 hover:text-white"
       >

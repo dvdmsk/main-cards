@@ -160,3 +160,18 @@ export async function resetCloudCardPositions(
   }
   await batch.commit();
 }
+
+/** Persist a layout in bounded batches, keeping each workspace's cards together. */
+export async function updateCloudCardLayouts(
+  db: Firestore, entries: { workspaceId: string; id: string; patch: Partial<CardItem> }[],
+): Promise<void> {
+  for (let offset = 0; offset < entries.length; offset += 450) {
+    const batch = writeBatch(db);
+    for (const { workspaceId, id, patch } of entries.slice(offset, offset + 450)) {
+      batch.update(doc(db, 'workspaces', workspaceId, 'cards', id), {
+        ...patch, updatedAt: new Date().toISOString(),
+      });
+    }
+    await batch.commit();
+  }
+}

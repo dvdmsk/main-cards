@@ -1,9 +1,9 @@
-import { TaskText, taskTextParts } from '../ui/TaskText';
+import { TaskText } from '../ui/TaskText';
 import { isTaskRowClick } from '../../lib/taskRowClick';
-import { TaskAttachments } from '../tasks/TaskAttachments';
+import { TaskDetailModal } from '../tasks/TaskDetailModal';
 import { taskAttachmentKey, standaloneAttachmentKey } from '../../lib/taskAttachments';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDownUp, ArrowLeft, Bell, CalendarDays, FileText, History, Plus, Trash2, UserRound, X, Zap } from 'lucide-react';
+import { ArrowDownUp, ArrowLeft, Bell, CalendarDays, FileText, History, Plus, Trash2, UserRound, Zap } from 'lucide-react';
 import type { CardItem, WorkspaceMember } from '../../types/card';
 import type { StandaloneTask } from '../../hooks/useStandaloneTasks';
 import { setTaskCompletion, taskHistory } from '../../lib/taskHistory';
@@ -20,6 +20,7 @@ import { loadReminders, removeReminder } from '../../lib/reminders';
 import { localDateKey, relativeDateKey, matchesDay, taskClipboardText, taskImportItems, type DayFilter } from '../../lib/taskPlanning';
 import { TaskPlanDialog } from '../tasks/TaskPlanDialog';
 import { TaskImportModal } from '../tasks/TaskImportModal';
+import { noteColor } from '../../lib/graphConnection';
 import type { TaskStats } from '../../types/card';
 
 interface Props {
@@ -262,13 +263,20 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
                 ? 'bg-teal-700 text-white shadow-sm' : 'text-slate-300 hover:bg-[#30474d]'}`}>{label}</button>)}
           </div>}
         {showingNoteList && <div className="space-y-2">
-          {noteGroups.map(group => <button key={group.id ?? 'unlinked'} type="button"
-            onClick={() => setSelectedNote({ id: group.id })}
-            className="flex w-full items-center gap-3 rounded-xl border border-[#39545a] bg-[#263940] p-3 text-left hover:border-teal-500">
-            <FileText className="h-5 w-5 shrink-0 text-teal-300" />
-            <span className="min-w-0 flex-1 break-words text-sm text-slate-100">{group.title}</span>
-            <span className="text-xs text-slate-400">{group.count}</span>
-          </button>)}
+          {noteGroups.map(group => {
+            const groupCard = group.id ? cards.find(card => card.id === group.id) : undefined;
+            const themedColor = groupCard?.graphColor ? noteColor(groupCard.graphColor) : undefined;
+            return <button key={group.id ?? 'unlinked'} type="button"
+              onClick={() => setSelectedNote({ id: group.id })}
+              style={themedColor ? ({ '--note-color': themedColor } as React.CSSProperties) : undefined}
+              className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left ${themedColor
+                ? 'task-row-themed'
+                : 'border-[#39545a] bg-[#263940] hover:border-teal-500'}`}>
+              <FileText className={`h-5 w-5 shrink-0 ${themedColor ? 'task-row-accent' : 'text-teal-300'}`} />
+              <span className="min-w-0 flex-1 break-words text-sm text-slate-100">{group.title}</span>
+              <span className="text-xs text-slate-400">{group.count}</span>
+            </button>;
+          })}
           {!noteGroups.length && <p className="text-sm text-slate-400">Нотаток поки немає.</p>}
         </div>}
         {!history && !showingNoteList && <form className="flex gap-2" onSubmit={event => {
@@ -292,8 +300,12 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         {!showingNoteList && !rows.length && <p className="text-sm text-slate-400">{history ? 'Історія цього списку поки порожня.' : 'У цьому списку поки немає активних задач.'}</p>}
         <div className="space-y-2">
-            {!showingNoteList && rows.map(row => <div key={(row.card?.id ?? 'standalone') + ':' + row.id}
+            {!showingNoteList && rows.map(row => {
+            const parentNote = row.linkedNoteId ? cards.find(card => card.id === row.linkedNoteId) : undefined;
+            const themedColor = parentNote?.graphColor ? noteColor(parentNote.graphColor) : undefined;
+            return <div key={(row.card?.id ?? 'standalone') + ':' + row.id}
             tabIndex={0} role="group" aria-label={'Задача: ' + row.text}
+            style={themedColor ? ({ '--note-color': themedColor } as React.CSSProperties) : undefined}
             onKeyDown={event => {
               if (event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return;
               event.preventDefault();
@@ -305,7 +317,9 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
               if (row.card) setCardDetail({ id: row.id, cardId: row.card.id });
               else setEditing(tasks.find(task => task.id === row.id) ?? null);
             }}
-            className="flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-[#39545a] bg-[#263940] p-3">
+            className={`flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border p-3 transition-colors ${themedColor
+              ? 'task-row-themed'
+              : 'border-[#39545a] bg-[#263940]'}`}>
             {!history && <button type="button" disabled={busy || Boolean(row.card?.strictTaskOrder && !row.isCompleted && !canCompleteInOrder(row.card.todos, row.id))} aria-label="Виконати"
               onClick={() => void run(async () => {
                 if (row.card) await onUpdateCard(row.card.id, { todos: row.card.todos.map(t => t.id === row.id ? setTaskCompletion(t, true, userId) : t) });
@@ -319,20 +333,17 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
                   catch { onError('Задачу виконано, але нагадування не вдалося скасувати.'); }
                 }
               })}
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-slate-500" />}
+              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${themedColor ? 'task-row-check' : 'border-slate-500'}`} />}
             <div className="min-w-0 flex-1">
               <div className={`min-w-0 break-words text-left text-sm text-slate-100 [overflow-wrap:anywhere] ${row.isCompleted ? 'line-through opacity-60' : ''}`}>
                 <TaskText text={row.text} />
               </div>
               <p className="mt-1 text-xs text-slate-400">Створено · {formatCreatedAt(row.createdAt)}</p>
-              {row.linkedNoteId && (() => {
-                const note = cards.find(card => card.id === row.linkedNoteId);
-                return note ? <div className="mt-1">
-                  <button type="button" onClick={() => onOpenCard(note.id)} className="block text-xs text-indigo-300">{note.title}</button>
-                  <p className="text-xs text-slate-400">Нотатка · {formatCreatedAt(noteCreatedAt(note))}</p>
-                </div> : null;
-              })()}
-              {row.plannedDate && <p className="text-xs text-teal-300">Заплановано · {row.plannedDate}</p>}
+              {parentNote && <div className="mt-1">
+                <button type="button" onClick={() => onOpenCard(parentNote.id)} className={`block text-xs ${themedColor ? 'task-row-accent' : 'text-indigo-300'}`}>{parentNote.title}</button>
+                <p className="text-xs text-slate-400">Нотатка · {formatCreatedAt(noteCreatedAt(parentNote))}</p>
+              </div>}
+              {row.plannedDate && <p className={`text-xs ${themedColor ? 'task-row-accent' : 'text-teal-300'}`}>Заплановано · {row.plannedDate}</p>}
               {history && <details className="mt-1 text-xs text-slate-400">
                 <summary className="cursor-pointer">{row.isCompleted ? 'Виконано' : 'Знову активна'} · {row.completedAt ? new Date(row.completedAt).toLocaleString('uk-UA') : 'Дата невідома'}</summary>
                 <ul className="mt-1 space-y-1 pl-2">
@@ -347,7 +358,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
             {history && row.isCompleted && <button type="button" disabled={busy} onClick={() => void run(async () => {
               if (row.card) await onUpdateCard(row.card.id, { todos: row.card.todos.map(t => t.id === row.id ? setTaskCompletion(t, false, userId) : t) });
               else await onSave(setTaskCompletion(tasks.find(t => t.id === row.id)!, false, userId));
-            })} className="rounded-lg bg-indigo-500/15 px-3 py-2 text-xs font-medium text-indigo-200">Відновити</button>}
+            })} className={`rounded-lg px-3 py-2 text-xs font-medium ${themedColor ? 'task-row-pill' : 'bg-indigo-500/15 text-indigo-200'}`}>Відновити</button>}
             <ActionMenu label="Дії з задачею" actions={[
               { label: 'Запланувати на день', icon: <History className="h-5 w-5" />, onSelect: () => setPlanning({ id: row.id, cardId: row.card?.id }) },
               { label: 'Деталі задачі', icon: <FileText className="h-5 w-5" />, onSelect: () => {
@@ -367,7 +378,8 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
             <button type="button" aria-label="Видалити задачу" title="Видалити задачу"
               onClick={() => setDeleting({ id: row.id, cardId: row.card?.id })}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/15 hover:text-rose-300"><Trash2 className="h-5 w-5" /></button>
-          </div>)}
+          </div>;
+            })}
         </div>
       </div>
       {pasteText !== null && <TaskImportModal initialText={pasteText} cards={cards}
@@ -408,60 +420,112 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
           <button type="button" disabled={busy} onClick={() => void run(deleteTask)} className="rounded-lg bg-rose-600 px-3 py-2 text-sm text-white">Видалити</button>
         </div>
       </Modal>}
-      {cardDetail && detailCard && detailTodo && <Modal accentColor={detailCard.graphColor} onClose={() => setCardDetail(null)} ariaLabel="Деталі задачі" zIndexClass="z-[110]"
-        panelClassName="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#4b636d] bg-[#263940] p-5 shadow-2xl">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold text-white">Деталі задачі</h2>
-          <button type="button" aria-label="Закрити" onClick={() => setCardDetail(null)} className="rounded-lg p-2 text-slate-400 hover:text-white"><X className="h-5 w-5" /></button>
-        </div>
-        <p className="whitespace-pre-wrap break-words text-base text-slate-100"><TaskText text={detailTodo.text} /></p>
-        <p className="mt-2 text-xs text-slate-400">Створено · {formatCreatedAt(detailTodo.createdAt)}</p>
-        {detailTodo.plannedDate && <p className="text-xs text-slate-400">Заплановано · {detailTodo.plannedDate}</p>}
-        <p className="mt-3 text-sm text-slate-400">{detailTodo.isCompleted ? 'Виконано' : 'Активна'} · {members.find(m => m.uid === detailTodo.assigneeId)?.displayName ?? 'Без виконавця'}</p>
-        <button type="button" onClick={() => { setCardDetail(null); onOpenCard(detailCard.id); }}
-          className="mt-3 inline-flex items-center gap-2 rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-teal-200">
-          <FileText className="h-4 w-4" /> Перейти до нотатки · {detailCard.title}
-        </button>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={() => { setPlanning(cardDetail); setCardDetail(null); }}
-            className="rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-slate-200">Запланувати</button>
-          <button type="button" onClick={() => { setAssigning(cardDetail); setCardDetail(null); }}
-            className="rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-slate-200">Виконавець</button>
-          {!detailTodo.isCompleted && <button type="button" onClick={() => {
-            const row = rows.find(item => item.id === detailTodo.id && item.card?.id === detailCard.id);
+      {cardDetail && detailCard && detailTodo && (
+        <TaskDetailModal
+          accentColor={detailCard.graphColor}
+          text={detailTodo.text}
+          isCompleted={detailTodo.isCompleted}
+          createdAt={detailTodo.createdAt}
+          plannedDate={detailTodo.plannedDate}
+          assigneeId={detailTodo.assigneeId ?? null}
+          noteId={detailCard.id}
+          noteTitle={detailCard.title}
+          members={members}
+          workspaceId={detailCard.workspaceId}
+          attachmentKey={taskAttachmentKey(detailTodo.id, detailCard.id)}
+          busy={busy}
+          onClose={() => setCardDetail(null)}
+          onOpenNote={(id) => {
+            setCardDetail(null);
+            onOpenCard(id);
+          }}
+          onPlan={() => {
+            setPlanning(cardDetail);
+            setCardDetail(null);
+          }}
+          onReminder={() => {
+            const row = rows.find((item) => item.id === detailTodo.id && item.card?.id === detailCard.id);
             setCardDetail(null);
             if (row) void openReminder(row);
-          }} className="rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-slate-200">Нагадування</button>}
-          {!detailTodo.isCompleted && <button type="button" onClick={() => { setCardDetail(null); onPing(detailCard, detailTodo.id); }}
-            className="rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-amber-300">Надіслати push</button>}
-        </div>
-        <TaskAttachments workspaceId={detailCard.workspaceId} taskKey={taskAttachmentKey(detailTodo.id, detailCard.id)} />
-      </Modal>}
-      {editing && <Modal onClose={() => setEditing(null)} ariaLabel="Деталі задачі" zIndexClass="z-[110]"
-        panelClassName="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#4b636d] bg-[#263940] p-5 shadow-2xl">
-        <form onSubmit={event => { event.preventDefault(); void run(async () => { await onSave(editing); setEditing(null); }); }}>
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold text-white">Деталі задачі</h2>
-            <button type="button" aria-label="Закрити" onClick={() => setEditing(null)} className="rounded-lg p-2 text-slate-400 hover:text-white"><X className="h-5 w-5" /></button>
-          </div>
-          <p className="mb-2 text-xs text-slate-400">Створено · {formatCreatedAt(editing.createdAt)}</p>
-          <input value={editing.text} onChange={event => setEditing({ ...editing, text: event.target.value })}
-            className="mb-3 w-full rounded-lg bg-[#1b2b33] p-3 text-white" aria-label="Текст задачі" />
-          {taskTextParts(editing.text).some(part => part.href) && <p className="mb-3 whitespace-pre-wrap break-words text-sm text-slate-200"><TaskText text={editing.text} /></p>}
-          <p className="mb-1 text-xs text-slate-400">Нотатка</p>
-          <OptionPicker label="Прикріпити до нотатки" className="mb-3 w-full" value={editing.noteId ?? ''}
-            onChange={value => setEditing({ ...editing, noteId: value || null })}
-            options={[{ value: '', label: 'Без нотатки' }, ...cards.map(card => ({ value: card.id, label: card.title }))]} />
-          <OptionPicker label="Виконавець" value={editing.assigneeId ?? ''} onChange={value => setEditing({ ...editing, assigneeId: value || null })}
-            options={[{ value: '', label: 'Без виконавця' }, ...members.map(m => ({ value: m.uid, label: m.displayName, avatar: m.photoURL, person: true }))]} />
-          <div className="mt-4 flex justify-between gap-2">
-            <button type="button" onClick={() => setPlanning({ id: editing.id, draft: true })} className="text-sm text-teal-300">Запланувати</button>
-            <button type="button" onClick={() => { setDeleting({ id: editing.id }); setEditing(null); }} className="text-sm text-rose-400">Видалити</button>
-            <button disabled={busy || !editing.text.trim()} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white">Зберегти</button>
-          </div>
-        </form>
-        <TaskAttachments workspaceId={editing.workspaceId} taskKey={standaloneAttachmentKey(editing)} />
-      </Modal>}
+          }}
+          onPing={() => {
+            if (!detailTodo.assigneeId) {
+              setAssigning(cardDetail);
+              setCardDetail(null);
+              return;
+            }
+            setCardDetail(null);
+            onPing(detailCard, detailTodo.id);
+          }}
+          onDelete={() => {
+            setDeleting({ id: detailTodo.id, cardId: detailCard.id });
+            setCardDetail(null);
+          }}
+          onSave={(patch) =>
+            run(async () => {
+              await onUpdateCard(detailCard.id, {
+                todos: detailCard.todos.map((t) =>
+                  t.id === detailTodo.id
+                    ? {
+                        ...setTaskCompletion(t, patch.isCompleted, userId),
+                        text: patch.text,
+                        assigneeId: patch.assigneeId ?? null,
+                      }
+                    : t,
+                ),
+              });
+              setCardDetail(null);
+            })
+          }
+        />
+      )}
+      {editing && (
+        <TaskDetailModal
+          text={editing.text}
+          isCompleted={editing.isCompleted}
+          createdAt={editing.createdAt}
+          plannedDate={editing.plannedDate}
+          assigneeId={editing.assigneeId ?? null}
+          noteId={editing.noteId ?? null}
+          canChangeNote
+          cards={cards}
+          members={members}
+          workspaceId={editing.workspaceId}
+          attachmentKey={standaloneAttachmentKey(editing)}
+          busy={busy}
+          onClose={() => setEditing(null)}
+          onPlan={() => setPlanning({ id: editing.id, draft: true })}
+          onReminder={() => {
+            const row = rows.find((item) => item.id === editing.id && !item.card);
+            setEditing(null);
+            if (row) void openReminder(row);
+          }}
+          onPing={() => {
+            if (!editing.assigneeId) {
+              setAssigning({ id: editing.id });
+              setEditing(null);
+              return;
+            }
+            setEditing(null);
+            onPingStandalone(editing);
+          }}
+          onDelete={() => {
+            setDeleting({ id: editing.id });
+            setEditing(null);
+          }}
+          onSave={(patch) =>
+            run(async () => {
+              await onSave({
+                ...setTaskCompletion(editing, patch.isCompleted, userId),
+                text: patch.text,
+                noteId: patch.noteId ?? null,
+                assigneeId: patch.assigneeId ?? null,
+              });
+              setEditing(null);
+            })
+          }
+        />
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { Handle, Position, useConnection, useUpdateNodeInternals, type Node, type NodeProps } from '@xyflow/react';
-import { CheckCircle2, Image as ImageIcon, Link2, ListTodo, Palette, Settings2, Trash2, FilePlus2 } from 'lucide-react';
+import { CheckCircle2, Image as ImageIcon, Link2, ListTodo, Palette, Settings2, AlignHorizontalSpaceAround, FilePlus2 } from 'lucide-react';
 import { formatShortTimestamp, stripMarkdownPreview } from '../../lib/clipboard';
 import { computeCardStats } from '../../lib/tree';
 import type { CardItem } from '../../types/card';
@@ -21,7 +21,7 @@ export interface MindCardNodeData extends Record<string, unknown> {
   showTasks?: boolean;
   taskCount?: number;
   onSelectCard: (id: string) => void;
-  onDeleteCard: (id: string) => void;
+  onAlignBranch?: (id: string) => void;
 }
 
 export type MindCardNode = Node<MindCardNodeData, 'mindCard'>;
@@ -29,7 +29,7 @@ export type MindCardNode = Node<MindCardNodeData, 'mindCard'>;
 export const MindCardNodeComponent = memo(function MindCardNodeComponent({
   data,
 }: NodeProps<MindCardNode>) {
-  const { card, isSelected, childCount, onAddChild, onVisual, onToggleTasks, showTasks, taskCount, onDeleteCard } = data;
+  const { card, isSelected, childCount, onAddChild, onVisual, onToggleTasks, showTasks, taskCount, onAlignBranch } = data;
   const [hovered, setHovered] = useState(false);
   const [pinned, setPinned] = useState(false);
   const connecting = useConnection(state => state.inProgress && state.fromNode?.id === card.id);
@@ -83,24 +83,24 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
       {onVisual && <button type="button" title="Вигляд нотатки" aria-label="Вигляд нотатки" className={fanButton} style={{ top: hasTaskToggle ? 1 : 4, left: 6 }}
         onClick={event => { event.stopPropagation(); onVisual(card.id); }}><Palette className="h-4 w-4" /></button>}
       <Handle type="source" id="connect" position={Position.Right} title="Перетягни для зв’язку"
-        style={{ top: hasTaskToggle ? 25 : 32, left: 30, right: 'auto', transform: 'none' }}
+        style={{ top: 50, left: 36, right: 'auto', transform: 'none' }}
         className="graph-note-action nodrag nopan !flex !h-7 !w-7 !items-center !justify-center !rounded-full !border-0">
         <Link2 className="pointer-events-none h-4 w-4" />
       </Handle>
       {onToggleTasks && hasTaskToggle && <button type="button" title={showTasks ? 'Сховати вкладені задачі' : 'Показати вкладені задачі'}
         aria-label={showTasks ? 'Сховати вкладені задачі' : 'Показати вкладені задачі'} aria-pressed={Boolean(showTasks)}
         className={fanButton + (showTasks ? ' graph-note-toggle-active' : '')}
-        style={{ top: 50, left: 36 }} onClick={event => { event.stopPropagation(); onToggleTasks(card.id); }}>
+        style={{ top: 25, left: 28 }} onClick={event => { event.stopPropagation(); onToggleTasks(card.id); }}>
         <ListTodo className="h-4 w-4" />
       </button>}
       <button type="button" title="Додати дочірню нотатку" aria-label="Додати дочірню нотатку" className={fanButton}
-        style={{ top: hasTaskToggle ? 75 : 68, left: 26 }} onClick={event => { event.stopPropagation(); onAddChild(card.id); }}>
+        style={{ top: 76, left: 27 }} onClick={event => { event.stopPropagation(); onAddChild(card.id); }}>
         <FilePlus2 className="h-4 w-4" />
       </button>
-      <button type="button" title="Видалити нотатку" aria-label="Видалити нотатку" className={fanButton + ' graph-note-delete'}
-        style={{ top: hasTaskToggle ? 100 : 96, left: 4 }} onClick={event => { event.stopPropagation(); onDeleteCard(card.id); }}>
-        <Trash2 className="h-4 w-4" />
-      </button>
+      {onAlignBranch && <button type="button" title="Вирівняти гілку" aria-label="Вирівняти гілку" className={fanButton}
+        style={{ top: 100, left: 4 }} onClick={event => { event.stopPropagation(); onAlignBranch(card.id); }}>
+        <AlignHorizontalSpaceAround className="h-4 w-4" />
+      </button>}
       {pinned && <button type="button" aria-label="Закрити налаштування" title="Закрити"
         onClick={event => { event.stopPropagation(); setPinned(false); setHovered(false); }}
         className="absolute -bottom-3 left-0 h-5 w-5 rounded-full bg-[#30464b] text-xs text-slate-300">×</button>}

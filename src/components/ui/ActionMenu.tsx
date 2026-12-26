@@ -34,11 +34,12 @@ export function ActionMenu({
   triggerIcon,
   onSurfaceClick,
 }: ActionMenuProps) {
-  const [position, setPosition] = useState<{ x: number; y: number; above?: number } | null>(null);
+  const [position, setPosition] = useState<{ x: number; y: number; above?: number; noteColor?: string } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const open = (x: number, y: number, above?: number) => {
-    setPosition({ x, y, above });
+  const open = (x: number, y: number, above?: number, sourceEl?: Element | null) => {
+    const noteColor = sourceEl ? (getComputedStyle(sourceEl).getPropertyValue('--note-color').trim() || undefined) : undefined;
+    setPosition({ x, y, above, noteColor });
   };
 
   useLayoutEffect(() => {
@@ -85,7 +86,7 @@ export function ActionMenu({
       onContextMenu={(event) => {
         event.preventDefault();
         event.stopPropagation();
-        open(event.clientX, event.clientY);
+        open(event.clientX, event.clientY, undefined, event.currentTarget);
       }}
     >
       {children}
@@ -99,7 +100,7 @@ export function ActionMenu({
             event.stopPropagation();
             const rect = event.currentTarget.getBoundingClientRect();
             if (position) setPosition(null);
-            else open(rect.right - Math.min(256, window.innerWidth - 16), rect.bottom + 4, rect.top - 4);
+            else open(rect.right - Math.min(256, window.innerWidth - 16), rect.bottom + 4, rect.top - 4, event.currentTarget);
           }}
           className={buttonClassName ?? "nodrag nopan flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-[#39545a] hover:text-white"}
         >
@@ -125,9 +126,13 @@ export function ActionMenu({
               ref={menuRef}
               role="menu"
               aria-label={label}
-              style={{ left: position.x, top: position.y }}
+              style={{
+                left: position.x,
+                top: position.y,
+                ...(position.noteColor ? { '--note-color': position.noteColor } : {}),
+              } as CSSProperties}
               onClick={(event) => event.stopPropagation()}
-              className="animate-dropdown-in fixed max-h-[calc(100dvh-16px)] w-64 max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-[#4b636d] bg-[#293d48] p-1.5 shadow-2xl"
+              className={`animate-dropdown-in fixed max-h-[calc(100dvh-16px)] w-64 max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-[#4b636d] bg-[#293d48] p-1.5 shadow-2xl ${position.noteColor ? 'note-theme note-popup' : ''}`}
             >
               {actions.map((action) => (
                 <button

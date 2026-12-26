@@ -1,6 +1,6 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
 import { Plus } from 'lucide-react';
-import { getChildrenMap } from '../../lib/tree';
+import { sortCardsByOrder } from '../../lib/tree';
 import type { CardItem, Workspace } from '../../types/card';
 import { CardTreeNode } from './CardTreeNode';
 import { WorkspaceListSection } from './WorkspaceListSection';
@@ -42,10 +42,6 @@ export const SidebarTree = memo(function SidebarTree({
   onAddCard,
   onDeleteCard,
 }: SidebarTreeProps) {
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
-
-  const childrenMap = useMemo(() => getChildrenMap(workspaceCards), [workspaceCards]);
-
   const countByWorkspace = useMemo(() => {
     const map = new Map<string, number>();
     for (const c of allCards) {
@@ -56,26 +52,15 @@ export const SidebarTree = memo(function SidebarTree({
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
-  const toggleCollapse = (id: string) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const filteredCards = useMemo(() => {
-    if (!normalizedQuery) return null;
-    return workspaceCards.filter(
+  const displayedCards = useMemo(() => {
+    const sorted = [...workspaceCards].sort(sortCardsByOrder);
+    if (!normalizedQuery) return sorted;
+    return sorted.filter(
       (c) =>
         c.title.toLowerCase().includes(normalizedQuery) ||
         c.contentMarkdown.toLowerCase().includes(normalizedQuery),
     );
   }, [workspaceCards, normalizedQuery]);
-
-  const rootCards = childrenMap.get(null) ?? [];
-  const displayedCards = filteredCards ?? rootCards;
 
   return (
     <aside className="animate-slide-right-in flex h-full w-64 shrink-0 flex-col border-r border-[#39545a] bg-[#1b2b33]">
@@ -94,7 +79,7 @@ export const SidebarTree = memo(function SidebarTree({
 
       <div className="flex items-center justify-between px-3 py-2.5">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          Сторінки полотна
+          Нотатки
         </span>
         <div className="flex items-center gap-2">
           <span className="rounded bg-[#263940] px-1.5 py-0.5 text-[10px] text-slate-400">
@@ -103,8 +88,8 @@ export const SidebarTree = memo(function SidebarTree({
           <button
             type="button"
             onClick={() => onAddCard(null)}
-            title="Додати нотатку на полотно"
-            aria-label="Додати нотатку на полотно"
+            title="Додати нотатку"
+            aria-label="Додати нотатку"
             className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white transition-colors hover:bg-indigo-500"
           >
             <Plus className="h-5 w-5" />
@@ -118,12 +103,7 @@ export const SidebarTree = memo(function SidebarTree({
             <CardTreeNode
               key={card.id}
               card={card}
-              depth={0}
-              childrenMap={childrenMap}
-              collapsed={collapsed}
               selectedCardId={selectedCardId}
-              hideChildren={Boolean(filteredCards)}
-              onToggleCollapse={toggleCollapse}
               onSelectCard={onSelectCard}
               onAddCard={onAddCard}
               onDeleteCard={onDeleteCard}
@@ -131,9 +111,9 @@ export const SidebarTree = memo(function SidebarTree({
           ))
         ) : (
           <p className="px-2 py-6 text-center text-xs text-slate-500">
-            {filteredCards
+            {normalizedQuery
               ? 'Нічого не знайдено'
-              : 'Полотно порожнє. Додай нотатку або натисни Ctrl+V.'}
+              : 'Нотаток ще немає. Додай нотатку або натисни Ctrl+V.'}
           </p>
         )}
       </div>

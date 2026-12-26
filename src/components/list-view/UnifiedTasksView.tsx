@@ -3,15 +3,13 @@ import { isTaskRowClick } from '../../lib/taskRowClick';
 import { TaskAttachments } from '../tasks/TaskAttachments';
 import { taskAttachmentKey } from '../../lib/taskAttachments';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Bell, FileText, History, Plus, Trash2, UserRound, X, Zap } from 'lucide-react';
+import { ArrowDownUp, ArrowLeft, Bell, CalendarDays, Check, FileText, History, Plus, Trash2, UserRound, X, Zap } from 'lucide-react';
 import type { CardItem, WorkspaceMember } from '../../types/card';
 import type { StandaloneTask } from '../../hooks/useStandaloneTasks';
 import { setTaskCompletion, taskHistory } from '../../lib/taskHistory';
 import { canCompleteInOrder } from '../../lib/todoOrder';
 import { createId } from '../../lib/tree';
 import { formatCreatedAt, noteCreatedAt, sortByCreated, type CreatedSort } from '../../lib/createdDates';
-import { TaskProgressBar } from '../ui/TaskProgressBar';
-import { CreatedSortPicker } from '../ui/CreatedSortPicker';
 import { OptionPicker } from '../ui/OptionPicker';
 import { Modal } from '../ui/Modal';
 import { ActionMenu } from '../ui/ActionMenu';
@@ -78,6 +76,17 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
     ...tasks.map(task => ({ ...task, card: null as CardItem | null, linkedNoteId: task.noteId ?? null })),
     ...cards.flatMap(card => card.todos.map(todo => ({ ...todo, workspaceId: card.workspaceId, card, linkedNoteId: card.id }))),
   ], [tasks, cards]);
+  const noteCounts = useMemo(() => {
+    const counts = new Map<string, { count: number; done: number }>();
+    for (const row of allRows) {
+      if (!row.linkedNoteId) continue;
+      const entry = counts.get(row.linkedNoteId) ?? { count: 0, done: 0 };
+      entry.count++;
+      if (row.isCompleted) entry.done++;
+      counts.set(row.linkedNoteId, entry);
+    }
+    return counts;
+  }, [allRows]);
   const scopedRows = allRows.filter(row =>
     (mode === 'day' ? matchesDay(row.plannedDate, day) : Boolean(selectedNote && row.linkedNoteId === selectedNote.id))
     && (filter === 'all' || (userId && row.assigneeId === userId)));
@@ -178,38 +187,42 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
       <div className="mx-auto max-w-3xl space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-semibold text-white">{history ? 'Історія виконання' : 'Задачі'}</h1>
-          <CreatedSortPicker value={sort} onChange={setSort} />
+          <ActionMenu label="Вигляд і фільтри задач" actions={[
+            ...([['day', 'На день'], ['notes', 'За нотатками']] as const).map(([value, label]) => ({
+              label: (mode === value ? '✓ ' : '') + label, icon: value === 'day' ? <CalendarDays className="h-4 w-4" /> : <FileText className="h-4 w-4" />,
+              onSelect: () => { setMode(value); setHistory(false); },
+            })),
+            ...(mode === 'day' ? ([['today', 'Сьогодні'], ['tomorrow', 'Завтра'], ['scheduled', 'Інші дні'], ['undated', 'Без дати']] as const).map(([value, label]) => ({
+              label: (day === value ? '✓ ' : '') + label, icon: <CalendarDays className="h-4 w-4" />,
+              onSelect: () => { setDay(value); setHistory(false); },
+            })) : []),
+            ...(['all', 'mine'] as const).map(value => ({
+              label: (filter === value ? '✓ ' : '') + (value === 'all' ? 'Усі задачі' : 'Мої задачі'),
+              icon: <UserRound className="h-4 w-4" />, onSelect: () => setFilter(value),
+            })),
+            ...([['newest', 'Спочатку нові'], ['oldest', 'Спочатку старі'], ['list', 'Порядок у списку']] as const).map(([value, label]) => ({
+              label: (sort === value ? '✓ ' : '') + label, icon: <ArrowDownUp className="h-4 w-4" />, onSelect: () => setSort(value),
+            })),
+            { label: history ? 'До активних задач' : 'Історія виконання', icon: history ? <ArrowLeft className="h-4 w-4" /> : <History className="h-4 w-4" />, onSelect: () => setHistory(value => !value) },
+          ]}>{null}</ActionMenu>
         </div>
-        <div className="flex flex-wrap gap-2" aria-label="Режим задач">
-          {(['day', 'notes'] as const).map(value => <button key={value} type="button" aria-pressed={mode === value}
-            onClick={() => { setMode(value); setHistory(false); }}
-            className={`rounded-lg px-3 py-2 text-sm font-medium ${mode === value ? 'bg-indigo-600 text-white' : 'bg-[#263940] text-slate-300'}`}>
-            {value === 'day' ? 'На день' : 'За нотатками'}
-          </button>)}
-        </div>
-        {mode === 'day' ? <div className="flex flex-wrap gap-2">
-          {([['today', 'Сьогодні'], ['tomorrow', 'Завтра'], ['scheduled', 'Інші дні'], ['undated', 'Без дати']] as const).map(([value, label]) =>
-            <button key={value} type="button" aria-pressed={day === value} onClick={() => { setDay(value); setHistory(false); }}
-              className={`rounded-lg px-3 py-2 text-sm ${day === value ? 'bg-indigo-500/20 text-indigo-200' : 'bg-[#263940] text-slate-400'}`}>{label}</button>)}
-        </div> : <OptionPicker label="Нотатка" className="w-full" value={selectedNote?.id ?? ''} onChange={setNoteId}
-          options={cards.length ? cards.map(card => ({ value: card.id, label: card.title })) : [{ value: '', label: 'Немає нотаток' }]} />}
-        <div className="rounded-xl border border-[#39545a] bg-[#263940] p-3 text-sm text-slate-300">
-          {mode === 'day' ? ({ today: 'Сьогодні', tomorrow: 'Завтра', scheduled: 'Інші дні', undated: 'Без дати' }[day]) : selectedNote?.title ?? 'Нотатка'}
-          {' · '}{completed}/{total} виконано
-          <div className="mt-2"><TaskProgressBar percent={total ? Math.round(100 * completed / total) : 0} /></div>
-        </div>
-        <div className="flex items-center gap-2">
-          {(['all', 'mine'] as const).map(value => <button key={value} type="button" onClick={() => setFilter(value)}
-            aria-pressed={filter === value} className={`rounded-lg px-3 py-2 text-sm ${filter === value ? 'bg-indigo-600 text-white' : 'bg-[#263940] text-slate-400'}`}>
-            {value === 'all' ? 'Усі' : 'Мої'}
-          </button>)}
-          <button type="button" onClick={() => setHistory(value => !value)} aria-pressed={history}
-            aria-label={history ? 'До активних задач' : 'Історія виконання'}
-            title={history ? 'До активних задач' : 'Історія виконання'}
-            className={`ml-auto flex h-9 w-9 items-center justify-center rounded-lg border ${history ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-300' : 'border-[#365158] bg-[#263940] text-slate-400 hover:text-white'}`}>
-            {history ? <ArrowLeft className="h-5 w-5" /> : <History className="h-5 w-5" />}
-          </button>
-        </div>
+        {mode === 'day' ? <p className="text-sm text-slate-300">
+          {{ today: 'Сьогодні', tomorrow: 'Завтра', scheduled: 'Інші дні', undated: 'Без дати' }[day]}
+          {filter === 'mine' && ' · Мої задачі'}
+        </p> : <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Нотатки">
+          {cards.map(card => {
+            const { done, count } = noteCounts.get(card.id) ?? { done: 0, count: 0 };
+            return <button key={card.id} type="button" aria-pressed={selectedNote?.id === card.id}
+              onClick={() => { setNoteId(card.id); setHistory(false); }}
+              className={`flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left ${selectedNote?.id === card.id ? 'border-teal-400 bg-teal-500/10' : 'border-[#39545a] bg-[#263940] hover:border-teal-600'}`}>
+              <FileText className="h-5 w-5 shrink-0 text-teal-300" />
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-slate-100">{card.title}</span>
+                <span className="block text-xs text-slate-400">{done}/{count} виконано</span></span>
+              {selectedNote?.id === card.id && <Check className="h-4 w-4 shrink-0 text-teal-300" />}
+            </button>;
+          })}
+          {!cards.length && <p className="text-sm text-slate-400">Нотаток поки немає.</p>}
+        </div>}
         {!history && <form className="flex gap-2" onSubmit={event => {
           event.preventDefault();
           if (text.trim()) void run(async () => { await addToScope(text); setText(''); });

@@ -36,11 +36,14 @@ describe('task views', () => {
     const { stats } = setup();
     expect(screen.getByText('На сьогодні')).toBeInTheDocument();
     expect(screen.queryByText('Задача нотатки')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Завтра' }));
+    await user.click(screen.getByRole('button', { name: 'Вигляд і фільтри задач' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Завтра' }));
     expect(screen.getByText('Задача нотатки')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'За нотатками' }));
+    await user.click(screen.getByRole('button', { name: 'Вигляд і фільтри задач' }));
+    await user.click(screen.getByRole('menuitem', { name: 'За нотатками' }));
     expect(screen.getByText('Задача нотатки')).toBeInTheDocument();
-    expect(screen.getByText('Без дати')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Робота.*виконано/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('combobox', { name: 'Нотатка' })).not.toBeInTheDocument();
     await waitFor(() => expect(stats).toHaveBeenLastCalledWith({ total: 2, completed: 0, remaining: 2, percent: 0 }));
   });
   it('imports a pasted numbered list as standalone tasks', async () => {

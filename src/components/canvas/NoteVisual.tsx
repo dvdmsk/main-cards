@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { BookOpen, FileText, FolderKanban, Lightbulb, ImagePlus, CalendarDays, Search, ListTodo, Library, Gavel, UserRound, Map, Archive, Smile, type LucideIcon } from 'lucide-react';
+import { BookOpen, FileText, FolderKanban, Lightbulb, ImagePlus, CalendarDays, Search, ListTodo, Library, Gavel, UserRound, Map, Archive, Smile, X, type LucideIcon } from 'lucide-react';
 import type { CardItem, NoteVisual, NoteVisualType } from '../../types/card';
 import { compressImageToDataUrl } from '../../lib/clipboard';
 import { createId } from '../../lib/tree';
@@ -64,7 +64,13 @@ export function NoteVisualDialog({ card, onSave, onClose }: {
   const [busy, setBusy] = useState(false);
   const choice = (active: boolean) => 'rounded-lg border px-3 py-2 text-sm ' + (active ? 'border-teal-400 bg-teal-700/30 text-white' : 'border-[#4b636d] text-slate-300');
   return <Modal ariaLabel="Вигляд нотатки" accentColor={color} onClose={onClose} zIndexClass="z-[120]" panelClassName="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl border border-[#4b636d] bg-[#263940] p-5 shadow-2xl">
-    <h2 className="mb-2 text-lg font-semibold text-white">Вигляд нотатки</h2>
+    <div className="mb-2 flex items-center justify-between gap-3">
+      <h2 className="text-lg font-semibold text-white">Вигляд нотатки</h2>
+      <button type="button" onClick={onClose} aria-label="Закрити" title="Закрити"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white">
+        <X className="h-5 w-5" />
+      </button>
+    </div>
     <p className="mb-3 text-sm text-slate-400">Колір, тип і зображення для графа.</p>
     <div className="space-y-3">
       <button type="button" className={choice(!visual)} onClick={() => setVisual(null)}>Без позначки</button>

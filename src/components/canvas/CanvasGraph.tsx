@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -15,13 +15,13 @@ import {
   type OnNodeDrag,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { FilePlus2, ListPlus, LayoutGrid, Plus } from 'lucide-react';
+import { FilePlus2, ListPlus, LayoutGrid, Plus, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Sparkles } from 'lucide-react';
 import { HoveredEdgeContext } from '../../contexts/HoveredEdgeContext';
-import { EdgeNodesContext } from '../../contexts/EdgeNodesContext';
-import { adaptiveGraphLayout } from '../../lib/adaptiveGraphLayout';
+import { EdgeNodesContext, EdgeSidesContext } from '../../contexts/EdgeNodesContext';
+import { adaptiveGraphLayout, type LayoutDirection } from '../../lib/adaptiveGraphLayout';
 import { buildGraphElements } from '../../lib/graphBuilder';
 import { isValidCardConnection } from '../../lib/tree';
-import { noteColor } from '../../lib/graphConnection';
+import { noteColor, siblingConnectionSides, type Side } from '../../lib/graphConnection';
 import type { CardItem, CardPosition, WorkspaceMember } from '../../types/card';
 import { ActionMenu } from '../ui/ActionMenu';
 import { EdgeDisconnectModal } from './EdgeDisconnectModal';
@@ -97,8 +97,8 @@ function CanvasGraphInner({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { fitView } = useReactFlow();
-  const alignRef = useRef<(id?: string) => void>(() => {});
-  const alignBranch = useCallback((id: string) => alignRef.current(id), []);
+  const [layoutRequest, setLayoutRequest] = useState<{ rootId?: string } | null>(null);
+  const alignBranch = useCallback((id: string) => setLayoutRequest({ rootId: id }), []);
   const openNewTask = useCallback((noteId: string | null) => {
     setTaskEditor({ noteId, text: '', completed: false });
   }, []);
@@ -136,6 +136,12 @@ function CanvasGraphInner({
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialEdges);
+  const nodeById = useMemo(() => new Map(nodes.map(node => [node.id, node])), [nodes]);
+  const topology = useMemo(() => edges.map(e => JSON.stringify([e.source, e.target])).sort().join('|'), [edges]);
+  const [lockedSides, setLockedSides] = useState<{ topology: string; sides: Map<string, Side> } | null>(null);
+  const edgeSides = useMemo(() => lockedSides?.topology === topology
+    ? lockedSides.sides : siblingConnectionSides(nodeById, edges), [lockedSides, topology, nodeById, edges]);
+  const isCoarsePointer = useMemo(() => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches, []);
   const highlight = useMemo(() => {
     if (!hoveredNode && !hoveredEdge) return null;
     const nodeIds = new Set<string>();
@@ -223,8 +229,9 @@ function CanvasGraphInner({
     setEdges(initialEdges);
   }, [initialNodes, initialEdges, setNodes, setEdges]);
 
-  const handleAutoLayout = useCallback((rootId?: string) => {
-    const positions = adaptiveGraphLayout(nodes, edges, rootId);
+  const handleAutoLayout = useCallback((rootId?: string, direction?: LayoutDirection) => {
+    setLockedSides(null);
+    const positions = adaptiveGraphLayout(nodes, edges, rootId, direction);
     if (!positions.size) return;
     // Keep the current canvas location when reflowing the whole forest.
     if (!rootId) {
@@ -266,7 +273,6 @@ function CanvasGraphInner({
       if (!rootId) setTimeout(() => fitView({ padding: 0.2, duration: 300 }), 80);
     }));
   }, [nodes, edges, cards, graphTaskList, onSaveTask, onApplyCardLayouts, setNodes, safely, fitView]);
-  alignRef.current = handleAutoLayout;
 
   const handleNodeClick = useCallback(
     (_event: React.MouseEvent, node: Node) => {
@@ -321,15 +327,17 @@ function CanvasGraphInner({
     <div className="mind-graph relative h-full w-full">
       <ActionMenu
         showButton={false}
+        disableTouchContextMenu
         className="h-full w-full"
         label="Дії з полотном"
         actions={[
           { label: 'Додати нотатку', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddChild(null) },
-          { label: 'Вирівняти', icon: <LayoutGrid className="h-4 w-4" />, onSelect: () => handleAutoLayout() },
+          { label: 'Вирівняти', icon: <LayoutGrid className="h-4 w-4" />, onSelect: () => setLayoutRequest({}) },
         ]}
       >
         <HoveredEdgeContext.Provider value={highlight}>
-        <EdgeNodesContext.Provider value={nodes}>
+        <EdgeNodesContext.Provider value={nodeById}>
+        <EdgeSidesContext.Provider value={edgeSides}>
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -337,15 +345,22 @@ function CanvasGraphInner({
             edgeTypes={edgeTypes}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
-            nodeClickDistance={12}
-            nodeDragThreshold={8}
-            paneClickDistance={8}
-            onNodeMouseEnter={(_event, node) => setHoveredNode(node.id)}
-            onNodeMouseLeave={() => setHoveredNode(null)}
+            nodeClickDistance={isCoarsePointer ? 8 : 12}
+            nodeDragThreshold={isCoarsePointer ? 3 : 8}
+            paneClickDistance={isCoarsePointer ? 5 : 8}
+            nodesDraggable
+            panOnDrag
+            zoomOnPinch
+            zoomOnDoubleClick={!isCoarsePointer}
+            panOnScroll={false}
+            preventScrolling
+            onNodeMouseEnter={isCoarsePointer ? undefined : (_event, node) => setHoveredNode(node.id)}
+            onNodeMouseLeave={isCoarsePointer ? undefined : () => setHoveredNode(null)}
             onNodeClick={handleNodeClick}
-            onEdgeMouseEnter={(_event, edge) => setHoveredEdge({ source: edge.source, target: edge.target, color: typeof edge.style?.stroke === 'string' ? edge.style.stroke : undefined })}
-            onEdgeMouseLeave={() => setHoveredEdge(null)}
+            onEdgeMouseEnter={isCoarsePointer ? undefined : (_event, edge) => setHoveredEdge({ source: edge.source, target: edge.target, color: typeof edge.style?.stroke === 'string' ? edge.style.stroke : undefined })}
+            onEdgeMouseLeave={isCoarsePointer ? undefined : () => setHoveredEdge(null)}
             onEdgeClick={(_event, edge) => setSelectedEdge({ source: edge.source, target: edge.target })}
+            onNodeDragStart={() => setLockedSides({ topology, sides: new Map(edgeSides) })}
             onNodeDragStop={handleNodeDragStop}
             onConnect={handleConnect}
             onConnectEnd={handleConnectEnd}
@@ -366,6 +381,7 @@ function CanvasGraphInner({
             />
             <Controls position="bottom-left" showInteractive={false} />
           </ReactFlow>
+        </EdgeSidesContext.Provider>
         </EdgeNodesContext.Provider>
         </HoveredEdgeContext.Provider>
       </ActionMenu>
@@ -499,6 +515,33 @@ function CanvasGraphInner({
         </div>
       </Modal>}
 
+      {layoutRequest && <Modal ariaLabel="Напрямок вирівнювання" onClose={() => setLayoutRequest(null)}>
+        <h2 className="text-lg font-semibold text-white">{layoutRequest.rootId ? 'Вирівняти гілку' : 'Вирівняти граф'}</h2>
+        <p className="mt-1 text-sm text-slate-300">Оберіть напрямок розташування дочірніх елементів.</p>
+        {([
+          { title: 'Горизонтально', options: [
+            { direction: 'left', label: 'Ліворуч', icon: ArrowLeft },
+            { direction: 'right', label: 'Праворуч', icon: ArrowRight },
+          ] },
+          { title: 'Вертикально', options: [
+            { direction: 'up', label: 'Угору', icon: ArrowUp },
+            { direction: 'down', label: 'Униз', icon: ArrowDown },
+          ] },
+        ] as const).map(group => <div key={group.title} className="mt-4">
+          <p className="mb-2 text-xs font-medium text-slate-400">{group.title}</p>
+          <div className="grid grid-cols-2 gap-2">
+            {group.options.map(({ direction, label, icon: Icon }) => <button key={direction} type="button"
+              className="flex items-center justify-center gap-2 rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-slate-200 hover:border-teal-400 hover:bg-teal-500/10"
+              onClick={() => { setLayoutRequest(null); handleAutoLayout(layoutRequest.rootId, direction); }}>
+              <Icon className="h-4 w-4" />{label}
+            </button>)}
+          </div>
+        </div>)}
+        <button type="button" className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-teal-600/30 px-3 py-2 text-sm text-teal-200 hover:bg-teal-600/50"
+          onClick={() => { setLayoutRequest(null); handleAutoLayout(layoutRequest.rootId); }}>
+          <Sparkles className="h-4 w-4" />Автоматично
+        </button>
+      </Modal>}
       {taskError && <p role="alert" className="absolute bottom-12 left-3 rounded-lg bg-[#263940] p-2 text-sm text-rose-300">{taskError}</p>}
       {visualCard && <NoteVisualDialog key={visualCard.id} card={visualCard}
         onSave={patch => onUpdateCard(visualCard.id, patch)} onClose={() => setVisualCardId(null)} />}
@@ -514,7 +557,7 @@ function CanvasGraphInner({
       </div>
       <button
         type="button"
-        onClick={() => handleAutoLayout()}
+        onClick={() => setLayoutRequest({})}
         title="Автоматично вирівняти граф"
         className="absolute right-3 top-3 z-10 inline-flex h-11 items-center gap-2 rounded-xl border border-[#39545a] bg-[#263940] px-3 text-sm font-semibold text-slate-300 transition-colors hover:border-indigo-500/50 hover:text-white"
       >

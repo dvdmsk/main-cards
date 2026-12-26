@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Edge, Node } from '@xyflow/react';
-import { adaptiveGraphLayout } from './adaptiveGraphLayout';
+import { adaptiveGraphLayout, type LayoutDirection } from './adaptiveGraphLayout';
 
 const node = (id: string, x = 0, y = 0): Node => ({
   id, type: 'mindCard', position: { x, y }, data: {}, measured: { width: 248, height: 156 },
@@ -62,6 +62,20 @@ describe('adaptive graph layout', () => {
     for (const id of ['task1', 'task2']) {
       const task = positions.get(id)!;
       expect(Math.hypot(task.x - anchor.x, task.y - anchor.y)).toBeLessThan(900);
+    }
+    expectNoOverlap(nodes, positions);
+  });
+  it.each(['left', 'right', 'up', 'down'] as LayoutDirection[])('lays out a branch toward %s', direction => {
+    const nodes = [node('root', 400, 200), node('child'), node('grandchild'), node('sibling')];
+    const edges = [edge('root', 'child'), edge('child', 'grandchild'), edge('root', 'sibling')];
+    const positions = adaptiveGraphLayout(nodes, edges, 'root', direction);
+    expect(positions.get('root')).toEqual(nodes[0].position);
+    for (const e of edges) {
+      const a = positions.get(e.source)!, b = positions.get(e.target)!;
+      if (direction === 'left') expect(b.x + 248 + 72).toBeLessThanOrEqual(a.x);
+      if (direction === 'right') expect(b.x).toBeGreaterThanOrEqual(a.x + 248 + 72);
+      if (direction === 'up') expect(b.y + 156 + 72).toBeLessThanOrEqual(a.y);
+      if (direction === 'down') expect(b.y).toBeGreaterThanOrEqual(a.y + 156 + 72);
     }
     expectNoOverlap(nodes, positions);
   });

@@ -21,6 +21,7 @@ interface ActionMenuProps {
   buttonClassName?: string;
   triggerIcon?: ReactNode;
   onSurfaceClick?: () => void;
+  disableTouchContextMenu?: boolean;
 }
 
 export function ActionMenu({
@@ -33,6 +34,7 @@ export function ActionMenu({
   buttonClassName,
   triggerIcon,
   onSurfaceClick,
+  disableTouchContextMenu = false,
 }: ActionMenuProps) {
   const [position, setPosition] = useState<{ x: number; y: number; above?: number; noteColor?: string } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -86,6 +88,7 @@ export function ActionMenu({
       onContextMenu={(event) => {
         event.preventDefault();
         event.stopPropagation();
+        if (disableTouchContextMenu && window.matchMedia('(pointer: coarse)').matches) return;
         open(event.clientX, event.clientY, undefined, event.currentTarget);
       }}
     >

@@ -21,11 +21,13 @@ export function useReminderNotifications({
     const receive = (event: MessageEvent) => {
       if (event.data?.type === 'mindcards-reminder') playReminderSound();
     };
-    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('click', unlock, { once: true });
+    window.addEventListener('touchend', unlock, { once: true });
     window.addEventListener('keydown', unlock, { once: true });
     navigator.serviceWorker?.addEventListener('message', receive);
     return () => {
-      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('click', unlock);
+      window.removeEventListener('touchend', unlock);
       window.removeEventListener('keydown', unlock);
       navigator.serviceWorker?.removeEventListener('message', receive);
     };

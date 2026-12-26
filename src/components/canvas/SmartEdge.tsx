@@ -1,6 +1,6 @@
 import { memo, useContext, useEffect, useRef, useState } from 'react';
 import { BaseEdge, type Edge, type EdgeProps } from '@xyflow/react';
-import { EdgeNodesContext } from '../../contexts/EdgeNodesContext';
+import { EdgeNodesContext, EdgeSidesContext } from '../../contexts/EdgeNodesContext';
 import { HoveredEdgeContext } from '../../contexts/HoveredEdgeContext';
 import { connectionCurve, curvePath, type ConnectionCurve, type Point } from '../../lib/graphConnection';
 
@@ -18,44 +18,54 @@ function interpolate(a: ConnectionCurve, b: ConnectionCurve, t: number): Connect
 }
 
 function useAnimatedCurve(curve: ConnectionCurve): ConnectionCurve {
-  const [rendered, setRendered] = useState(curve);
+  const [animCurve, setAnimCurve] = useState<ConnectionCurve | null>(null);
   const current = useRef(curve);
   const lastSide = useRef(curve.sides);
   const frame = useRef<number | null>(null);
   const target = useRef(curve);
   target.current = curve;
+
   useEffect(() => {
     const next = target.current;
     const changedSide = lastSide.current !== next.sides;
     lastSide.current = next.sides;
-    if (changedSide && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const skipAnim =
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      window.matchMedia('(pointer: coarse)').matches;
+    if (changedSide && !skipAnim) {
       if (frame.current !== null) cancelAnimationFrame(frame.current);
       const from = current.current;
       const start = performance.now();
       const tick = (now: number) => {
         const t = Math.min(1, (now - start) / 190);
         const eased = 1 - Math.pow(1 - t, 3);
-        current.current = interpolate(from, target.current, eased);
-        setRendered(current.current);
-        if (t < 1) frame.current = requestAnimationFrame(tick);
-        else frame.current = null;
+        const step = interpolate(from, target.current, eased);
+        current.current = step;
+        if (t < 1) {
+          setAnimCurve(step);
+          frame.current = requestAnimationFrame(tick);
+        } else {
+          frame.current = null;
+          setAnimCurve(null);
+        }
       };
       frame.current = requestAnimationFrame(tick);
     } else if (frame.current === null) {
       current.current = next;
-      setRendered(next);
     }
   }, [curve.sides, curve.start.x, curve.start.y, curve.end.x, curve.end.y, curve.c1.x, curve.c1.y, curve.c2.x, curve.c2.y]);
+
   useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); }, []);
-  return rendered;
+  return animCurve ?? curve;
 }
 
 export const SmartEdge = memo(function SmartEdge({ id, source, target, sourceX, sourceY, targetX, targetY, style, markerEnd }: EdgeProps<SmartEdgeType>) {
   const nodes = useContext(EdgeNodesContext);
+  const sides = useContext(EdgeSidesContext);
   const hovered = useContext(HoveredEdgeContext);
-  const a = nodes.find(node => node.id === source);
-  const b = nodes.find(node => node.id === target);
-  const curve = a && b ? connectionCurve(a, b) : {
+  const a = nodes.get(source);
+  const b = nodes.get(target);
+  const curve = a && b ? connectionCurve(a, b, sides.get(source)) : {
     start: { x: sourceX, y: sourceY }, end: { x: targetX, y: targetY },
     c1: { x: sourceX, y: sourceY + 50 }, c2: { x: targetX, y: targetY - 50 }, sides: 'fallback',
   };

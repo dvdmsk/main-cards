@@ -33,7 +33,7 @@ export default defineConfig({
       },
       workbox: {
         importScripts: ['/push-handler.js'],
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}'],
         skipWaiting: false,
         clientsClaim: true,
         cleanupOutdatedCaches: true,

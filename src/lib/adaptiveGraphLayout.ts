@@ -1,12 +1,13 @@
 import type { Edge, Node } from '@xyflow/react';
 import type { CardPosition } from '../types/card';
 
-type Direction = 'down' | 'right';
+export type LayoutDirection = 'down' | 'up' | 'right' | 'left';
+type Direction = LayoutDirection;
 interface Rect { x: number; y: number; w: number; h: number }
 interface TreeLayout { positions: Map<string, CardPosition>; bounds: Rect }
-const SIBLING_GAP = 40;
-const LEVEL_GAP = 72;
-const TREE_GAP = 80;
+const SIBLING_GAP = 64;
+const LEVEL_GAP = 96;
+const TREE_GAP = 104;
 
 function size(node: Node) {
   return {
@@ -25,7 +26,7 @@ function move(tree: TreeLayout, dx: number, dy: number): TreeLayout {
 }
 
 /** Tidy, variable-size trees. Every parent precedes its children on the same axis. */
-export function adaptiveGraphLayout(nodes: Node[], edges: Edge[], rootId?: string): Map<string, CardPosition> {
+export function adaptiveGraphLayout(nodes: Node[], edges: Edge[], rootId?: string, direction?: LayoutDirection): Map<string, CardPosition> {
   const byId = new Map(nodes.map(node => [node.id, node]));
   const children = new Map<string, string[]>();
   const parent = new Map<string, string>();
@@ -42,12 +43,12 @@ export function adaptiveGraphLayout(nodes: Node[], edges: Edge[], rootId?: strin
     contour: { min: number; max: number }[];
   }
   function tree(root: string, direction: Direction): TreeLayout {
-    const down = direction === 'down';
+    const vertical = direction === 'down' || direction === 'up';
     const seen = new Set<string>();
     function shape(id: string): Shape {
       seen.add(id);
       const { w, h } = size(byId.get(id)!);
-      const half = (down ? w : h) / 2;
+      const half = (vertical ? w : h) / 2;
       const placed: Shape['points'] = new Map();
       const contour: Shape['contour'] = [];
       const childCenters: number[] = [];
@@ -79,7 +80,7 @@ export function adaptiveGraphLayout(nodes: Node[], edges: Edge[], rootId?: strin
     const levelSizes: number[] = [];
     for (const [id, point] of layout.points) {
       const { w, h } = size(byId.get(id)!);
-      levelSizes[point.depth] = Math.max(levelSizes[point.depth] ?? 0, down ? h : w);
+      levelSizes[point.depth] = Math.max(levelSizes[point.depth] ?? 0, vertical ? h : w);
     }
     const levels = [0];
     for (let i = 1; i < levelSizes.length; i++) levels.push(levels[i - 1] + levelSizes[i - 1] + LEVEL_GAP);
@@ -87,8 +88,10 @@ export function adaptiveGraphLayout(nodes: Node[], edges: Edge[], rootId?: strin
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const [id, point] of layout.points) {
       const { w, h } = size(byId.get(id)!);
-      const p = down ? { x: point.cross - w / 2, y: levels[point.depth] }
-        : { x: levels[point.depth], y: point.cross - h / 2 };
+      const main = levels[point.depth];
+      const p = vertical
+        ? { x: point.cross - w / 2, y: direction === 'down' ? main : -main - h }
+        : { x: direction === 'right' ? main : -main - w, y: point.cross - h / 2 };
       raw.set(id, p);
       minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
       maxX = Math.max(maxX, p.x + w); maxY = Math.max(maxY, p.y + h);
@@ -102,8 +105,8 @@ export function adaptiveGraphLayout(nodes: Node[], edges: Edge[], rootId?: strin
   if (rootId && byId.has(rootId)) {
     const root = byId.get(rootId)!;
     let best: TreeLayout | undefined, bestCost = Infinity;
-    for (const direction of ['down', 'right'] as const) {
-      const candidate = tree(rootId, direction);
+    for (const axis of direction ? [direction] : ['down', 'right'] as const) {
+      const candidate = tree(rootId, axis);
       const anchor = candidate.positions.get(rootId)!;
       const placed = move(candidate, root.position.x - anchor.x, root.position.y - anchor.y);
       let collisions = 0;
@@ -115,7 +118,7 @@ export function adaptiveGraphLayout(nodes: Node[], edges: Edge[], rootId?: strin
         }
       }
       // Keep the vertical hierarchy unless the horizontal one avoids collisions.
-      const cost = collisions * 1e12 + (direction === 'down' ? 0 : 1);
+      const cost = collisions * 1e12 + (axis === 'down' ? 0 : 1);
       if (cost < bestCost) { best = placed; bestCost = cost; }
     }
     return best!.positions;
@@ -131,8 +134,8 @@ export function adaptiveGraphLayout(nodes: Node[], edges: Edge[], rootId?: strin
   }
   if (!rootIds.length) return new Map();
   let best: TreeLayout | undefined, bestCost = Infinity;
-  for (const direction of ['down', 'right'] as const) {
-    const trees = rootIds.map(id => tree(id, direction));
+  for (const axis of direction ? [direction] : ['down', 'right'] as const) {
+    const trees = rootIds.map(id => tree(id, axis));
     const area = trees.reduce((sum, t) => sum + (t.bounds.w + TREE_GAP) * (t.bounds.h + TREE_GAP), 0);
     const maxWidth = Math.max(...trees.map(t => t.bounds.w));
     for (const factor of [1, 1.4, 1.8, 2.4]) {
@@ -148,7 +151,7 @@ export function adaptiveGraphLayout(nodes: Node[], edges: Edge[], rootId?: strin
         rowHeight = Math.max(rowHeight, t.bounds.h);
       }
       const height = y + rowHeight;
-      const cost = usedWidth * height + .18 * (usedWidth - 1.4 * height) ** 2 + (direction === 'right' ? 10000 : 0);
+      const cost = usedWidth * height + .18 * (usedWidth - 1.4 * height) ** 2 + (axis !== 'down' ? 10000 : 0);
       if (cost < bestCost) {
         bestCost = cost;
         best = { positions, bounds: { x: 0, y: 0, w: usedWidth, h: height } };

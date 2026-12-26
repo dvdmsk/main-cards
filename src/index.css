@@ -566,12 +566,42 @@ button.bg-indigo-600:disabled {
   from { transform: translate3d(3%, 0, 0) scale(1); opacity: .65; }
   to { transform: translate3d(-4%, -3%, 0) scale(1.05); opacity: 1; }
 }
+.mind-graph,
+.mind-graph .react-flow,
+.mind-graph .react-flow__pane,
+.mind-graph .react-flow__renderer {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.mind-graph .react-flow__node,
+.mind-graph .react-flow__viewport,
+.mind-graph .react-flow__nodes {
+  touch-action: none;
+}
+.mind-graph {
+  -webkit-tap-highlight-color: transparent;
+}
 .mind-graph .react-flow {
   background: transparent;
 }
-@media (max-width: 640px) {
-  .app-aurora::before { opacity: .72; }
+.mind-graph .react-flow__viewport {
+  will-change: transform;
+}
+@media (max-width: 768px) {
+  .app-aurora::before,
+  .app-aurora::after {
+    animation: none;
+    will-change: auto;
+  }
+  .app-aurora::before { opacity: .65; }
   .app-aurora::after { display: none; }
+  .graph-note-surface { box-shadow: none; }
+  .graph-note-surface.graph-note-active {
+    box-shadow: 0 0 0 1px var(--note-color);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .app-aurora::before,

@@ -50,7 +50,11 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
     onFocusCapture={event => { if (event.target.matches(":focus-visible")) setHovered(true); }}
     onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHovered(false); }}
     onKeyDown={event => { if (event.key === 'Escape') { setPinned(false); setHovered(false); } }}
-    onContextMenu={event => { event.preventDefault(); event.stopPropagation(); setPinned(true); }}
+    onContextMenu={event => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!window.matchMedia('(pointer: coarse)').matches) setPinned(true);
+    }}
     className="relative w-[248px]"
     style={{ '--note-color' : color } as React.CSSProperties}>
     <div className={'graph-note-surface relative min-h-[156px] rounded-xl border text-left ' +

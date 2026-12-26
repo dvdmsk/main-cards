@@ -23,11 +23,31 @@ export function matchesDay(plannedDate: string | null | undefined, filter: DayFi
 
 export function taskImportItems(text: string, html = ''): string[] {
   const items = parseTaskList(text, html);
-  return items.length ? items : text.trim() ? [plainTaskText(text.trim())] : [];
+  if (items.length) return items;
+  return text.split(/[\r\n\u2028\u2029]+/).map(line => plainTaskText(line.trim())).filter(Boolean);
 }
 
 export function taskClipboardText(text: string, html = ''): string {
-  if (parseTaskList(text).length > 1) return text;
   const items = parseTaskList(text, html);
-  return items.length > 1 ? items.map(item => '- ' + item).join('\n') : text || items[0] || '';
+  if (items.length > 1) return items.map(item => '- ' + item).join('\n');
+  return text || items[0] || '';
+}
+
+/** Read the original clipboard markup so list boundaries survive rich-text copies. */
+export async function readTaskClipboard(): Promise<string> {
+  if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+  if (navigator.clipboard.read) {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const html = item.types.includes('text/html') ? await (await item.getType('text/html')).text() : '';
+        const text = item.types.includes('text/plain') ? await (await item.getType('text/plain')).text() : '';
+        const content = taskClipboardText(text, html);
+        if (content.trim()) return content;
+      }
+      return '';
+    } catch {
+      // Some browsers only permit readText().
+    }
+  }
+  return navigator.clipboard.readText();
 }

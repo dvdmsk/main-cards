@@ -11,7 +11,7 @@ import { useWorkspaceSession } from '../../hooks/useWorkspaceSession';
 import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../../hooks/useWorkspaces';
 import { registerPush, sendNudge, sendTaskNudge, unlockReminderSound } from '../../lib/reminders';
 import { computeBranchStats } from '../../lib/tree';
-import { readClipboardPayload } from '../../lib/clipboard';
+import { readTaskClipboard } from '../../lib/taskPlanning';
 import type { TaskStats } from '../../types/card';
 import type { WorkspaceMember } from '../../types/card';
 import { AssetLoadBoundary } from './AssetLoadBoundary';
@@ -211,9 +211,9 @@ export function MindCardsShell({
         onSearchChange={session.setSearchQuery}
         onToggleSidebar={session.toggleSidebar}
         onOpenPaste={() => {
-          if (view !== 'tasks' || session.selectedCardId) { void clipboard.handleOpenPaste(); return; }
+          if (view !== 'tasks') { void clipboard.handleOpenPaste(); return; }
           // Start the clipboard read directly in the user gesture.
-          void readClipboardPayload().then(payload => setTaskPaste(payload?.contentMarkdown ?? ''))
+          void readTaskClipboard().then(content => setTaskPaste(content))
             .catch(() => setTaskPaste(''));
         }}
         onHome={() => {

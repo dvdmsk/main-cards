@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { UnifiedTasksView } from '../list-view/UnifiedTasksView';
@@ -17,12 +17,12 @@ const tasks: StandaloneTask[] = [
   { id: 's1', workspaceId: 'w', text: 'На сьогодні', isCompleted: false, plannedDate: localDateKey() },
   { id: 's2', workspaceId: 'w', text: 'Без дати', isCompleted: false, noteId: 'n1' },
 ];
-function setup() {
+function setup(extraTasks: StandaloneTask[] = []) {
   const addMany = vi.fn().mockResolvedValue(undefined);
   const stats = vi.fn();
   function View() {
     const [paste, setPaste] = useState<string | null>(null);
-    return <UnifiedTasksView cards={[note]} tasks={tasks} members={[]} userId="u" error=""
+    return <UnifiedTasksView cards={[note]} tasks={[...tasks, ...extraTasks]} members={[]} userId="u" error=""
       onAdd={vi.fn()} onAddMany={addMany} onSave={vi.fn()} onDelete={vi.fn()} onUpdateCard={vi.fn()}
       onOpenCard={vi.fn()} onPing={vi.fn()} onPingStandalone={vi.fn()} onError={vi.fn()}
       pasteText={paste} onPasteTasks={setPaste} onClosePaste={() => setPaste(null)} onScopeStats={stats} />;
@@ -39,12 +39,25 @@ describe('task views', () => {
     await user.click(screen.getByRole('button', { name: 'Вигляд і фільтри задач' }));
     await user.click(screen.getByRole('menuitem', { name: 'Завтра' }));
     expect(screen.getByText('Задача нотатки')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Вигляд і фільтри задач' }));
-    await user.click(screen.getByRole('menuitem', { name: 'За нотатками' }));
+    await user.click(screen.getByRole('button', { name: 'За нотатками' }));
     expect(screen.getByText('Задача нотатки')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Робота.*виконано/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('combobox', { name: 'Нотатка' })).not.toBeInTheDocument();
     await waitFor(() => expect(stats).toHaveBeenLastCalledWith({ total: 2, completed: 0, remaining: 2, percent: 0 }));
+  });
+  it('opens note tasks and shows history independently of the selected note and day', async () => {
+    const user = userEvent.setup();
+    setup([{ id: 'done', workspaceId: 'w', text: 'Виконана задача', isCompleted: true, completedAt: '2026-01-01T12:00:00Z' }]);
+    await user.click(screen.getByRole('button', { name: 'За нотатками' }));
+    await user.click(screen.getByRole('group', { name: 'Задача: Задача нотатки' }));
+    expect(screen.getByRole('dialog', { name: 'Деталі задачі' })).toBeInTheDocument();
+    await user.click(within(screen.getByRole('dialog', { name: 'Деталі задачі' })).getByRole('button', { name: 'Закрити' }));
+    await user.click(screen.getByRole('button', { name: 'Історія виконання' }));
+    expect(screen.getByText('Виконана задача')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Нотатки')).not.toBeInTheDocument();
+    expect(screen.queryByText('Задача нотатки')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'До активних задач' }));
+    expect(screen.getByText('Задача нотатки')).toBeInTheDocument();
   });
   it('imports a pasted numbered list as standalone tasks', async () => {
     const user = userEvent.setup();

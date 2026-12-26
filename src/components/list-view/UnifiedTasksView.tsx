@@ -71,7 +71,8 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
     url.searchParams.delete('workspace');
     window.history.replaceState(null, '', url);
   }, [tasks]);
-  const selectedNote = cards.find(card => card.id === noteId) ?? cards[0];
+  const selectedNote = cards.find(card => card.id === noteId)
+    ?? cards.find(card => card.todos.length > 0 || tasks.some(task => task.noteId === card.id)) ?? cards[0];
   const allRows = useMemo(() => [
     ...tasks.map(task => ({ ...task, card: null as CardItem | null, linkedNoteId: task.noteId ?? null })),
     ...cards.flatMap(card => card.todos.map(todo => ({ ...todo, workspaceId: card.workspaceId, card, linkedNoteId: card.id }))),
@@ -88,7 +89,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
     return counts;
   }, [allRows]);
   const scopedRows = allRows.filter(row =>
-    (mode === 'day' ? matchesDay(row.plannedDate, day) : Boolean(selectedNote && row.linkedNoteId === selectedNote.id))
+    (history || (mode === 'day' ? matchesDay(row.plannedDate, day) : Boolean(selectedNote && row.linkedNoteId === selectedNote.id)))
     && (filter === 'all' || (userId && row.assigneeId === userId)));
   const completed = scopedRows.filter(row => row.isCompleted).length;
   const total = scopedRows.length;
@@ -110,9 +111,11 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
   }, [pasteText, editing, cardDetail, planning, assigning, reminder, deleting, onPasteTasks]);
-  const rows = sortByCreated(scopedRows
+  const matchingRows = scopedRows
     .filter(row => history ? taskHistory(row).some(event => event.status === 'completed') : !row.isCompleted)
-    .sort((a, b) => history ? (b.completedAt ?? '').localeCompare(a.completedAt ?? '') : 0), sort, row => row.createdAt);
+  const rows = history
+    ? matchingRows.sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
+    : sortByCreated(matchingRows, sort, row => row.createdAt);
   const quickDate = mode === 'notes' ? null : day === 'today' ? localDateKey()
     : day === 'tomorrow' ? relativeDateKey(1) : day === 'scheduled' ? scheduledDate : null;
 
@@ -187,12 +190,14 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
       <div className="mx-auto max-w-3xl space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-semibold text-white">{history ? 'Історія виконання' : 'Задачі'}</h1>
+          <div className="flex items-center gap-1">
+          <button type="button" aria-label={history ? 'До активних задач' : 'Історія виконання'}
+            title={history ? 'До активних задач' : 'Історія виконання'} onClick={() => setHistory(value => !value)}
+            className={`flex h-9 w-9 items-center justify-center rounded-lg ${history ? 'bg-teal-700 text-white' : 'text-slate-300 hover:bg-[#39545a]'}`}>
+            {history ? <ArrowLeft className="h-5 w-5" /> : <History className="h-5 w-5" />}
+          </button>
           <ActionMenu label="Вигляд і фільтри задач" actions={[
-            ...([['day', 'На день'], ['notes', 'За нотатками']] as const).map(([value, label]) => ({
-              label: (mode === value ? '✓ ' : '') + label, icon: value === 'day' ? <CalendarDays className="h-4 w-4" /> : <FileText className="h-4 w-4" />,
-              onSelect: () => { setMode(value); setHistory(false); },
-            })),
-            ...(mode === 'day' ? ([['today', 'Сьогодні'], ['tomorrow', 'Завтра'], ['scheduled', 'Інші дні'], ['undated', 'Без дати']] as const).map(([value, label]) => ({
+            ...(!history && mode === 'day' ? ([['today', 'Сьогодні'], ['tomorrow', 'Завтра'], ['scheduled', 'Інші дні'], ['undated', 'Без дати']] as const).map(([value, label]) => ({
               label: (day === value ? '✓ ' : '') + label, icon: <CalendarDays className="h-4 w-4" />,
               onSelect: () => { setDay(value); setHistory(false); },
             })) : []),
@@ -203,13 +208,18 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
             ...([['newest', 'Спочатку нові'], ['oldest', 'Спочатку старі'], ['list', 'Порядок у списку']] as const).map(([value, label]) => ({
               label: (sort === value ? '✓ ' : '') + label, icon: <ArrowDownUp className="h-4 w-4" />, onSelect: () => setSort(value),
             })),
-            { label: history ? 'До активних задач' : 'Історія виконання', icon: history ? <ArrowLeft className="h-4 w-4" /> : <History className="h-4 w-4" />, onSelect: () => setHistory(value => !value) },
           ]}>{null}</ActionMenu>
+          </div>
         </div>
-        {mode === 'day' ? <p className="text-sm text-slate-300">
+        {!history && <div className="flex gap-2" aria-label="Режим задач">
+          {([['day', 'На день'], ['notes', 'За нотатками']] as const).map(([value, label]) =>
+            <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
+              className={`rounded-lg px-3 py-2 text-sm ${mode === value ? 'bg-teal-700 text-white' : 'bg-[#263940] text-slate-300'}`}>{label}</button>)}
+        </div>}
+        {history ? <p className="text-sm text-slate-300">Виконані задачі з усіх нотаток і днів</p> : mode === 'day' ? <p className="text-sm text-slate-300">
           {{ today: 'Сьогодні', tomorrow: 'Завтра', scheduled: 'Інші дні', undated: 'Без дати' }[day]}
           {filter === 'mine' && ' · Мої задачі'}
-        </p> : <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Нотатки">
+        </p> : <div className="grid max-h-60 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2" aria-label="Нотатки">
           {cards.map(card => {
             const { done, count } = noteCounts.get(card.id) ?? { done: 0, count: 0 };
             return <button key={card.id} type="button" aria-pressed={selectedNote?.id === card.id}
@@ -223,6 +233,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
           })}
           {!cards.length && <p className="text-sm text-slate-400">Нотаток поки немає.</p>}
         </div>}
+        {!history && mode === 'notes' && selectedNote && <h2 className="text-base font-medium text-slate-100">Задачі · {selectedNote.title}</h2>}
         {!history && <form className="flex gap-2" onSubmit={event => {
           event.preventDefault();
           if (text.trim()) void run(async () => { await addToScope(text); setText(''); });
@@ -245,6 +256,13 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
         {!rows.length && <p className="text-sm text-slate-400">{history ? 'Історія цього списку поки порожня.' : 'У цьому списку поки немає активних задач.'}</p>}
         <div className="space-y-2">
           {rows.map(row => <div key={(row.card?.id ?? 'standalone') + ':' + row.id}
+            tabIndex={0} role="group" aria-label={'Задача: ' + row.text}
+            onKeyDown={event => {
+              if (event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return;
+              event.preventDefault();
+              if (row.card) setCardDetail({ id: row.id, cardId: row.card.id });
+              else setEditing(tasks.find(task => task.id === row.id) ?? null);
+            }}
             onClick={event => {
               if (!isTaskRowClick(event)) return;
               if (row.card) setCardDetail({ id: row.id, cardId: row.card.id });

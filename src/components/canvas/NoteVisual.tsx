@@ -26,6 +26,21 @@ export function NoteVisualMark({ card }: { card: CardItem }) {
   return image ? <img src={image.dataUrl} alt="" className="h-7 w-7 shrink-0 rounded-md object-cover" /> : null;
 }
 
+export function NoteVisualBanner({ card }: { card: CardItem }) {
+  const visual = card.graphVisual;
+  if (!visual) return null;
+  if (visual.kind === 'image') {
+    const image = card.images.find(item => item.id === visual.value);
+    return image ? <img src={image.dataUrl} alt="" className="block h-28 w-full rounded-t-xl object-cover" /> : null;
+  }
+  const entry = visual.kind === 'type' ? types[visual.value] : null;
+  if (visual.kind === 'type' && !entry) return null;
+  const Icon = entry?.icon;
+  return <div className="flex h-24 items-center justify-center rounded-t-xl border-b border-[#39545a] bg-gradient-to-br from-teal-700/45 via-[#24444a] to-indigo-700/25">
+    {Icon ? <Icon aria-label={entry?.label} className="h-10 w-10 text-teal-200" /> : <span className="text-4xl">{visual.value}</span>}
+  </div>;
+}
+
 export function NoteVisualDialog({ card, onSave, onClose }: {
   card: CardItem; onSave: (patch: Partial<CardItem>) => void | Promise<void>; onClose: () => void;
 }) {

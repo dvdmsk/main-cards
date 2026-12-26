@@ -86,6 +86,8 @@ function CanvasGraphInner({
       return { ...Object.fromEntries(cards.map(card => [card.id, wasShowingAll])), ...previous };
     }));
   const [visualCardId, setVisualCardId] = useState<string | null>(null);
+  const [linkSource, setLinkSource] = useState<string | null>(null);
+  const [linkTarget, setLinkTarget] = useState('');
   const visualCard = cards.find(card => card.id === visualCardId);
   const [taskEditor, setTaskEditor] = useState<{ task?: GraphTask; noteId: string | null; text: string; completed: boolean } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -117,6 +119,7 @@ function CanvasGraphInner({
   const { nodes: initialNodes, edges: initialEdges } = useMemo(() => {
     const notes = buildGraphElements(cards, selectedCardId, {
       onAddChild, onSelectCard, onDeleteCard, onAddTask: openNewTask, onVisual: setVisualCardId,
+      onLinkNote: id => { setLinkTarget(''); setLinkSource(id); },
       onToggleTasks: toggleNoteTasks, visibleTaskNotes, taskCounts,
     });
     const taskElements = taskGraphElements(visibleTasks, notes.nodes);
@@ -330,6 +333,21 @@ function CanvasGraphInner({
       {taskError && <p role="alert" className="absolute bottom-12 left-3 rounded-lg bg-[#263940] p-2 text-sm text-rose-300">{taskError}</p>}
       {visualCard && <NoteVisualDialog key={visualCard.id} card={visualCard}
         onSave={patch => onUpdateCard(visualCard.id, patch)} onClose={() => setVisualCardId(null)} />}
+      {linkSource && <Modal ariaLabel="Зв’язати нотатки" onClose={() => setLinkSource(null)} zIndexClass="z-[120]">
+        <h2 className="mb-3 text-lg font-semibold text-white">Зв’язати з нотаткою</h2>
+        <OptionPicker label="Дочірня нотатка" className="w-full" value={linkTarget} onChange={setLinkTarget}
+          options={[{ value: '', label: 'Обери нотатку' }, ...cards.filter(card =>
+            card.parentId !== linkSource && isValidCardConnection(cards, linkSource, card.id))
+            .map(card => ({ value: card.id, label: card.title }))]} />
+        <div className="mt-4 flex justify-end gap-3">
+          <button type="button" onClick={() => setLinkSource(null)} className="text-sm text-slate-300">Скасувати</button>
+          <button type="button" disabled={!linkTarget} onClick={() => {
+            if (!linkTarget || !isValidCardConnection(cards, linkSource, linkTarget)) return;
+            onConnectCards(linkSource, linkTarget);
+            setLinkSource(null);
+          }} className="rounded-lg bg-teal-700 px-3 py-2 text-sm text-white disabled:opacity-50">Зв’язати</button>
+        </div>
+      </Modal>}
       <div className="absolute left-3 top-3 z-10 flex items-center gap-1 rounded-xl border border-[#39545a] bg-[#263940] p-1">
         <button type="button" aria-label="Додати задачу" title="Додати задачу" onClick={() => openNewTask(null)}
           className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-teal-300 hover:bg-[#39545a]">

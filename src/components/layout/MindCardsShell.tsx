@@ -351,6 +351,7 @@ export function MindCardsShell({
         {session.sidebarOpen && isDesktop && (
           <div className="hidden h-full md:flex">
             <SidebarTree
+              onOpenWorkspaceSettings={() => setWorkspaceSettingsOpen(true)}
               workspaces={workspaces}
               currentUserId={user?.uid ?? null}
               onLeaveWorkspace={setLeaveWorkspaceId}

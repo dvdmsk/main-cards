@@ -6,7 +6,7 @@ import { CardTreeNode } from './CardTreeNode';
 import { WorkspaceListSection } from './WorkspaceListSection';
 
 interface SidebarTreeProps {
-  onOpenWorkspaceSettings?: () => void;
+  onOpenWorkspaceSettings: () => void;
   workspaces: Workspace[];
   currentUserId: string | null;
   onLeaveWorkspace: (id: string) => void;

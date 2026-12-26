@@ -139,7 +139,7 @@ export function MindCardsShell({
 
   const currentWorkspaceId = resolvedWorkspace?.id ?? DEFAULT_WORKSPACE_ID;
   const currentWorkspaceName = resolvedWorkspace?.name ?? 'Основний розділ';
-  const standalone = useStandaloneTasks(resolvedWorkspace?.id, user?.uid ?? null, view === 'tasks' || analyticsOpen);
+  const standalone = useStandaloneTasks(resolvedWorkspace?.id, user?.uid ?? null, view === 'tasks' || view === 'graph' || analyticsOpen);
   const currentWorkspaceMembers = useMemo(
     () => (resolvedWorkspace ? Object.values(resolvedWorkspace.members) : []),
     [resolvedWorkspace],
@@ -392,6 +392,12 @@ export function MindCardsShell({
             <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-slate-400">Завантаження полотна...</div>}>
             <CanvasGraph
               cards={workspaceCards}
+              tasks={standalone.tasks}
+              taskError={standalone.error}
+              onSaveTask={standalone.save}
+              onUpdateCard={updateCard}
+              onAddTask={standalone.add}
+              onError={showToast}
               selectedCardId={null}
               onSelectCard={session.setSelectedCardId}
               onAddChild={clipboard.handleCreateChild}

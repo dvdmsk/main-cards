@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
-import { CheckCircle2, Image as ImageIcon, Link2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, Image as ImageIcon, Link2, ListTodo, Pencil, Plus, Trash2 } from 'lucide-react';
 import { formatShortTimestamp, stripMarkdownPreview } from '../../lib/clipboard';
 import { computeCardStats } from '../../lib/tree';
 import type { CardItem } from '../../types/card';
@@ -12,6 +12,7 @@ export interface MindCardNodeData extends Record<string, unknown> {
   isSelected: boolean;
   childCount: number;
   onAddChild: (parentId: string) => void;
+  onAddTask?: (parentId: string) => void;
   onSelectCard: (id: string) => void;
   onDeleteCard: (id: string) => void;
 }
@@ -21,7 +22,7 @@ export type MindCardNode = Node<MindCardNodeData, 'mindCard'>;
 export const MindCardNodeComponent = memo(function MindCardNodeComponent({
   data,
 }: NodeProps<MindCardNode>) {
-  const { card, isSelected, childCount, onAddChild, onSelectCard, onDeleteCard } = data;
+  const { card, isSelected, childCount, onAddChild, onAddTask, onSelectCard, onDeleteCard } = data;
   const stats = useMemo(() => computeCardStats(card), [card]);
   const preview = useMemo(
     () => stripMarkdownPreview(card.contentMarkdown, 84),
@@ -36,6 +37,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
       actions={[
         { label: 'Редагувати', icon: <Pencil className="h-4 w-4" />, onSelect: () => onSelectCard(card.id) },
         { label: 'Додати дочірню', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddChild(card.id) },
+        ...(onAddTask ? [{ label: 'Додати задачу', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddTask(card.id) }] : []),
         { label: 'Видалити', icon: <Trash2 className="h-4 w-4" />, onSelect: () => onDeleteCard(card.id), danger: true },
       ]}
     >
@@ -104,6 +106,11 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
         />
 
         <div className="absolute -right-3.5 top-1/2 flex -translate-y-1/2 flex-col items-center gap-1.5">
+          {onAddTask && <button type="button" onClick={event => { event.stopPropagation(); onAddTask(card.id); }}
+            title="Додати задачу" aria-label="Додати задачу до нотатки"
+            className="nodrag nopan flex h-7 w-7 items-center justify-center rounded-full border border-[#4b636d] bg-[#203b3d] text-teal-300 shadow-md hover:bg-teal-700 hover:text-white">
+            <ListTodo className="h-3.5 w-3.5" />
+          </button>}
           <button
             type="button"
             onClick={(e) => {

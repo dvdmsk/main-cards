@@ -9,25 +9,35 @@ import {
   useNodesState,
   useReactFlow,
   type Connection,
+  type Node,
+  type Edge,
   type OnConnectEnd,
   type OnNodeDrag,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { LayoutGrid, Plus } from 'lucide-react';
+import { LayoutGrid, Plus, ListTodo, CheckSquare } from 'lucide-react';
 import { EdgeNodesContext } from '../../contexts/EdgeNodesContext';
 import { buildGraphElements } from '../../lib/graphBuilder';
 import { isValidCardConnection } from '../../lib/tree';
 import type { CardItem, CardPosition } from '../../types/card';
 import { ActionMenu } from '../ui/ActionMenu';
 import { EdgeDisconnectModal } from './EdgeDisconnectModal';
-import { MindCardNodeComponent, type MindCardNode } from './MindCardNode';
-import { SmartEdge, type SmartEdgeType } from './SmartEdge';
+import { MindCardNodeComponent } from './MindCardNode';
+import { SmartEdge } from './SmartEdge';
+import { GraphTaskNode } from './GraphTaskNode';
+import { graphTasks, taskGraphElements, type GraphTask } from '../../lib/graphTasks';
+import type { StandaloneTask } from '../../hooks/useStandaloneTasks';
+import { createId } from '../../lib/tree';
+import { setTaskCompletion } from '../../lib/taskHistory';
+import { Modal } from '../ui/Modal';
+import { OptionPicker } from '../ui/OptionPicker';
 
 const FIT_VIEW_OPTIONS = { padding: 0.22 };
 const PRO_OPTIONS = { hideAttribution: true };
 
 const nodeTypes = {
   mindCard: MindCardNodeComponent,
+  graphTask: GraphTaskNode,
 };
 
 const edgeTypes = {
@@ -36,6 +46,12 @@ const edgeTypes = {
 
 interface CanvasGraphInnerProps {
   cards: CardItem[];
+  tasks: StandaloneTask[];
+  taskError: string;
+  onSaveTask: (task: StandaloneTask) => Promise<void>;
+  onUpdateCard: (id: string, patch: Partial<CardItem>) => Promise<void>;
+  onAddTask: (text: string) => Promise<void>;
+  onError: (message: string) => void;
   selectedCardId: string | null;
   onSelectCard: (id: string) => void;
   onAddChild: (parentId: string | null) => void;
@@ -47,7 +63,7 @@ interface CanvasGraphInnerProps {
 }
 
 function CanvasGraphInner({
-  cards,
+  cards, tasks, taskError, onSaveTask, onUpdateCard, onAddTask, onError,
   selectedCardId,
   onSelectCard,
   onAddChild,
@@ -58,20 +74,38 @@ function CanvasGraphInner({
   onDisconnectCards,
 }: CanvasGraphInnerProps) {
   const [selectedEdge, setSelectedEdge] = useState<{ source: string; target: string } | null>(null);
+  const [filter, setFilter] = useState<'all' | 'notes' | 'tasks'>('all');
+  const [taskEditor, setTaskEditor] = useState<{ task?: GraphTask; noteId: string | null; text: string; completed: boolean } | null>(null);
   const { fitView } = useReactFlow();
+  const openNewTask = useCallback((noteId: string | null) => {
+    setTaskEditor({ noteId, text: '', completed: false });
+  }, []);
+  const graphTaskList = useMemo(() => graphTasks(cards, tasks), [cards, tasks]);
+  const { nodes: initialNodes, edges: initialEdges } = useMemo(() => {
+    const notes = buildGraphElements(cards, selectedCardId, {
+      onAddChild, onSelectCard, onDeleteCard, onAddTask: openNewTask,
+    });
+    const taskElements = taskGraphElements(graphTaskList, notes.nodes);
+    return {
+      nodes: [...(filter === 'tasks' ? [] : notes.nodes), ...(filter === 'notes' ? [] : taskElements.nodes)] as Node[],
+      edges: [...(filter === 'tasks' ? [] : notes.edges), ...(filter === 'all' ? taskElements.edges : [])] as Edge[],
+    };
+  }, [cards, selectedCardId, onAddChild, onSelectCard, onDeleteCard, openNewTask, graphTaskList, filter]);
 
-  const { nodes: initialNodes, edges: initialEdges } = useMemo(
-    () =>
-      buildGraphElements(cards, selectedCardId, {
-        onAddChild,
-        onSelectCard,
-        onDeleteCard,
-      }),
-    [cards, selectedCardId, onAddChild, onSelectCard, onDeleteCard],
-  );
-
-  const [nodes, setNodes, onNodesChange] = useNodesState<MindCardNode>(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<SmartEdgeType>(initialEdges);
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>(initialNodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialEdges);
+  const saveGraphTask = useCallback(async (task: GraphTask, patch: Record<string, unknown>) => {
+    if (task.cardId) {
+      const card = cards.find(item => item.id === task.cardId);
+      if (!card) throw new Error('Нотатку не знайдено.');
+      await onUpdateCard(card.id, { todos: card.todos.map(todo => todo.id === task.id ? { ...todo, ...patch } : todo) });
+    } else {
+      await onSaveTask({ ...task.item, ...patch } as StandaloneTask);
+    }
+  }, [cards, onUpdateCard, onSaveTask]);
+  const safely = useCallback((action: Promise<void>) => {
+    void action.catch(() => onError('Не вдалося зберегти зміни графа.'));
+  }, [onError]);
 
   useEffect(() => {
     setNodes(initialNodes);
@@ -86,25 +120,29 @@ function CanvasGraphInner({
   }, [fitView, onResetLayout]);
 
   const handleNodeClick = useCallback(
-    (_event: React.MouseEvent, node: MindCardNode) => onSelectCard(node.id),
-    [onSelectCard],
+    (_event: React.MouseEvent, node: Node) => {
+      if (node.type === 'graphTask') {
+        const task = graphTaskList.find(item => item.nodeId === node.id);
+        if (task) setTaskEditor({ task, noteId: task.noteId, text: task.item.text, completed: task.item.isCompleted });
+      } else onSelectCard(node.id);
+    }, [onSelectCard, graphTaskList],
   );
 
   const isValidConnection = useCallback(
-    (connection: Connection | SmartEdgeType) =>
-      Boolean(
-        connection.source &&
-          connection.target &&
-          isValidCardConnection(cards, connection.source, connection.target),
-      ),
-    [cards],
+    (connection: Connection | Edge) => {
+      const task = graphTaskList.find(item => item.nodeId === connection.target);
+      if (task) return Boolean(!task.cardId && cards.some(card => card.id === connection.source) && task.noteId !== connection.source);
+      return Boolean(connection.source && connection.target && isValidCardConnection(cards, connection.source, connection.target));
+    }, [cards, graphTaskList],
   );
 
   const handleConnect = useCallback(
     (connection: Connection) => {
-      if (isValidConnection(connection)) onConnectCards(connection.source, connection.target);
-    },
-    [isValidConnection, onConnectCards],
+      if (!isValidConnection(connection)) return;
+      const task = graphTaskList.find(item => item.nodeId === connection.target);
+      if (task) safely(saveGraphTask(task, { noteId: connection.source }));
+      else onConnectCards(connection.source, connection.target);
+    }, [isValidConnection, onConnectCards, graphTaskList, safely, saveGraphTask],
   );
 
   const handleConnectEnd: OnConnectEnd = useCallback(
@@ -112,21 +150,22 @@ function CanvasGraphInner({
       if (state.isValid || state.fromHandle?.id !== 'connect' || !state.fromNode) return;
       const point = 'changedTouches' in event ? event.changedTouches[0] : event;
       if (!point) return;
-      const target = document
-        .elementFromPoint(point.clientX, point.clientY)
-        ?.closest('.react-flow__node')
-        ?.getAttribute('data-id');
+      const target = document.elementFromPoint(point.clientX, point.clientY)?.closest('.react-flow__node')?.getAttribute('data-id');
       const source = state.fromNode.id;
-      if (target && isValidCardConnection(cards, source, target)) {
-        onConnectCards(source, target);
+      if (target && isValidConnection({ source, target, sourceHandle: null, targetHandle: null })) {
+        const task = graphTaskList.find(item => item.nodeId === target);
+        if (task) safely(saveGraphTask(task, { noteId: source }));
+        else onConnectCards(source, target);
       }
-    },
-    [cards, onConnectCards],
+    }, [isValidConnection, graphTaskList, safely, saveGraphTask, onConnectCards],
   );
 
-  const handleNodeDragStop: OnNodeDrag<MindCardNode> = useCallback(
-    (_event, node) => onMoveNode(node.id, node.position),
-    [onMoveNode],
+  const handleNodeDragStop: OnNodeDrag<Node> = useCallback(
+    (_event, node) => {
+      const task = graphTaskList.find(item => item.nodeId === node.id);
+      if (task) safely(saveGraphTask(task, { graphPosition: node.position }));
+      else onMoveNode(node.id, node.position);
+    }, [graphTaskList, safely, saveGraphTask, onMoveNode],
   );
 
   return (
@@ -137,6 +176,7 @@ function CanvasGraphInner({
         label="Дії з полотном"
         actions={[
           { label: 'Додати нотатку', icon: <Plus className="h-4 w-4" />, onSelect: () => onAddChild(null) },
+          { label: 'Додати задачу', icon: <ListTodo className="h-4 w-4" />, onSelect: () => openNewTask(null) },
           { label: 'Вирівняти', icon: <LayoutGrid className="h-4 w-4" />, onSelect: handleAutoLayout },
         ]}
       >
@@ -152,9 +192,12 @@ function CanvasGraphInner({
             nodeDragThreshold={8}
             paneClickDistance={8}
             onNodeClick={handleNodeClick}
-            onEdgeClick={(_event, edge) =>
-              setSelectedEdge({ source: edge.source, target: edge.target })
-            }
+            onEdgeClick={(_event, edge) => {
+              const task = graphTaskList.find(item => item.nodeId === edge.target);
+              if (task?.cardId) {
+                setTaskEditor({ task, noteId: task.noteId, text: task.item.text, completed: task.item.isCompleted });
+              } else setSelectedEdge({ source: edge.source, target: edge.target });
+            }}
             onNodeDragStop={handleNodeDragStop}
             onConnect={handleConnect}
             onConnectEnd={handleConnectEnd}
@@ -180,16 +223,59 @@ function CanvasGraphInner({
 
       {selectedEdge && (
         <EdgeDisconnectModal
-          sourceTitle={cards.find((card) => card.id === selectedEdge.source)?.title ?? ''}
-          targetTitle={cards.find((card) => card.id === selectedEdge.target)?.title ?? ''}
+          sourceTitle={cards.find(card => card.id === selectedEdge.source)?.title ?? ''}
+          targetTitle={graphTaskList.find(task => task.nodeId === selectedEdge.target)?.item.text
+            ?? cards.find(card => card.id === selectedEdge.target)?.title ?? ''}
           onCancel={() => setSelectedEdge(null)}
           onDisconnect={() => {
-            onDisconnectCards(selectedEdge.source, selectedEdge.target);
+            const task = graphTaskList.find(item => item.nodeId === selectedEdge.target);
+            if (task && !task.cardId) safely(saveGraphTask(task, { noteId: null }));
+            else if (task) onError('Задача належить нотатці. Її можна редагувати у деталях.');
+            else onDisconnectCards(selectedEdge.source, selectedEdge.target);
             setSelectedEdge(null);
           }}
         />
       )}
+      {taskEditor && <Modal ariaLabel="Задача графа" onClose={() => setTaskEditor(null)} zIndexClass="z-[110]">
+        <h2 className="mb-3 text-lg font-semibold text-white">{taskEditor.task ? 'Деталі задачі' : 'Нова задача'}</h2>
+        <form onSubmit={event => {
+          event.preventDefault();
+          if (!taskEditor.text.trim()) return;
+          const editor = taskEditor;
+          const save = async () => {
+            if (editor.task) {
+              const item = setTaskCompletion(editor.task.item, editor.completed, null);
+              const patch: Record<string, unknown> = { ...item, text: editor.text.trim() };
+              if (!editor.task.cardId) patch.noteId = editor.noteId;
+              await saveGraphTask(editor.task, patch);
+            } else if (editor.noteId) {
+              const card = cards.find(item => item.id === editor.noteId);
+              if (!card) throw new Error('Нотатку не знайдено.');
+              await onUpdateCard(card.id, { todos: [...card.todos, { id: createId(), text: editor.text.trim(), isCompleted: false, createdAt: new Date().toISOString() }] });
+            } else await onAddTask(editor.text.trim());
+          };
+          void save().then(() => setTaskEditor(null)).catch(() => onError('Не вдалося зберегти задачу.'));
+        }}>
+          <textarea value={taskEditor.text} onChange={event => setTaskEditor({ ...taskEditor, text: event.target.value })}
+            aria-label="Текст задачі" className="mb-3 w-full rounded-lg bg-[#1b2b33] p-3 text-white" />
+          {(!taskEditor.task || !taskEditor.task.cardId) && <OptionPicker label="Нотатка" className="mb-3 w-full"
+            value={taskEditor.noteId ?? ''} onChange={value => setTaskEditor({ ...taskEditor, noteId: value || null })}
+            options={[{ value: '', label: 'Без нотатки' }, ...cards.map(card => ({ value: card.id, label: card.title }))]} />}
+          {taskEditor.task && <label className="mb-3 flex items-center gap-2 text-sm text-slate-200">
+            <input type="checkbox" checked={taskEditor.completed} onChange={event => setTaskEditor({ ...taskEditor, completed: event.target.checked })} /> Виконано
+          </label>}
+          <button disabled={!taskEditor.text.trim()} className="rounded-lg bg-teal-700 px-4 py-2 text-sm text-white disabled:opacity-50">Зберегти</button>
+        </form>
+      </Modal>}
 
+      {taskError && <p role="alert" className="absolute bottom-12 left-3 rounded-lg bg-[#263940] p-2 text-sm text-rose-300">{taskError}</p>}
+      <div className="absolute left-3 top-3 z-10 flex items-center gap-1 rounded-xl border border-[#39545a] bg-[#263940] p-1">
+        {([['all', 'Усе'], ['notes', 'Нотатки'], ['tasks', 'Задачі']] as const).map(([value, label]) =>
+          <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}
+            className={'rounded-lg px-2 py-1.5 text-xs ' + (filter === value ? 'bg-teal-700 text-white' : 'text-slate-300')}>{label}</button>)}
+        <button type="button" aria-label="Додати задачу" title="Додати задачу" onClick={() => openNewTask(null)}
+          className="rounded-lg p-1.5 text-teal-300 hover:bg-[#39545a]"><CheckSquare className="h-4 w-4" /></button>
+      </div>
       <button
         type="button"
         onClick={handleAutoLayout}

@@ -22,6 +22,7 @@ export interface TaskStatusEvent {
 }
 
 export interface TodoItem {
+  graphPosition?: CardPosition;
   plannedDate?: string | null;
   createdAt?: string;
   id: string;

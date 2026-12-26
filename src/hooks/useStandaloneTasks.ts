@@ -3,9 +3,10 @@ import { collection, deleteDoc, doc, onSnapshot, setDoc, writeBatch } from 'fire
 import { db, isFirebaseConfigured } from '../lib/firebase';
 import { readJsonStorage, writeJsonStorage } from '../lib/storage';
 import { createId } from '../lib/tree';
-import type { TaskStatusEvent } from '../types/card';
+import type { CardPosition, TaskStatusEvent } from '../types/card';
 
 export interface StandaloneTask {
+  graphPosition?: CardPosition;
   createdAt?: string;
   id: string;
   workspaceId: string;

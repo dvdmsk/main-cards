@@ -7,6 +7,7 @@ import { sortCardsByOrder } from './tree';
 
 interface BuildGraphHandlers {
   onAddChild: (parentId: string) => void;
+  onAddTask?: (parentId: string) => void;
   onSelectCard: (id: string) => void;
   onDeleteCard: (id: string) => void;
 }
@@ -37,6 +38,7 @@ export function buildGraphElements(
       isSelected: card.id === selectedCardId,
       childCount: childCounts.get(card.id) ?? 0,
       onAddChild: handlers.onAddChild,
+      onAddTask: handlers.onAddTask,
       onSelectCard: handlers.onSelectCard,
       onDeleteCard: handlers.onDeleteCard,
     },

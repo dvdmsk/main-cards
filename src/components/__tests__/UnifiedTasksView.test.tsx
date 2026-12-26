@@ -36,8 +36,8 @@ describe('task views', () => {
     const { stats } = setup();
     expect(screen.getByText('На сьогодні')).toBeInTheDocument();
     expect(screen.queryByText('Задача нотатки')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Вигляд і фільтри задач' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Завтра' }));
+    expect(screen.getByRole('tab', { name: 'Сьогодні' })).toHaveAttribute('aria-selected', 'true');
+    await user.click(screen.getByRole('tab', { name: 'Завтра' }));
     expect(screen.getByText('Задача нотатки')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Вигляд і фільтри задач' }));
     await user.click(screen.getByRole('menuitem', { name: 'За нотатками' }));

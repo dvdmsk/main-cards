@@ -41,6 +41,13 @@ interface Props {
   onError: (message: string) => void;
 }
 
+const dayTabs: { value: DayFilter; label: string }[] = [
+  { value: 'today', label: 'Сьогодні' },
+  { value: 'tomorrow', label: 'Завтра' },
+  { value: 'scheduled', label: 'Інші дні' },
+  { value: 'undated', label: 'Без дати' },
+];
+
 export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, onSave, onDelete,
   onUpdateCard, onOpenCard, onPing, onPingStandalone, onError, onAddMany, pasteText, onPasteTasks, onClosePaste, onScopeStats }: Props) {
   const [mode, setMode] = useState<'day' | 'notes'>('day');
@@ -180,10 +187,6 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
               icon: value === 'day' ? <CalendarDays className="h-4 w-4" /> : <FileText className="h-4 w-4" />,
               onSelect: () => { setMode(value); setHistory(false); },
             })),
-            ...(!history && mode === 'day' ? ([['today', 'Сьогодні'], ['tomorrow', 'Завтра'], ['scheduled', 'Інші дні'], ['undated', 'Без дати']] as const).map(([value, label]) => ({
-              label: (day === value ? '✓ ' : '') + label, icon: <CalendarDays className="h-4 w-4" />,
-              onSelect: () => { setDay(value); setHistory(false); },
-            })) : []),
             ...([['newest', 'Спочатку нові'], ['oldest', 'Спочатку старі'], ['list', 'Порядок у списку']] as const).map(([value, label]) => ({
               label: (sort === value ? '✓ ' : '') + label, icon: <ArrowDownUp className="h-4 w-4" />, onSelect: () => setSort(value),
             })),
@@ -191,7 +194,25 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
           ]}>{null}</ActionMenu>
           </div>
         </div>
-        <p className="text-sm text-slate-300">{history ? 'Виконані задачі з усіх нотаток і днів' : mode === 'notes' ? 'За нотатками' : ({ today: 'Сьогодні', tomorrow: 'Завтра', scheduled: 'Інші дні', undated: 'Без дати' }[day])}</p>
+        {history ? <p className="text-sm text-slate-300">Виконані задачі з усіх нотаток і днів</p>
+          : mode === 'notes' ? <p className="text-sm text-slate-300">За нотатками</p>
+          : <div role="tablist" aria-label="План за днями"
+            className="grid grid-cols-4 gap-1 rounded-xl border border-[#39545a] bg-[#1b2b33] p-1">
+            {dayTabs.map(({ value, label }, index) => <button key={value} type="button" role="tab"
+              aria-selected={day === value} tabIndex={day === value ? 0 : -1}
+              onClick={() => setDay(value)}
+              onKeyDown={event => {
+                const next = event.key === 'ArrowRight' ? (index + 1) % dayTabs.length
+                  : event.key === 'ArrowLeft' ? (index + dayTabs.length - 1) % dayTabs.length
+                  : event.key === 'Home' ? 0 : event.key === 'End' ? dayTabs.length - 1 : -1;
+                if (next < 0) return;
+                event.preventDefault();
+                setDay(dayTabs[next].value);
+                (event.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus();
+              }}
+              className={`min-h-9 rounded-lg px-1 text-xs font-medium sm:px-3 sm:text-sm ${day === value
+                ? 'bg-teal-700 text-white shadow-sm' : 'text-slate-300 hover:bg-[#30474d]'}`}>{label}</button>)}
+          </div>}
         {!history && <form className="flex gap-2" onSubmit={event => {
           event.preventDefault();
           if (text.trim()) void run(async () => { await addToScope(text); setText(''); });

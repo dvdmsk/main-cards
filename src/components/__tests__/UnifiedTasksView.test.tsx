@@ -68,9 +68,23 @@ describe('task views', () => {
     const { addMany } = setup();
     fireEvent.paste(document.body, { clipboardData: { getData: (type: string) =>
       type === 'text/html' ? '<ul><li>Перша</li><li>Друга</li></ul>' : 'Перша Друга' } });
-    expect(screen.getByText('Буде створено задач: 2')).toBeInTheDocument();
+    expect(screen.getByText('Окремих задач · 2')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Додати задачі' }));
     await waitFor(() => expect(addMany).toHaveBeenCalledWith(['Перша', 'Друга'], localDateKey()));
+  });
+  it('lets users edit and remove individual imported tasks', async () => {
+    const user = userEvent.setup();
+    const { addMany } = setup();
+    fireEvent.paste(document.body, { clipboardData: { getData: (type: string) =>
+      type === 'text/plain' ? 'Вступ\n1. Перша\n2. Друга\n3. Третя' : '' } });
+    const dialog = screen.getByRole('dialog', { name: 'Вставити задачі' });
+    expect(within(dialog).getByRole('textbox', { name: 'Текст задачі 1' })).toHaveValue('Перша');
+    await user.click(within(dialog).getByRole('button', { name: 'Прибрати задачу 2' }));
+    const field = within(dialog).getByRole('textbox', { name: 'Текст задачі 2' });
+    await user.clear(field);
+    await user.type(field, 'Змінена');
+    await user.click(within(dialog).getByRole('button', { name: 'Додати задачі' }));
+    await waitFor(() => expect(addMany).toHaveBeenCalledWith(['Перша', 'Змінена'], localDateKey()));
   });
   it('imports a pasted numbered list as standalone tasks', async () => {
     const user = userEvent.setup();

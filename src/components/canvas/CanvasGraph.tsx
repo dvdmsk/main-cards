@@ -32,6 +32,7 @@ import { setTaskCompletion } from '../../lib/taskHistory';
 import { Modal } from '../ui/Modal';
 import { OptionPicker } from '../ui/OptionPicker';
 import { NoteVisualDialog } from './NoteVisual';
+import { StyledCheckbox } from '../ui/StyledCheckbox';
 import { readJsonStorage, writeJsonStorage } from '../../lib/storage';
 
 const FIT_VIEW_OPTIONS = { padding: 0.22 };
@@ -52,6 +53,7 @@ interface CanvasGraphInnerProps {
   taskError: string;
   onSaveTask: (task: StandaloneTask) => Promise<void>;
   onUpdateCard: (id: string, patch: Partial<CardItem>) => Promise<void>;
+  onAddTask: (text: string) => Promise<void>;
   onError: (message: string) => void;
   selectedCardId: string | null;
   onSelectCard: (id: string) => void;
@@ -64,7 +66,7 @@ interface CanvasGraphInnerProps {
 }
 
 function CanvasGraphInner({
-  cards, tasks, taskError, onSaveTask, onUpdateCard, onError,
+  cards, tasks, taskError, onSaveTask, onUpdateCard, onAddTask, onError,
   selectedCardId,
   onSelectCard,
   onAddChild,
@@ -76,6 +78,7 @@ function CanvasGraphInner({
 }: CanvasGraphInnerProps) {
   const [selectedEdge, setSelectedEdge] = useState<{ source: string; target: string } | null>(null);
   const [showTasks, setShowTasks] = useState(() => readJsonStorage('mindcards_graph_show_tasks', () => false));
+  const [noteVisibility, setNoteVisibility] = useState<Record<string, boolean>>(() => readJsonStorage('mindcards_graph_note_visibility', () => ({})));
   const [visualCardId, setVisualCardId] = useState<string | null>(null);
   const visualCard = cards.find(card => card.id === visualCardId);
   const [taskEditor, setTaskEditor] = useState<{ task?: GraphTask; noteId: string | null; text: string; completed: boolean } | null>(null);
@@ -84,16 +87,38 @@ function CanvasGraphInner({
     setTaskEditor({ noteId, text: '', completed: false });
   }, []);
   const graphTaskList = useMemo(() => graphTasks(cards, tasks), [cards, tasks]);
+  const { visibleTaskNotes, taskCounts, visibleTasks } = useMemo(() => {
+    const visibleTaskNotes = new Set(cards.filter(card => noteVisibility[card.id] ?? showTasks).map(card => card.id));
+    const taskCounts = new Map<string, number>();
+    const noteIds = new Set(cards.map(card => card.id));
+    for (const task of graphTaskList) {
+      if (task.noteId && noteIds.has(task.noteId)) taskCounts.set(task.noteId, (taskCounts.get(task.noteId) ?? 0) + 1);
+    }
+    const visibleTasks = graphTaskList.filter(task => task.noteId && noteIds.has(task.noteId)
+      ? visibleTaskNotes.has(task.noteId) : showTasks);
+    return { visibleTaskNotes, taskCounts, visibleTasks };
+  }, [cards, graphTaskList, noteVisibility, showTasks]);
+  const toggleNoteTasks = useCallback((id: string) => {
+    setNoteVisibility(previous => {
+      const next = { ...previous };
+      const visible = !(previous[id] ?? showTasks);
+      if (visible === showTasks) delete next[id];
+      else next[id] = visible;
+      writeJsonStorage('mindcards_graph_note_visibility', next);
+      return next;
+    });
+  }, [showTasks]);
   const { nodes: initialNodes, edges: initialEdges } = useMemo(() => {
     const notes = buildGraphElements(cards, selectedCardId, {
       onAddChild, onSelectCard, onDeleteCard, onAddTask: openNewTask, onVisual: setVisualCardId,
+      onToggleTasks: toggleNoteTasks, visibleTaskNotes, taskCounts,
     });
-    const taskElements = taskGraphElements(showTasks ? graphTaskList : [], notes.nodes);
+    const taskElements = taskGraphElements(visibleTasks, notes.nodes);
     return {
       nodes: [...notes.nodes, ...taskElements.nodes] as Node[],
       edges: [...notes.edges, ...taskElements.edges] as Edge[],
     };
-  }, [cards, selectedCardId, onAddChild, onSelectCard, onDeleteCard, openNewTask, graphTaskList, showTasks]);
+  }, [cards, selectedCardId, onAddChild, onSelectCard, onDeleteCard, openNewTask, visibleTasks, visibleTaskNotes, taskCounts, toggleNoteTasks]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialEdges);
@@ -254,7 +279,11 @@ function CanvasGraphInner({
               const card = cards.find(item => item.id === editor.noteId);
               if (!card) throw new Error('Нотатку не знайдено.');
               await onUpdateCard(card.id, { todos: [...card.todos, { id: createId(), text: editor.text.trim(), isCompleted: false, createdAt: new Date().toISOString() }] });
-            } else throw new Error('Обери нотатку для задачі.');
+            } else {
+              await onAddTask(editor.text.trim());
+              setShowTasks(true);
+              writeJsonStorage('mindcards_graph_show_tasks', true);
+            }
           };
           void save().then(() => setTaskEditor(null)).catch(() => onError('Не вдалося зберегти задачу.'));
         }}>
@@ -263,9 +292,9 @@ function CanvasGraphInner({
           {(!taskEditor.task || !taskEditor.task.cardId) && <OptionPicker label="Нотатка" className="mb-3 w-full"
             value={taskEditor.noteId ?? ''} onChange={value => setTaskEditor({ ...taskEditor, noteId: value || null })}
             options={[{ value: '', label: 'Без нотатки' }, ...cards.map(card => ({ value: card.id, label: card.title }))]} />}
-          {taskEditor.task && <label className="mb-3 flex items-center gap-2 text-sm text-slate-200">
-            <input type="checkbox" checked={taskEditor.completed} onChange={event => setTaskEditor({ ...taskEditor, completed: event.target.checked })} /> Виконано
-          </label>}
+          {taskEditor.task && <div className="mb-3">
+            <StyledCheckbox checked={taskEditor.completed} onChange={completed => setTaskEditor({ ...taskEditor, completed })}>Виконано</StyledCheckbox>
+          </div>}
           <button disabled={!taskEditor.text.trim()} className="rounded-lg bg-teal-700 px-4 py-2 text-sm text-white disabled:opacity-50">Зберегти</button>
         </form>
       </Modal>}
@@ -273,13 +302,16 @@ function CanvasGraphInner({
       {taskError && <p role="alert" className="absolute bottom-12 left-3 rounded-lg bg-[#263940] p-2 text-sm text-rose-300">{taskError}</p>}
       {visualCard && <NoteVisualDialog key={visualCard.id} card={visualCard}
         onSave={patch => onUpdateCard(visualCard.id, patch)} onClose={() => setVisualCardId(null)} />}
-      <label className="absolute left-3 top-3 z-10 flex items-center gap-2 rounded-xl border border-[#39545a] bg-[#263940] px-3 py-2 text-xs text-slate-200">
-        <input type="checkbox" checked={showTasks} onChange={event => {
-          setShowTasks(event.target.checked);
-          writeJsonStorage('mindcards_graph_show_tasks', event.target.checked);
-        }} className="accent-teal-500" />
-        <ListTodo className="h-4 w-4 text-teal-300" /> Вкладені задачі
-      </label>
+      <div className="absolute left-3 top-3 z-10 flex items-center gap-2 rounded-xl border border-[#39545a] bg-[#263940] px-3 py-2">
+        <StyledCheckbox checked={showTasks} onChange={checked => {
+          setShowTasks(checked);
+          setNoteVisibility({});
+          writeJsonStorage('mindcards_graph_show_tasks', checked);
+          writeJsonStorage('mindcards_graph_note_visibility', {});
+        }}><ListTodo className="h-4 w-4 text-teal-300" /> Показувати задачі</StyledCheckbox>
+        <button type="button" aria-label="Додати окрему задачу" title="Додати окрему задачу" onClick={() => openNewTask(null)}
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-teal-300 hover:bg-[#39545a]"><Plus className="h-4 w-4" /></button>
+      </div>
       <button
         type="button"
         onClick={handleAutoLayout}

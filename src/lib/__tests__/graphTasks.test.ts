@@ -14,12 +14,12 @@ describe('graph tasks', () => {
       { id: 't', workspaceId: 'w', text: 'Підготувати CV', isCompleted: false, noteId: 'note' },
       { id: 'orphan', workspaceId: 'w', text: 'Окрема задача', isCompleted: false },
     ]);
-    expect(tasks).toHaveLength(2);
+    expect(tasks).toHaveLength(3);
     expect(tasks[0].nodeId).not.toBe(tasks[1].nodeId);
-    expect(tasks[1].nodeId).toBe(graphTaskId('t', 'note'));
+    expect(tasks[2].nodeId).toBe(graphTaskId('t', 'note'));
     const result = taskGraphElements(tasks, [{ id: 'note', position: { x: 100, y: 100 }, data: {} }]);
     expect(result.edges).toHaveLength(2);
-    expect(result.nodes[1].position).toEqual({ x: 12, y: 34 });
+    expect(result.nodes[2].position).toEqual({ x: 12, y: 34 });
     expect(result.edges.every(edge => edge.source === 'note')).toBe(true);
   });
 });

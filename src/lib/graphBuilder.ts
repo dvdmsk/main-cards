@@ -9,6 +9,9 @@ interface BuildGraphHandlers {
   onAddChild: (parentId: string) => void;
   onAddTask?: (parentId: string) => void;
   onVisual?: (id: string) => void;
+  onToggleTasks?: (id: string) => void;
+  visibleTaskNotes?: Set<string>;
+  taskCounts?: Map<string, number>;
   onSelectCard: (id: string) => void;
   onDeleteCard: (id: string) => void;
 }
@@ -41,6 +44,9 @@ export function buildGraphElements(
       onAddChild: handlers.onAddChild,
       onAddTask: handlers.onAddTask,
       onVisual: handlers.onVisual,
+      onToggleTasks: handlers.onToggleTasks,
+      showTasks: handlers.visibleTaskNotes?.has(card.id) ?? false,
+      taskCount: handlers.taskCounts?.get(card.id) ?? 0,
       onSelectCard: handlers.onSelectCard,
       onDeleteCard: handlers.onDeleteCard,
     },

@@ -79,8 +79,8 @@ function CanvasGraphInner({
   onConnectCards,
   onDisconnectCards,
 }: CanvasGraphInnerProps) {
-  const [hoveredEdge, setHoveredEdge] = useState<{ source: string; target: string } | null>(null);
-  const [selectedEdge, setSelectedEdge] = useState<{ source: string; target: string } | null>(null);
+  const [hoveredEdge, setHoveredEdge] = useState<{ source: string; target: string; color?: string } | null>(null);
+  const [selectedEdge, setSelectedEdge] = useState<{ source: string; target: string; color?: string } | null>(null);
   const [noteVisibility, setNoteVisibility] = useState<Record<string, boolean>>(() =>
     readJsonStorage('mindcards_graph_visible_notes_v2', () => {
       const previous = readJsonStorage<Record<string, boolean>>('mindcards_graph_note_visibility', () => ({}));
@@ -228,7 +228,7 @@ function CanvasGraphInner({
             nodeDragThreshold={8}
             paneClickDistance={8}
             onNodeClick={handleNodeClick}
-            onEdgeMouseEnter={(_event, edge) => setHoveredEdge({ source: edge.source, target: edge.target })}
+            onEdgeMouseEnter={(_event, edge) => setHoveredEdge({ source: edge.source, target: edge.target, color: typeof edge.style?.stroke === 'string' ? edge.style.stroke : undefined })}
             onEdgeMouseLeave={() => setHoveredEdge(null)}
             onEdgeClick={(_event, edge) => setSelectedEdge({ source: edge.source, target: edge.target })}
             onNodeDragStop={handleNodeDragStop}

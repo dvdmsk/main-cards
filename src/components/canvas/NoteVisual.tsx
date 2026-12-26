@@ -46,8 +46,8 @@ export function NoteVisualBanner({ card }: { card: CardItem }) {
   const entry = visual.kind === 'type' ? types[visual.value] : null;
   if (visual.kind === 'type' && !entry) return null;
   const Icon = entry?.icon;
-  return <div className="flex h-24 items-center justify-center rounded-t-xl border-b border-[#39545a] bg-gradient-to-br from-teal-700/45 via-[#24444a] to-indigo-700/25">
-    {Icon ? <Icon aria-label={entry?.label} className="h-10 w-10 text-teal-200" /> : <span className="text-4xl">{visual.value}</span>}
+  return <div className="graph-note-banner flex h-24 items-center justify-center rounded-t-xl border-b">
+    {Icon ? <Icon aria-label={entry?.label} className="h-10 w-10" /> : <span className="text-4xl">{visual.value}</span>}
   </div>;
 }
 

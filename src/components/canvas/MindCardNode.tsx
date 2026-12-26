@@ -42,7 +42,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
   const stats = useMemo(() => computeCardStats(card), [card]);
   const preview = useMemo(() => stripMarkdownPreview(card.contentMarkdown, 84), [card.contentMarkdown]);
   const shortDate = useMemo(() => formatShortTimestamp(card.copiedAt), [card.copiedAt]);
-  const fanButton = 'nodrag nopan absolute flex h-8 w-8 items-center justify-center rounded-full text-teal-300 transition-colors hover:bg-teal-700 hover:text-white focus-visible:ring-2 focus-visible:ring-teal-300';
+  const fanButton = 'nodrag nopan absolute flex h-8 w-8 items-center justify-center graph-note-action rounded-full transition-colors';
   return <div
     onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true); }}
     onPointerLeave={event => { if (event.pointerType === 'mouse') setHovered(false); }}
@@ -55,13 +55,13 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
     <div className={'graph-note-surface relative min-h-[156px] rounded-xl border text-left ' +
       (isSelected || related ? 'graph-note-active ' : '') + (settings ? 'graph-note-menu-open' : '')}>
       <Handle type="target" position={Position.Top} title="Точка підключення"
-        className="!h-3 !w-6 !rounded-full !border-[#18272e] !bg-teal-500" />
+        className="graph-note-handle !h-3 !w-6 !rounded-full" />
       <NoteVisualBanner card={card} />
       <div className="p-3">
         <h3 className="line-clamp-1 text-sm font-semibold text-slate-100">{card.title}</h3>
         <p className="mb-2 mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-400">{preview}</p>
         {stats.total > 0 && <div className="mb-2 flex items-center gap-2">
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-teal-300">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full graph-note-badge px-1.5 py-0.5 text-[10px] font-semibold">
             <CheckCircle2 className="h-3 w-3" />{stats.completed}/{stats.total}
           </span>
           <TaskProgressBar percent={stats.percent} className="h-1 flex-1" />
@@ -70,7 +70,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
           <span>{shortDate}</span>
           {onToggleTasks && Boolean(taskCount) && <button type="button" aria-label={showTasks ? 'Сховати задачі нотатки' : 'Показати задачі нотатки'}
             aria-pressed={Boolean(showTasks)} onClick={event => { event.stopPropagation(); onToggleTasks(card.id); }}
-            className={'nodrag nopan inline-flex items-center gap-1 rounded px-1.5 py-1 ' + (showTasks ? 'bg-teal-700/40 text-teal-300' : 'hover:bg-[#39545a] text-slate-400')}>
+            className={'nodrag nopan inline-flex items-center gap-1 rounded px-1.5 py-1 ' + (showTasks ? 'graph-note-task-active' : 'hover:bg-[#39545a] text-slate-400')}>
             <ListTodo className="h-3.5 w-3.5" />{taskCount}
           </button>}
           {card.links.length > 0 && <span className="inline-flex items-center gap-0.5"><Link2 className="h-3 w-3" />{card.links.length}</span>}
@@ -79,23 +79,23 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
         </div>
       </div>
       <Handle type="source" position={Position.Bottom} isConnectable={false}
-        className="!h-2 !w-2 !border-[#18272e] !bg-teal-500" />
+        className="graph-note-handle !h-2 !w-2" />
     </div>
-    <div aria-hidden={!settings} className={"graph-note-fan nodrag nopan absolute inset-y-0 left-full z-10 w-[84px] " + (settings ? "" : "invisible pointer-events-none")}
+    <div aria-hidden={!settings} className={"graph-note-fan nodrag nopan absolute left-full top-1/2 z-10 -translate-y-1/2 " + (settings ? "" : "invisible pointer-events-none")}
       >
-      {onVisual && <button type="button" title="Вигляд нотатки" aria-label="Вигляд нотатки" className={fanButton} style={{ top: '5%', left: 12 }}
+      {onVisual && <button type="button" title="Вигляд нотатки" aria-label="Вигляд нотатки" className={fanButton} style={{ top: '2%', left: 6 }}
         onClick={event => { event.stopPropagation(); onVisual(card.id); }}><Palette className="h-4 w-4" /></button>}
       <Handle type="source" id="connect" position={Position.Right} title="Перетягни для зв’язку"
-        style={{ top: '28%', left: 42, right: 'auto', transform: 'none' }}
-        className="nodrag nopan !flex !h-8 !w-8 !items-center !justify-center !rounded-full !border-0 !bg-transparent !text-teal-300 hover:!bg-teal-700 hover:!text-white">
+        style={{ top: '25%', left: 29, right: 'auto', transform: 'none' }}
+        className="graph-note-action nodrag nopan !flex !h-7 !w-7 !items-center !justify-center !rounded-full !border-0">
         <Link2 className="pointer-events-none h-4 w-4" />
       </Handle>
       <button type="button" title="Додати дочірню нотатку" aria-label="Додати дочірню нотатку" className={fanButton}
-        style={{ top: '52%', left: 38 }} onClick={event => { event.stopPropagation(); onAddChild(card.id); }}>
+        style={{ top: '49%', left: 26 }} onClick={event => { event.stopPropagation(); onAddChild(card.id); }}>
         <FilePlus2 className="h-4 w-4" />
       </button>
-      <button type="button" title="Видалити нотатку" aria-label="Видалити нотатку" className={fanButton + ' !text-rose-300 hover:!bg-rose-700'}
-        style={{ top: '76%', left: 12 }} onClick={event => { event.stopPropagation(); onDeleteCard(card.id); }}>
+      <button type="button" title="Видалити нотатку" aria-label="Видалити нотатку" className={fanButton + ' graph-note-delete'}
+        style={{ top: '73%', left: 6 }} onClick={event => { event.stopPropagation(); onDeleteCard(card.id); }}>
         <Trash2 className="h-4 w-4" />
       </button>
       {pinned && <button type="button" aria-label="Закрити налаштування" title="Закрити"
@@ -104,7 +104,7 @@ export const MindCardNodeComponent = memo(function MindCardNodeComponent({
     </div>
     <button type="button" aria-label="Налаштування нотатки" aria-expanded={settings}
       onClick={event => { event.stopPropagation(); setPinned(!pinned); }}
-      className="graph-note-settings nodrag nopan absolute left-full top-1/2 z-20 flex h-10 w-5 -translate-y-1/2 items-center justify-center rounded-r-full text-teal-300">
+      className="graph-note-settings nodrag nopan absolute left-full top-1/2 z-20 flex h-10 w-5 -translate-y-1/2 items-center justify-center rounded-r-full graph-note-action">
       <Settings2 className="h-3.5 w-3.5" />
     </button>
   </div>;

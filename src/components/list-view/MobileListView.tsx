@@ -197,7 +197,7 @@ export function MobileListView({
                     <button
                       type="button"
                       onClick={() => onOpenCard(card.id)}
-                      className={`block w-full min-w-0 text-left ${onUpdateCard ? 'pl-8 pr-28' : 'pr-20'}`}
+                      className={`block w-full min-w-0 text-left ${onUpdateCard ? 'sm:pl-8 sm:pr-28' : 'sm:pr-20'}`}
                     >
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
@@ -238,12 +238,13 @@ export function MobileListView({
                         )}
                       </div>
                     </button>
-                    {onUpdateCard && (
-                      <div className="absolute left-2 top-1/2 -translate-y-1/2">
-                        <TodoOrderHandle onStart={cardDrag.start} onMove={cardDrag.move} onFinish={cardDrag.finish} />
+                    <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-1.5 sm:contents">
+                      <div className="sm:absolute sm:left-2 sm:top-1/2 sm:-translate-y-1/2">
+                        {onUpdateCard && (
+                          <TodoOrderHandle onStart={cardDrag.start} onMove={cardDrag.move} onFinish={cardDrag.finish} />
+                        )}
                       </div>
-                    )}
-                    <div className="absolute right-2.5 top-2.5 flex items-center gap-1">
+                      <div className="flex items-center gap-1 sm:absolute sm:right-2.5 sm:top-2.5">
                       {onUpdateCard && (
                         <button
                           type="button"
@@ -273,6 +274,7 @@ export function MobileListView({
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
+                      </div>
                     </div>
                   </div>
                 );

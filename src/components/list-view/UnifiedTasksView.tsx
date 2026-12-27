@@ -503,7 +503,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQ
 
         {/* Scrollable folder tab panel */}
         <div className="folder-tab-panel flex min-h-0 flex-1 flex-col overflow-hidden !p-0">
-        <div ref={panelRef} className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 pb-10">
+        <div ref={panelRef} className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 pb-10 sm:p-4 sm:pb-10">
         <div key={`${tab}-${safePage}`} className={`space-y-3 ${tabDir === 'right' ? 'animate-slide-from-right' : 'animate-slide-from-left'}`}>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         {!rows.length && <p className="text-sm text-slate-400">{history ? 'Виконаних задач поки немає.' : 'У цьому списку поки немає активних задач.'}</p>}
@@ -542,9 +542,10 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQ
               if (row.card) setCardDetail({ id: row.id, cardId: row.card.id });
               else setEditing(tasks.find(task => task.id === row.id) ?? null);
             }}
-            className={`task-list-row relative flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border p-3 transition-colors ${isDraggingThis ? 'border-teal-400' : ''} ${themedColor
+            className={`task-list-row relative grid min-w-0 cursor-pointer grid-cols-[auto_1fr] items-center gap-x-2 gap-y-2 rounded-xl border p-2.5 transition-colors sm:flex sm:flex-row sm:items-center sm:p-3 ${isDraggingThis ? 'border-teal-400' : ''} ${themedColor
               ? 'task-row-themed'
               : 'border-[#39545a] bg-[#263940]'}`}>
+            <div className="order-2 col-start-1 flex shrink-0 items-center gap-2 border-t border-white/10 pt-1.5 sm:order-1 sm:border-t-0 sm:pt-0">
             {canReorder && (
               <TodoOrderHandle onStart={taskDrag.start} onMove={taskDrag.move} onFinish={taskDrag.finish} />
             )}
@@ -562,7 +563,8 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQ
                 }
               })}
               className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${themedColor ? 'task-row-check' : 'border-slate-500'}`} />}
-            <div className="min-w-0 flex-1">
+            </div>
+            <div className="order-1 col-span-2 min-w-0 flex-1 sm:order-2">
               <div className={`min-w-0 break-words text-left text-sm text-slate-100 [overflow-wrap:anywhere] ${row.isCompleted ? 'line-through opacity-60' : ''}`}>
                 <TaskText text={row.text} />
               </div>
@@ -583,11 +585,11 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQ
               </details>}
               {row.assigneeId && <p className="text-xs text-slate-400">{members.find(m => m.uid === row.assigneeId)?.displayName ?? 'Учасник'}</p>}
             </div>
+            <div className="order-3 col-start-2 flex shrink-0 items-center justify-end gap-1 border-t border-white/10 pt-1.5 sm:order-3 sm:border-t-0 sm:pt-0">
             {history && row.isCompleted && <button type="button" disabled={busy} onClick={() => void run(async () => {
               if (row.card) await onUpdateCard(row.card.id, { todos: row.card.todos.map(t => t.id === row.id ? setTaskCompletion(t, false, userId) : t) });
               else await onSave(setTaskCompletion(tasks.find(t => t.id === row.id)!, false, userId));
-            })} className={`rounded-lg px-3 py-2 text-xs font-medium ${themedColor ? 'task-row-pill' : 'bg-indigo-500/15 text-indigo-200'}`}>Відновити</button>}
-            <div className="flex shrink-0 items-center gap-1">
+            })} className={`rounded-lg px-3 py-1.5 text-xs font-medium ${themedColor ? 'task-row-pill' : 'bg-indigo-500/15 text-indigo-200'}`}>Відновити</button>}
               {!history && (
                 <button
                   type="button"

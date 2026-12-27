@@ -69,10 +69,12 @@ export function CardImagesSection({
                 />
                 <button
                   type="button"
+                  aria-label={`Видалити зображення ${img.name ?? ''}`.trim()}
+                  title="Видалити зображення"
                   onClick={() => onDeleteImage(img.id)}
-                  className="absolute right-1.5 top-1.5 rounded-full bg-black/75 p-1 text-slate-200 opacity-0 transition-opacity hover:bg-rose-600 group-hover:opacity-100"
+                  className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-black/75 text-slate-100 shadow transition-colors hover:bg-rose-600"
                 >
-                  <X className="h-3 w-3" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
               </div>
             ))}

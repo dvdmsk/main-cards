@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { BookOpen, FileText, FolderKanban, Lightbulb, ImagePlus, CalendarDays, Search, ListTodo, Library, Gavel, UserRound, Map, Archive, Smile, X, type LucideIcon } from 'lucide-react';
+import { BookOpen, FileText, FolderKanban, Lightbulb, ImagePlus, CalendarDays, RotateCcw, Search, ListTodo, Library, Gavel, UserRound, Map, Archive, Smile, X, type LucideIcon } from 'lucide-react';
 import type { CardItem, NoteVisual, NoteVisualType } from '../../types/card';
 import { compressImageToDataUrl } from '../../lib/clipboard';
 import { createId } from '../../lib/tree';
@@ -62,7 +62,19 @@ export function NoteVisualDialog({ card, onSave, onClose }: {
   const [showEmoji, setShowEmoji] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const choice = (active: boolean) => 'rounded-lg border px-3 py-2 text-sm ' + (active ? 'border-teal-400 bg-teal-700/30 text-white' : 'border-[#4b636d] text-slate-300');
+  const visualDirty = JSON.stringify(visual) !== JSON.stringify(card.graphVisual ?? null);
+  const colorDirty = (color || '') !== (card.graphColor ?? '');
+  const imagesDirty = images.length !== card.images.length || images.some((item, i) => item.id !== card.images[i]?.id);
+  const isDirty = visualDirty || colorDirty || imagesDirty;
+  const reset = () => {
+    setVisual(card.graphVisual ?? null);
+    setImages(card.images);
+    setEmoji(card.graphVisual?.kind === 'emoji' ? card.graphVisual.value : '');
+    setColor(card.graphColor ?? '');
+    setShowEmoji(false);
+    setError('');
+  };
+  const choice = (active: boolean) => 'rounded-lg border px-3 py-2 text-sm transition-all ' + (active ? 'note-visual-active font-semibold text-white' : 'border-[#4b636d] text-slate-300 hover:text-white');
   return <Modal ariaLabel="Вигляд нотатки" accentColor={color} onClose={onClose} zIndexClass="z-[120]" panelClassName="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl border border-[#4b636d] bg-[#263940] p-5 shadow-2xl">
     <div className="mb-2 flex items-center justify-between gap-3">
       <h2 className="text-lg font-semibold text-white">Вигляд нотатки</h2>
@@ -93,11 +105,26 @@ export function NoteVisualDialog({ card, onSave, onClose }: {
             onClick={() => setVisual({ kind: 'type', value })}><Icon className="mr-1 inline h-4 w-4" />{label}</button>)}</div>
       </div>
       <div><p className="mb-1 text-sm text-slate-300">Зображення</p>
-        <div className="flex flex-wrap gap-2">{images.map(image => <button key={image.id} type="button"
-          aria-label={image.name ?? 'Зображення'} aria-pressed={visual?.kind === 'image' && visual.value === image.id}
-          className={choice(visual?.kind === 'image' && visual.value === image.id)}
-          onClick={() => setVisual({ kind: 'image', value: image.id })}>
-          <img src={image.dataUrl} alt="" className="h-9 w-9 rounded object-cover" /></button>)}</div>
+        <div className="flex flex-wrap gap-2">{images.map(image => (
+          <div key={image.id} className="relative">
+            <button type="button"
+              aria-label={image.name ?? 'Зображення'} aria-pressed={visual?.kind === 'image' && visual.value === image.id}
+              className={choice(visual?.kind === 'image' && visual.value === image.id)}
+              onClick={() => setVisual({ kind: 'image', value: image.id })}>
+              <img src={image.dataUrl} alt="" className="h-9 w-9 rounded object-cover" />
+            </button>
+            <button type="button"
+              aria-label={`Видалити зображення ${image.name ?? ''}`.trim()}
+              title="Видалити зображення"
+              onClick={() => {
+                setImages(previous => previous.filter(item => item.id !== image.id));
+                if (visual?.kind === 'image' && visual.value === image.id) setVisual(null);
+              }}
+              className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-white/20 bg-rose-600 text-white shadow hover:bg-rose-500">
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        ))}</div>
         <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-sm text-teal-300">
           <ImagePlus className="h-4 w-4" /> Завантажити своє
           <input type="file" accept="image/*" className="sr-only" onChange={event => {
@@ -115,13 +142,19 @@ export function NoteVisualDialog({ card, onSave, onClose }: {
       </div>
     </div>
     {error && <p role="alert" className="mt-2 text-sm text-rose-300">{error}</p>}
-    <div className="mt-4 flex justify-end gap-3">
-      <button type="button" onClick={onClose} className="text-sm text-slate-300">Скасувати</button>
+    <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+      {isDirty && (
+        <button type="button" disabled={busy} onClick={reset}
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm text-slate-300 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50">
+          <RotateCcw className="h-4 w-4" /> Відмінити
+        </button>
+      )}
+      <button type="button" onClick={onClose} className="h-9 rounded-lg px-3 text-sm text-slate-300 hover:bg-white/10">Скасувати</button>
       <button type="button" disabled={busy} onClick={() => {
         setBusy(true);
         void Promise.resolve().then(() => onSave({ graphVisual: visual, graphColor: color || null, ...(images !== card.images ? { images } : {}) }))
           .then(onClose).catch(() => setError('Не вдалося зберегти позначку.')).finally(() => setBusy(false));
-      }} className="rounded-lg bg-teal-700 px-3 py-2 text-sm text-white">Зберегти</button>
+      }} className="h-9 rounded-lg bg-teal-700 px-3.5 text-sm font-semibold text-white">Зберегти</button>
     </div>
   </Modal>;
 }

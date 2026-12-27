@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Paperclip, Palette } from 'lucide-react';
+import { CheckCircle2, FileText, ListTodo, Paperclip, Palette } from 'lucide-react';
 import { NoteVisualDialog } from '../canvas/NoteVisual';
 import { useCardReminders } from '../../hooks/useCardReminders';
 import { noteCreatedAt, formatCreatedAt } from '../../lib/createdDates';
@@ -16,7 +16,6 @@ import {
 import type { CardItem, TodoItem, WorkspaceMember } from '../../types/card';
 import { ReminderDialog } from '../reminders/ReminderDialog';
 import { TaskPlanDialog } from '../tasks/TaskPlanDialog';
-import { CardChildrenSection } from './CardChildrenSection';
 import { CardContentSection } from './CardContentSection';
 import { CardDeleteModal } from './CardDeleteModal';
 import { CardDetailHeader } from './CardDetailHeader';
@@ -37,7 +36,7 @@ interface CardDetailPanelProps {
   onDelete: (id: string, mode: 'subtree' | 'reparent') => void;
   onSelectCard: (id: string) => void;
   onToast?: (message: string) => void;
-  saveAction?: { dirty: boolean; saving: boolean; onSave: () => void };
+  saveAction?: { dirty: boolean; saving: boolean; onSave: () => void; onDiscard?: () => void };
 }
 
 export function CardDetailPanel({
@@ -49,7 +48,6 @@ export function CardDetailPanel({
   workspaceMembers = [],
   onClose,
   onUpdate,
-  onAddChild,
   onDelete,
   onSelectCard,
   onToast,
@@ -58,9 +56,14 @@ export function CardDetailPanel({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [planningTodoId, setPlanningTodoId] = useState<string | null>(null);
   const [nudgingTodoId, setNudgingTodoId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'note' | 'checklist'>('note');
   const [showAttachments, setShowAttachments] = useState(false);
   const [showVisual, setShowVisual] = useState(false);
-  useEffect(() => { setShowAttachments(false); setShowVisual(false); }, [card.id]);
+  useEffect(() => {
+    setActiveTab('note');
+    setShowAttachments(false);
+    setShowVisual(false);
+  }, [card.id]);
 
   const {
     reminders,
@@ -179,19 +182,38 @@ export function CardDetailPanel({
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setShowVisual(true)}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#39545a] px-3 py-2 text-xs text-slate-300">
-                <Palette className="h-4 w-4" /> Вигляд нотатки
-              </button>
-              <button type="button" onClick={() => setShowAttachments(v => !v)}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#39545a] px-3 py-2 text-xs text-slate-300">
-                <Paperclip className="h-4 w-4" /> {showAttachments ? 'Сховати вкладення' : 'Вкладення'}
-              </button>
-              <button type="button" onClick={() => onAddChild(card.id)}
-                className="rounded-lg border border-[#39545a] px-3 py-2 text-xs text-slate-300">Додати підсторінку</button>
-            </div>
-            <div className="space-y-5">
+            <div>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div role="tablist" aria-label="Розділи нотатки" className="folder-tabs">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'note'}
+                    onClick={() => setActiveTab('note')}
+                    className="folder-tab"
+                  >
+                    <FileText className="h-3.5 w-3.5" /> Нотатка
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'checklist'}
+                    onClick={() => setActiveTab('checklist')}
+                    className="folder-tab"
+                  >
+                    <ListTodo className="h-3.5 w-3.5" /> Чекліст
+                    {stats.total > 0 && <span className="opacity-80">({stats.completed}/{stats.total})</span>}
+                  </button>
+                </div>
+                <button type="button" onClick={() => setShowVisual(true)}
+                  className="mb-1.5 inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#39545a] px-2.5 text-xs text-slate-300 hover:text-white">
+                  <Palette className="h-3.5 w-3.5" /> Вигляд нотатки
+                </button>
+              </div>
+
+              <div className="folder-tab-panel">
+            {activeTab === 'note' ? (
+              <div key="tab-note" className="animate-slide-from-left space-y-5">
                 <CardContentSection
                   key={card.id}
                   title={card.title}
@@ -201,12 +223,64 @@ export function CardDetailPanel({
                   onSaveImages={(contentMarkdown, images) => onUpdate(card.id, { contentMarkdown, contentHtml: '', images })}
                   onSaveMarkdown={contentMarkdown => onUpdate(card.id, { contentMarkdown, contentHtml: '' })}
                 />
-                {childCards.length > 0 && (
-                  <CardChildrenSection childCards={childCards} workspaceCards={workspaceCards} onSelectCard={onSelectCard} />
-                )}
-                  <div>
+
+                <div>
+                  <button
+                    type="button"
+                    aria-expanded={showAttachments}
+                    onClick={() => setShowAttachments(v => !v)}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-3 text-xs text-slate-300 hover:text-white"
+                  >
+                    <Paperclip className="h-4 w-4" />
+                    Вкладення
+                    {(card.images.length + card.links.length > 0) && (
+                      <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px]">
+                        {card.images.length + card.links.length}
+                      </span>
+                    )}
+                  </button>
+                  {showAttachments && (
+                    <div className="animate-tab-in mt-3 space-y-3">
+                      <CardImagesSection
+                        images={card.images}
+                        onAddImage={(dataUrl, name) =>
+                          onUpdate(card.id, {
+                            images: [...card.images, { id: createId(), dataUrl, name }],
+                          })
+                        }
+                        onDeleteImage={(imgId) =>
+                          onUpdate(card.id, {
+                            images: card.images.filter((img) => img.id !== imgId),
+                            contentMarkdown: removeImageReferences(card.contentMarkdown, imgId),
+                            contentHtml: '',
+                          })
+                        }
+                      />
+                      <CardLinksSection
+                        links={card.links}
+                        onAddLink={(url, label) =>
+                          onUpdate(card.id, {
+                            links: [...card.links, { id: createId(), url, label }],
+                          })
+                        }
+                        onDeleteLink={(linkId) =>
+                          onUpdate(card.id, {
+                            links: card.links.filter((l) => l.id !== linkId),
+                          })
+                        }
+                      />
+                    </div>
+                  )}
+                </div>
+
+              </div>
+            ) : (
+              <div key="tab-checklist" className="animate-slide-from-right">
                 <CardTodosSection
                   accentColor={card.graphColor}
+                  cardId={card.id}
+                  workspaceId={card.workspaceId}
+                  onToast={onToast}
                   key={card.id}
                   listMode={card.taskListMode === 'list'}
                   onListModeChange={listMode => onUpdate(card.id, { taskListMode: listMode ? 'list' : 'checklist' })}
@@ -254,39 +328,9 @@ export function CardDetailPanel({
                   onOpenReminder={setReminderTodoId}
                   onPlanTodo={setPlanningTodoId}
                 />
-                </div>
-              {showAttachments && (
-              <div className="space-y-3">
-                <CardLinksSection
-                  links={card.links}
-                  onAddLink={(url, label) =>
-                    onUpdate(card.id, {
-                      links: [...card.links, { id: createId(), url, label }],
-                    })
-                  }
-                  onDeleteLink={(linkId) =>
-                    onUpdate(card.id, {
-                      links: card.links.filter((l) => l.id !== linkId),
-                    })
-                  }
-                />
-                <CardImagesSection
-                  images={card.images}
-                  onAddImage={(dataUrl, name) =>
-                    onUpdate(card.id, {
-                      images: [...card.images, { id: createId(), dataUrl, name }],
-                    })
-                  }
-                  onDeleteImage={(imgId) =>
-                    onUpdate(card.id, {
-                      images: card.images.filter((img) => img.id !== imgId),
-                      contentMarkdown: removeImageReferences(card.contentMarkdown, imgId),
-                      contentHtml: '', 
-                    })
-                  }
-                />
               </div>
             )}
+              </div>
             </div>
           </div>
         </div>

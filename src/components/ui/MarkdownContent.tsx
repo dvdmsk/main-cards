@@ -6,6 +6,9 @@ import type { CardImage } from '../../types/card';
 export function MarkdownContent({ text, images = [] }: { text: string; images?: CardImage[] }) {
   return (
     <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+      p({ children, ...props }) {
+        return <p {...props} className={props.className ? `${props.className} whitespace-pre-line` : 'whitespace-pre-line'}>{children}</p>;
+      },
       a({ href, children, ...props }) {
         const external = Boolean(href && /^(https?:)?\/\//i.test(href));
         return <a href={href} {...props} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{children}</a>;

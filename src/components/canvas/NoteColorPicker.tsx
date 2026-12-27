@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Palette } from 'lucide-react';
+import { Check, Palette } from 'lucide-react';
 import { ColorSpectrum } from './ColorSpectrum';
 import { readJsonStorage, writeJsonStorage } from '../../lib/storage';
 
@@ -18,12 +18,18 @@ export function NoteColorPicker({ color, onChange }: { color: string; onChange: 
   const [slot, setSlot] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
   const open = (index: number) => { setSlot(index); setDraft(custom[index]); };
-  const swatch = (value: string, index: number, isCustom = false) =>
-    <button key={index} type="button" aria-label={isCustom ? 'Редагувати власний колір ' + (index + 1) : 'Колір ' + value}
-      aria-pressed={color.toLowerCase() === value.toLowerCase()}
-      onClick={() => { onChange(value); if (isCustom) open(index); else setSlot(null); }}
-      style={{ backgroundColor: value }}
-      className={'h-8 w-8 rounded-full border border-white/15 ' + (color.toLowerCase() === value.toLowerCase() ? 'ring-2 ring-white ring-offset-2 ring-offset-[#203139]' : '')} />;
+  const swatch = (value: string, index: number, isCustom = false) => {
+    const active = color.toLowerCase() === value.toLowerCase();
+    return (
+      <button key={index} type="button" aria-label={isCustom ? 'Редагувати власний колір ' + (index + 1) : 'Колір ' + value}
+        aria-pressed={active}
+        onClick={() => { onChange(value); if (isCustom) open(index); else setSlot(null); }}
+        style={{ backgroundColor: value }}
+        className={'inline-flex h-8 w-8 items-center justify-center rounded-full border transition-transform duration-150 ' + (active ? 'scale-110 border-white ring-2 ring-white ring-offset-2 ring-offset-[#122026] shadow-[0_0_12px_rgba(255,255,255,0.45)]' : 'border-white/20 hover:scale-105')}>
+        {active && <Check className="h-4 w-4 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]" strokeWidth={3} />}
+      </button>
+    );
+  };
   return <div className="space-y-2">
     <p className="text-sm text-slate-300">Колір нотатки</p>
     <div className="flex flex-wrap gap-2" aria-label="Стандартні кольори">{STANDARD.map((value, index) => swatch(value, index))}</div>

@@ -9,8 +9,6 @@ import {
   Download,
   GitFork,
   LogOut,
-  PanelLeft,
-  Search,
   User as UserIcon,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -22,8 +20,8 @@ interface TopBarProps {
   statsScope: StatsScope;
   onToggleStatsScope: () => void;
   hasSelectedCard: boolean;
-  searchQuery: string;
-  onSearchChange: (q: string) => void;
+  searchQuery?: string;
+  onSearchChange?: (q: string) => void;
   onToggleSidebar: () => void;
   onOpenPaste: () => void;
   onHome: () => void;
@@ -40,9 +38,6 @@ export function TopBar({
   statsScope,
   onToggleStatsScope,
   hasSelectedCard,
-  searchQuery,
-  onSearchChange,
-  onToggleSidebar,
   onOpenPaste,
   onHome,
   onEnableNotifications,
@@ -71,15 +66,6 @@ export function TopBar({
   return (
     <header className="glass-chrome z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 md:px-4">
       <div className="flex items-center gap-2.5">
-        <button
-          type="button"
-          onClick={onToggleSidebar}
-          className="hidden h-8 w-8 items-center justify-center rounded-lg border border-transparent text-slate-400 transition hover:border-[#39545a] hover:bg-[#263940] hover:text-slate-100 md:inline-flex"
-          title="Показати / приховати сайдбар"
-        >
-          <PanelLeft className="h-4 w-4" />
-        </button>
-
         <button type="button" onClick={onHome} aria-label="MindCards — до нотаток"
           className="brand-home flex items-center gap-2 rounded-lg text-left">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/15 ring-1 ring-indigo-500/35">
@@ -92,13 +78,8 @@ export function TopBar({
       <button
         type="button"
         onClick={onToggleStatsScope}
-        disabled={!hasSelectedCard && statsScope === 'all'}
-        title={
-          hasSelectedCard
-            ? 'Натисни, щоб перемкнути: усе дерево / поточна гілка'
-            : 'Обери нотатку, щоб бачити статистику гілки'
-        }
-        className="hidden items-center gap-3 rounded-full border border-[#39545a] bg-[#263940] px-3.5 py-1.5 text-xs transition hover:border-indigo-500/40 sm:flex"
+        title="Перейти до списку задач"
+        className="hidden cursor-pointer items-center gap-3 rounded-full border border-[#39545a] bg-[#263940] px-3.5 py-1.5 text-xs transition hover:border-teal-400/50 sm:flex"
       >
         <span className="font-medium text-slate-300">
           {statsScope === 'branch' && hasSelectedCard ? 'Гілка' : 'Задачі'}:{' '}
@@ -111,17 +92,6 @@ export function TopBar({
       </button>
 
       <div className="flex items-center gap-2">
-        <div className="relative hidden lg:block">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Пошук..."
-            className="h-8 w-44 rounded-lg border border-[#39545a] bg-[#263940] pl-8 pr-3 text-xs text-slate-100 placeholder-slate-500 outline-none transition focus:w-56 focus:border-indigo-500/60"
-          />
-        </div>
-
         <button
           type="button"
           onClick={onOpenPaste}
@@ -145,7 +115,7 @@ export function TopBar({
                     : <UserIcon className="h-4 w-4" />}
                 </button>
                 {accountOpen && (
-                  <div className="animate-dropdown-in absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-[#4b636d] bg-[#263940] p-1.5 shadow-xl">
+                  <div role="menu" aria-label="Меню акаунта" className="note-popup animate-dropdown-in absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-[#4b636d] bg-[#263940] p-1.5 shadow-xl">
                     <button type="button" onClick={() => { setAccountOpen(false); onEnableNotifications(); }}
                       className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-200 hover:bg-[#39545a]">
                       <Bell className="h-4 w-4" /> Увімкнути сповіщення

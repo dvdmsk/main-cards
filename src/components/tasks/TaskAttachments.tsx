@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Download, FileText, Paperclip, Trash2 } from 'lucide-react';
+import { Download, Paperclip, Trash2 } from 'lucide-react';
 import { auth } from '../../lib/firebase';
-import { addTaskAttachment, attachmentBlob, loadAttachmentContent, MAX_ATTACHMENT_TEXT, readAttachmentFile, removeTaskAttachment,
+import { addTaskAttachment, attachmentBlob, loadAttachmentContent, readAttachmentFile, removeTaskAttachment,
   subscribeTaskAttachments, type TaskAttachment } from '../../lib/taskAttachments';
 
 export function TaskAttachments({ workspaceId, taskKey }: { workspaceId: string; taskKey: string }) {
   const [items, setItems] = useState<TaskAttachment[]>([]);
-  const [text, setText] = useState('');
-  const [addingText, setAddingText] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -98,22 +96,7 @@ export function TaskAttachments({ workspaceId, taskKey }: { workspaceId: string;
           });
         }} />
       </label>
-      <button type="button" onClick={() => setAddingText(value => !value)}
-        className="inline-flex items-center gap-2 rounded-lg border border-[#4b636d] px-3 py-2 text-sm text-slate-200">
-        <FileText className="h-4 w-4" /> Текст
-      </button>
     </div>
-    {addingText && <form className="mt-3" onSubmit={event => {
-      event.preventDefault();
-      if (text.trim()) void run(async () => {
-        await addTaskAttachment(workspaceId, { taskKey, kind: 'text', name: 'Текстова примітка', content: text.trim() });
-        setText(''); setAddingText(false);
-      });
-    }}>
-      <textarea value={text} onChange={event => setText(event.target.value)} maxLength={MAX_ATTACHMENT_TEXT}
-        aria-label="Текст вкладення" className="w-full rounded-lg border border-[#4b636d] bg-[#1b2b33] p-2 text-sm text-white" />
-      <button disabled={busy || !text.trim()} className="rounded-lg bg-indigo-600 px-3 py-2 text-sm text-white disabled:opacity-50">Додати текст</button>
-    </form>}
     <p className="mt-2 text-xs text-slate-400">До 3 МБ на файл.</p>
     {error && <div role="alert" className="mt-2 text-sm text-rose-300">
       <p>{error}</p>

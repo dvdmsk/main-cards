@@ -2,22 +2,23 @@ import { TaskText } from '../ui/TaskText';
 import { isTaskRowClick } from '../../lib/taskRowClick';
 import { TaskDetailModal } from '../tasks/TaskDetailModal';
 import { taskAttachmentKey, standaloneAttachmentKey } from '../../lib/taskAttachments';
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowDownUp, ArrowLeft, Bell, CalendarDays, FileText, History, Plus, Trash2, UserRound, Zap } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import type { CardItem, WorkspaceMember } from '../../types/card';
 import type { StandaloneTask } from '../../hooks/useStandaloneTasks';
 import { setTaskCompletion, taskHistory } from '../../lib/taskHistory';
 import { canCompleteInOrder } from '../../lib/todoOrder';
 import { createId } from '../../lib/tree';
 import { formatCreatedAt, noteCreatedAt, sortByCreated, type CreatedSort } from '../../lib/createdDates';
+import { CreatedSortPicker } from '../ui/CreatedSortPicker';
 import { OptionPicker } from '../ui/OptionPicker';
 import { Modal } from '../ui/Modal';
-import { ActionMenu } from '../ui/ActionMenu';
 import { ExportMenu } from '../ui/ExportMenu';
+import { PaginationBar } from '../ui/PaginationBar';
 import { tasksExport } from '../../lib/listExport';
 import { ReminderDialog } from '../reminders/ReminderDialog';
 import { loadReminders, removeReminder } from '../../lib/reminders';
-import { localDateKey, relativeDateKey, matchesDay, taskClipboardText, taskImportItems, type DayFilter } from '../../lib/taskPlanning';
+import { localDateKey, relativeDateKey, taskClipboardText } from '../../lib/taskPlanning';
 import { TaskPlanDialog } from '../tasks/TaskPlanDialog';
 import { TaskImportModal } from '../tasks/TaskImportModal';
 import { noteColor } from '../../lib/graphConnection';
@@ -29,6 +30,8 @@ interface Props {
   members: WorkspaceMember[];
   userId: string | null;
   error: string;
+  searchQuery?: string;
+  onSearchChange?: (query: string) => void;
   onAdd: (text: string, date?: string | null) => Promise<void>;
   onAddMany: (texts: string[], date?: string | null) => Promise<void>;
   pasteText: string | null;
@@ -44,22 +47,46 @@ interface Props {
   onError: (message: string) => void;
 }
 
-const dayTabs: { value: DayFilter; label: string }[] = [
+type TaskTab = 'all' | 'today' | 'scheduled' | 'undated' | 'completed';
+
+const taskTabs: { value: TaskTab; label: string }[] = [
+  { value: 'all', label: 'Усі' },
   { value: 'today', label: 'Сьогодні' },
-  { value: 'tomorrow', label: 'Завтра' },
-  { value: 'scheduled', label: 'Інші дні' },
+  { value: 'scheduled', label: 'Заплановані' },
   { value: 'undated', label: 'Без дати' },
+  { value: 'completed', label: 'Виконані' },
 ];
 
-export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, onSave, onDelete,
+const PAGE_SIZE = 25;
+
+export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQuery = '', onSearchChange, onAdd, onSave, onDelete,
   onUpdateCard, onOpenCard, onPing, onPingStandalone, onError, onAddMany, pasteText, onPasteTasks, onClosePaste, onScopeStats }: Props) {
-  const [mode, setMode] = useState<'date' | 'notes'>('date');
-  const [selectedNote, setSelectedNote] = useState<{ id: string | null } | null>(null);
-  const [day, setDay] = useState<DayFilter>('today');
-  const [scheduledDate, setScheduledDate] = useState(() => relativeDateKey(2));
+  const [localQuery, setLocalQuery] = useState(searchQuery);
+  const activeQuery = onSearchChange ? searchQuery : localQuery;
+  const setQuery = (value: string) => {
+    if (onSearchChange) onSearchChange(value);
+    else setLocalQuery(value);
+  };
+  const [tab, setTab] = useState<TaskTab>('all');
+  const [tabDir, setTabDir] = useState<'left' | 'right'>('right');
+  const [page, setPage] = useState(1);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const changeTab = (next: TaskTab) => {
+    const prevIdx = taskTabs.findIndex(item => item.value === tab);
+    const nextIdx = taskTabs.findIndex(item => item.value === next);
+    setTabDir(nextIdx >= prevIdx ? 'right' : 'left');
+    setTab(next);
+    setPage(1);
+    if (panelRef.current) {
+      if (typeof panelRef.current.scrollTo === 'function') panelRef.current.scrollTo({ top: 0 });
+      else panelRef.current.scrollTop = 0;
+    }
+  };
+  const [scheduledDate] = useState(() => relativeDateKey(1));
   const [planning, setPlanning] = useState<{ id: string; cardId?: string; draft?: boolean } | null>(null);
   const [text, setText] = useState('');
-  const [history, setHistory] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [draftTaskId, setDraftTaskId] = useState(() => createId());
   const [sort, setSort] = useState<CreatedSort>('newest');
   const [assigning, setAssigning] = useState<{ id: string; cardId?: string } | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; cardId?: string } | null>(null);
@@ -69,6 +96,43 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
   const detailCard = cards.find(card => card.id === cardDetail?.cardId);
   const detailTodo = detailCard?.todos.find(todo => todo.id === cardDetail?.id);
   const [busy, setBusy] = useState(false);
+  const [dragTask, setDragTask] = useState<{ id: string; cardId?: string; isCompleted: boolean } | null>(null);
+  const [dropTab, setDropTab] = useState<TaskTab | null>(null);
+
+  const handleDropOnTab = (targetTab: TaskTab) => {
+    const item = dragTask;
+    setDragTask(null);
+    setDropTab(null);
+    if (!item) return;
+    if (targetTab === 'scheduled') {
+      setPlanning({ id: item.id, cardId: item.cardId });
+      return;
+    }
+    void run(async () => {
+      if (item.cardId) {
+        const card = cards.find(c => c.id === item.cardId);
+        if (!card) return;
+        await onUpdateCard(card.id, {
+          todos: card.todos.map(t => {
+            if (t.id !== item.id) return t;
+            if (targetTab === 'today') return { ...t, plannedDate: todayKey };
+            if (targetTab === 'undated') return { ...t, plannedDate: null };
+            if (targetTab === 'completed') return setTaskCompletion(t, true, userId);
+            if (targetTab === 'all' && t.isCompleted) return setTaskCompletion(t, false, userId);
+            return t;
+          }),
+        });
+      } else {
+        const task = tasks.find(t => t.id === item.id);
+        if (!task) return;
+        if (targetTab === 'today') await onSave({ ...task, plannedDate: todayKey });
+        else if (targetTab === 'undated') await onSave({ ...task, plannedDate: null });
+        else if (targetTab === 'completed') await onSave(setTaskCompletion(task, true, userId));
+        else if (targetTab === 'all' && task.isCompleted) await onSave(setTaskCompletion(task, false, userId));
+      }
+    });
+  };
+  const history = tab === 'completed';
   useEffect(() => {
     const url = new URL(window.location.href);
     const id = url.searchParams.get('task');
@@ -83,22 +147,14 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
     ...tasks.map(task => ({ ...task, card: null as CardItem | null, linkedNoteId: task.noteId ?? null })),
     ...cards.flatMap(card => card.todos.map(todo => ({ ...todo, workspaceId: card.workspaceId, card, linkedNoteId: card.id }))),
   ], [tasks, cards]);
-  const scopedRows = allRows.filter(row => history || (mode === 'notes'
-    ? !selectedNote || row.linkedNoteId === selectedNote.id
-    : matchesDay(row.plannedDate, day)));
-  const noteGroups = useMemo(() => {
-    const groups = new Map<string | null, { id: string | null; title: string; count: number }>();
-    const titles = new Map(cards.map(card => [card.id, card.title]));
-    for (const card of cards) groups.set(card.id, { id: card.id, title: card.title, count: 0 });
-    for (const row of allRows) {
-      if (row.isCompleted) continue;
-      const id = row.linkedNoteId;
-      const group = groups.get(id) ?? { id, title: id ? titles.get(id) ?? 'Нотатка' : 'Без нотатки', count: 0 };
-      group.count++;
-      groups.set(id, group);
-    }
-    return [...groups.values()];
-  }, [allRows, cards]);
+  const todayKey = localDateKey();
+  const scopedRows = allRows.filter(row => {
+    if (tab === 'completed') return row.isCompleted || taskHistory(row).some(event => event.status === 'completed');
+    if (tab === 'all') return true;
+    if (tab === 'today') return row.plannedDate === todayKey;
+    if (tab === 'scheduled') return Boolean(row.plannedDate && row.plannedDate !== todayKey);
+    return !row.plannedDate;
+  });
   const completed = scopedRows.filter(row => row.isCompleted).length;
   const total = scopedRows.length;
   useEffect(() => {
@@ -119,23 +175,34 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
   }, [pasteText, editing, cardDetail, planning, assigning, reminder, deleting, onPasteTasks]);
+  const normalizedQuery = activeQuery.trim().toLowerCase();
+  const cardTitleById = useMemo(() => new Map(cards.map(c => [c.id, c.title.toLowerCase()])), [cards]);
   const matchingRows = scopedRows
-    .filter(row => history ? taskHistory(row).some(event => event.status === 'completed') : !row.isCompleted)
+    .filter(row => {
+      const matchesStatus = history ? taskHistory(row).some(event => event.status === 'completed') : !row.isCompleted;
+      if (!matchesStatus) return false;
+      if (!normalizedQuery) return true;
+      const noteTitle = row.linkedNoteId ? cardTitleById.get(row.linkedNoteId) ?? '' : '';
+      const desc = 'description' in row && typeof row.description === 'string' ? row.description.toLowerCase() : '';
+      return row.text.toLowerCase().includes(normalizedQuery) || desc.includes(normalizedQuery) || noteTitle.includes(normalizedQuery);
+    });
   const rows = history
     ? matchingRows.sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
     : sortByCreated(matchingRows, sort, row => row.createdAt);
-  const showingNoteList = !history && mode === 'notes' && !selectedNote;
-  const quickDate = mode === 'notes' ? null : day === 'today' ? localDateKey()
-    : day === 'tomorrow' ? relativeDateKey(1) : day === 'scheduled' ? scheduledDate : null;
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const visibleRows = rows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const changePage = (next: number) => {
+    setPage(Math.max(1, Math.min(next, totalPages)));
+    if (panelRef.current) {
+      if (typeof panelRef.current.scrollTo === 'function') panelRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+      else panelRef.current.scrollTop = 0;
+    }
+  };
+  const quickDate = tab === 'today' ? todayKey : tab === 'scheduled' ? scheduledDate : null;
 
   async function addToScope(value: string) {
-    if (mode === 'notes' && selectedNote?.id) {
-      const card = cards.find(item => item.id === selectedNote.id);
-      if (!card) throw new Error('Нотатку не знайдено.');
-      await onUpdateCard(card.id, { todos: [...card.todos, {
-        id: createId(), text: value.trim(), isCompleted: false, createdAt: new Date().toISOString(),
-      }] });
-    } else await onAdd(value, quickDate);
+    await onAdd(value, quickDate);
   }
 
   async function importTasks(items: string[], cardId: string | null, date: string | null) {
@@ -207,103 +274,100 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
     finally { setBusy(false); }
   }
   return (
-    <div className="h-full overflow-y-auto px-3 py-4 md:px-8">
-      <div className="mx-auto max-w-3xl space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold text-white">{history ? 'Історія виконання' : 'Задачі'}</h1>
-          <div className="flex items-center gap-1">
-          <ExportMenu disabled={showingNoteList ? !noteGroups.length : !rows.length} getTable={() =>
-            showingNoteList
-              ? { title: 'Нотатки', columns: ['Назва', 'Активні задачі'], rows: noteGroups.map(group => [group.title, String(group.count)]) }
-              : tasksExport(rows, cards, members)} />
-          <ActionMenu label="Вигляд і фільтри задач" actions={[
-            ...([['date', 'За датою'], ['notes', 'За нотатками']] as const).map(([value, label]) => ({
-              label,
-              checked: mode === value && !history,
-              icon: value === 'date' ? <CalendarDays className="h-4 w-4" /> : <FileText className="h-4 w-4" />,
-              onSelect: () => {
-                setMode(!history && mode === value ? (value === 'date' ? 'notes' : 'date') : value);
-                setSelectedNote(null);
-                setHistory(false);
-              },
-            })),
-            ...([['newest', 'Спочатку нові'], ['oldest', 'Спочатку старі'], ['list', 'Порядок у списку']] as const).map(([value, label]) => ({
-              label: (sort === value ? '✓ ' : '') + label, icon: <ArrowDownUp className="h-4 w-4" />, onSelect: () => setSort(value),
-            })),
-            { label: history ? 'До активних задач' : 'Історія виконання', icon: <History className="h-4 w-4" />, onSelect: () => {
-              setHistory(value => !value);
-              setSelectedNote(null);
-            } },
-          ]}>{null}</ActionMenu>
+    <div className="relative flex h-full min-h-0 flex-col px-3 pb-3 pt-3 md:px-8">
+      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
+        {/* Fixed header, search & folder tabs */}
+        <div className="shrink-0">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <h1 className="text-base font-semibold text-white">Задачі <span className="text-xs font-medium text-teal-300">({rows.length})</span></h1>
+            <div className="flex items-center gap-1.5">
+              <CreatedSortPicker value={sort} onChange={setSort} />
+              <ExportMenu disabled={!rows.length} getTable={() => tasksExport(rows, cards, members)} />
+            </div>
+          </div>
+
+          <div className="relative mb-2.5">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={activeQuery}
+              onChange={event => { setQuery(event.target.value); setPage(1); }}
+              placeholder="Пошук задач за назвою або описом..."
+              aria-label="Пошук задач"
+              className="h-9 w-full rounded-xl border border-[#39545a] bg-[#263940]/70 pl-9 pr-8 text-xs text-slate-100 placeholder-slate-400 outline-none transition focus:border-teal-400/60"
+            />
+            {activeQuery && (
+              <button
+                type="button"
+                aria-label="Очистити пошук"
+                onClick={() => { setQuery(''); setPage(1); }}
+                className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div role="tablist" aria-label="Фільтр задач" className="folder-tabs">
+            {taskTabs.map(({ value, label }, index) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={tab === value}
+                tabIndex={tab === value ? 0 : -1}
+                onClick={() => changeTab(value)}
+                onDragOver={event => {
+                  if (!dragTask) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = 'move';
+                  if (dropTab !== value) setDropTab(value);
+                }}
+                onDragLeave={() => {
+                  if (dropTab === value) setDropTab(null);
+                }}
+                onDrop={event => {
+                  event.preventDefault();
+                  handleDropOnTab(value);
+                }}
+                onKeyDown={event => {
+                  const next = event.key === 'ArrowRight' ? (index + 1) % taskTabs.length
+                    : event.key === 'ArrowLeft' ? (index + taskTabs.length - 1) % taskTabs.length
+                    : event.key === 'Home' ? 0 : event.key === 'End' ? taskTabs.length - 1 : -1;
+                  if (next < 0) return;
+                  event.preventDefault();
+                  changeTab(taskTabs[next].value);
+                  (event.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus();
+                }}
+                className={`folder-tab ${dropTab === value ? 'folder-tab-drop' : ''}`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
-        {history ? <p className="text-sm text-slate-300">Виконані задачі з усіх нотаток і днів</p>
-          : mode === 'notes' ? <div className="flex items-center gap-2">
-            {selectedNote && <button type="button" aria-label="До списку нотаток" onClick={() => setSelectedNote(null)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-300 hover:bg-[#39545a]"><ArrowLeft className="h-5 w-5" /></button>}
-            <h2 className="min-w-0 text-base font-medium text-slate-100">{selectedNote
-              ? noteGroups.find(group => group.id === selectedNote.id)?.title ?? cards.find(card => card.id === selectedNote.id)?.title ?? 'Без нотатки'
-              : 'Нотатки'}</h2>
-          </div>
-          : <div role="tablist" aria-label="План за днями"
-            className="grid grid-cols-4 gap-1 rounded-xl border border-[#39545a] bg-[#1b2b33] p-1">
-            {dayTabs.map(({ value, label }, index) => <button key={value} type="button" role="tab"
-              aria-selected={day === value} tabIndex={day === value ? 0 : -1}
-              onClick={() => setDay(value)}
-              onKeyDown={event => {
-                const next = event.key === 'ArrowRight' ? (index + 1) % dayTabs.length
-                  : event.key === 'ArrowLeft' ? (index + dayTabs.length - 1) % dayTabs.length
-                  : event.key === 'Home' ? 0 : event.key === 'End' ? dayTabs.length - 1 : -1;
-                if (next < 0) return;
-                event.preventDefault();
-                setDay(dayTabs[next].value);
-                (event.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus();
-              }}
-              className={`min-h-9 rounded-lg px-1 text-xs font-medium sm:px-3 sm:text-sm ${day === value
-                ? 'bg-teal-700 text-white shadow-sm' : 'text-slate-300 hover:bg-[#30474d]'}`}>{label}</button>)}
-          </div>}
-        {showingNoteList && <div className="space-y-2">
-          {noteGroups.map(group => {
-            const groupCard = group.id ? cards.find(card => card.id === group.id) : undefined;
-            const themedColor = groupCard?.graphColor ? noteColor(groupCard.graphColor) : undefined;
-            return <button key={group.id ?? 'unlinked'} type="button"
-              onClick={() => setSelectedNote({ id: group.id })}
-              style={themedColor ? ({ '--note-color': themedColor } as React.CSSProperties) : undefined}
-              className={`task-list-row flex w-full items-center gap-3 rounded-xl border p-3 text-left ${themedColor
-                ? 'task-row-themed'
-                : 'border-[#39545a] bg-[#263940] hover:border-teal-500'}`}>
-              <FileText className={`h-5 w-5 shrink-0 ${themedColor ? 'task-row-accent' : 'text-teal-300'}`} />
-              <span className="min-w-0 flex-1 break-words text-sm text-slate-100">{group.title}</span>
-              <span className="text-xs text-slate-400">{group.count}</span>
-            </button>;
-          })}
-          {!noteGroups.length && <p className="text-sm text-slate-400">Нотаток поки немає.</p>}
-        </div>}
-        {!history && !showingNoteList && <form className="flex gap-2" onSubmit={event => {
-          event.preventDefault();
-          if (text.trim()) void run(async () => { await addToScope(text); setText(''); });
-        }}>
-          <input value={text} onChange={event => setText(event.target.value)} placeholder="Нова задача"
-            onPaste={event => {
-              const raw = event.clipboardData.getData('text/plain');
-              const html = event.clipboardData.getData('text/html');
-              if (taskImportItems(raw, html).length > 1) { event.preventDefault(); onPasteTasks(taskClipboardText(raw, html)); }
-            }}
-            aria-label="Нова задача" className="min-h-11 min-w-0 flex-1 rounded-xl border border-[#4b636d] bg-[#263940] px-3 text-base text-white outline-indigo-400" />
-          <button disabled={busy || !text.trim()} className="rounded-xl bg-indigo-600 px-3 text-white disabled:opacity-50" aria-label="Додати задачу"><Plus className="h-5 w-5" /></button>
-        </form>}
-        {!history && mode === 'date' && day === 'scheduled' && <label className="block text-xs text-slate-400">
-          Дата для нової задачі
-          <input type="date" value={scheduledDate} onChange={event => setScheduledDate(event.target.value || relativeDateKey(2))}
-            className="ml-2 rounded-lg bg-[#263940] p-2 text-slate-100" />
-        </label>}
+
+        {/* Scrollable folder tab panel */}
+        <div className="folder-tab-panel flex min-h-0 flex-1 flex-col overflow-hidden !p-0">
+        <div ref={panelRef} className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 pb-10">
+        <div key={`${tab}-${safePage}`} className={`space-y-3 ${tabDir === 'right' ? 'animate-slide-from-right' : 'animate-slide-from-left'}`}>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-        {!showingNoteList && !rows.length && <p className="text-sm text-slate-400">{history ? 'Історія цього списку поки порожня.' : 'У цьому списку поки немає активних задач.'}</p>}
+        {!rows.length && <p className="text-sm text-slate-400">{history ? 'Виконаних задач поки немає.' : 'У цьому списку поки немає активних задач.'}</p>}
         <div className="space-y-2">
-            {!showingNoteList && rows.map(row => {
+            {visibleRows.map(row => {
             const parentNote = row.linkedNoteId ? cards.find(card => card.id === row.linkedNoteId) : undefined;
             const themedColor = parentNote?.graphColor ? noteColor(parentNote.graphColor) : undefined;
             return <div key={(row.card?.id ?? 'standalone') + ':' + row.id}
+            draggable={!busy}
+            onDragStart={event => {
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', row.id);
+              setDragTask({ id: row.id, cardId: row.card?.id, isCompleted: row.isCompleted });
+            }}
+            onDragEnd={() => {
+              setDragTask(null);
+              setDropTab(null);
+            }}
             tabIndex={0} role="group" aria-label={'Задача: ' + row.text}
             style={themedColor ? ({ '--note-color': themedColor } as React.CSSProperties) : undefined}
             onKeyDown={event => {
@@ -359,31 +423,110 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
               if (row.card) await onUpdateCard(row.card.id, { todos: row.card.todos.map(t => t.id === row.id ? setTaskCompletion(t, false, userId) : t) });
               else await onSave(setTaskCompletion(tasks.find(t => t.id === row.id)!, false, userId));
             })} className={`rounded-lg px-3 py-2 text-xs font-medium ${themedColor ? 'task-row-pill' : 'bg-indigo-500/15 text-indigo-200'}`}>Відновити</button>}
-            <ActionMenu label="Дії з задачею" actions={[
-              { label: 'Запланувати на день', icon: <History className="h-5 w-5" />, onSelect: () => setPlanning({ id: row.id, cardId: row.card?.id }) },
-              { label: 'Деталі задачі', icon: <FileText className="h-5 w-5" />, onSelect: () => {
-                if (row.card) setCardDetail({ id: row.id, cardId: row.card.id });
-                else setEditing(tasks.find(task => task.id === row.id) ?? null);
-              } },
-              { label: row.assigneeId ? 'Виконавець: ' + (members.find(m => m.uid === row.assigneeId)?.displayName ?? 'Учасник') : 'Призначити виконавця', icon: <UserRound className="h-5 w-5" />, onSelect: () => setAssigning({ id: row.id, cardId: row.card?.id }) },
-              ...(!row.isCompleted ? [
-                { label: 'Надіслати push', icon: <Zap className="h-5 w-5" />, onSelect: () => {
-                  if (!row.assigneeId) { setAssigning({ id: row.id, cardId: row.card?.id }); return; }
-                  if (row.card) onPing(row.card, row.id);
-                  else onPingStandalone(tasks.find(t => t.id === row.id)!);
-                } },
-                { label: 'Запланувати нагадування', icon: <Bell className="h-5 w-5" />, onSelect: () => void openReminder(row) },
-              ] : []),
-            ]}>{null}</ActionMenu>
-            <button type="button" aria-label="Видалити задачу" title="Видалити задачу"
-              onClick={() => setDeleting({ id: row.id, cardId: row.card?.id })}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/15 hover:text-rose-300"><Trash2 className="h-5 w-5" /></button>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                aria-label="Редагувати задачу"
+                title="Редагувати задачу"
+                onClick={() => {
+                  if (row.card) setCardDetail({ id: row.id, cardId: row.card.id });
+                  else setEditing(tasks.find(task => task.id === row.id) ?? null);
+                }}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Видалити задачу"
+                title="Видалити задачу"
+                onClick={() => setDeleting({ id: row.id, cardId: row.card?.id })}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-500/15 hover:text-rose-300"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
           </div>;
             })}
         </div>
+        </div>
+        </div>
+        </div>
+
+        {/* Fixed bottom bar: pagination + add button */}
+        <div className="shrink-0 pt-2.5">
+          <div className="flex flex-nowrap items-center justify-between gap-2">
+            <PaginationBar page={safePage} totalPages={totalPages} onChange={changePage} />
+            <button
+              type="button"
+              aria-label="Додати задачу"
+              title="Додати задачу"
+              onClick={() => { setText(''); setDraftTaskId(createId()); setCreating(true); }}
+              className="fab-solid ml-auto inline-flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full text-sm font-semibold text-white transition active:scale-[0.97] sm:h-11 sm:w-auto sm:px-5"
+            >
+              <Plus className="h-5 w-5" />
+              <span className="hidden sm:inline">Задача</span>
+            </button>
+          </div>
+        </div>
       </div>
+      {creating && (
+        <TaskDetailModal
+          isNew
+          text={text}
+          description=""
+          isCompleted={false}
+          plannedDate={quickDate}
+          canChangeNote
+          cards={cards}
+          members={members}
+          workspaceId={cards[0]?.workspaceId ?? tasks[0]?.workspaceId}
+          attachmentKey={taskAttachmentKey(draftTaskId)}
+          busy={busy}
+          onClose={() => { if (!busy) setCreating(false); }}
+          onSave={(patch) =>
+            run(async () => {
+              const targetCard = patch.noteId ? cards.find(c => c.id === patch.noteId) : undefined;
+              const createdAt = new Date().toISOString();
+              if (targetCard) {
+                const newTodo = {
+                  id: draftTaskId,
+                  text: patch.text,
+                  isCompleted: patch.isCompleted,
+                  createdAt,
+                  ...(quickDate ? { plannedDate: quickDate } : {}),
+                  ...(patch.assigneeId ? { assigneeId: patch.assigneeId } : {}),
+                  ...(patch.description?.trim() ? { description: patch.description } : {}),
+                  ...(patch.descriptionImages?.length ? { descriptionImages: patch.descriptionImages } : {}),
+                };
+                await onUpdateCard(targetCard.id, { todos: [...targetCard.todos, newTodo] });
+              } else {
+                const wsId = cards[0]?.workspaceId ?? tasks[0]?.workspaceId;
+                const hasExtra = Boolean(patch.description?.trim() || patch.descriptionImages?.length || patch.assigneeId || patch.isCompleted);
+                if (wsId && hasExtra) {
+                  await onSave({
+                    id: draftTaskId,
+                    workspaceId: wsId,
+                    text: patch.text,
+                    isCompleted: patch.isCompleted,
+                    createdAt,
+                    ...(quickDate ? { plannedDate: quickDate } : {}),
+                    ...(patch.assigneeId ? { assigneeId: patch.assigneeId } : {}),
+                    ...(patch.description?.trim() ? { description: patch.description } : {}),
+                    ...(patch.descriptionImages?.length ? { descriptionImages: patch.descriptionImages } : {}),
+                  });
+                } else {
+                  await addToScope(patch.text);
+                }
+              }
+              setText('');
+              setCreating(false);
+            })
+          }
+        />
+      )}
       {pasteText !== null && <TaskImportModal initialText={pasteText} cards={cards}
-        initialCardId={mode === 'notes' ? selectedNote?.id ?? undefined : undefined} initialDate={quickDate ?? undefined}
+        initialDate={quickDate ?? undefined}
         onImport={importTasks} onClose={onClosePaste} />}
       {planning && <TaskPlanDialog
         value={planning.draft ? editing?.plannedDate : planning.cardId ? cards.find(card => card.id === planning.cardId)?.todos.find(todo => todo.id === planning.id)?.plannedDate
@@ -424,6 +567,8 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
         <TaskDetailModal
           accentColor={detailCard.graphColor}
           text={detailTodo.text}
+          description={detailTodo.description ?? ''}
+          descriptionImages={detailTodo.descriptionImages ?? []}
           isCompleted={detailTodo.isCompleted}
           createdAt={detailTodo.createdAt}
           plannedDate={detailTodo.plannedDate}
@@ -464,15 +609,19 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
           onSave={(patch) =>
             run(async () => {
               await onUpdateCard(detailCard.id, {
-                todos: detailCard.todos.map((t) =>
-                  t.id === detailTodo.id
-                    ? {
-                        ...setTaskCompletion(t, patch.isCompleted, userId),
-                        text: patch.text,
-                        assigneeId: patch.assigneeId ?? null,
-                      }
-                    : t,
-                ),
+                todos: detailCard.todos.map((t) => {
+                  if (t.id !== detailTodo.id) return t;
+                  const updated = {
+                    ...setTaskCompletion(t, patch.isCompleted, userId),
+                    text: patch.text,
+                    assigneeId: patch.assigneeId ?? null,
+                  };
+                  if (patch.description?.trim()) updated.description = patch.description;
+                  else delete updated.description;
+                  if (patch.descriptionImages?.length) updated.descriptionImages = patch.descriptionImages;
+                  else delete updated.descriptionImages;
+                  return updated;
+                }),
               });
               setCardDetail(null);
             })
@@ -482,6 +631,8 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
       {editing && (
         <TaskDetailModal
           text={editing.text}
+          description={editing.description ?? ''}
+          descriptionImages={editing.descriptionImages ?? []}
           isCompleted={editing.isCompleted}
           createdAt={editing.createdAt}
           plannedDate={editing.plannedDate}
@@ -515,12 +666,17 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, onAdd, 
           }}
           onSave={(patch) =>
             run(async () => {
-              await onSave({
+              const updated: StandaloneTask = {
                 ...setTaskCompletion(editing, patch.isCompleted, userId),
                 text: patch.text,
                 noteId: patch.noteId ?? null,
                 assigneeId: patch.assigneeId ?? null,
-              });
+              };
+              if (patch.description?.trim()) updated.description = patch.description;
+              else delete updated.description;
+              if (patch.descriptionImages?.length) updated.descriptionImages = patch.descriptionImages;
+              else delete updated.descriptionImages;
+              await onSave(updated);
               setEditing(null);
             })
           }

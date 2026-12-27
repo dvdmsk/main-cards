@@ -33,7 +33,6 @@ import type { StandaloneTask } from '../../hooks/useStandaloneTasks';
 import { createId } from '../../lib/tree';
 import { setTaskCompletion } from '../../lib/taskHistory';
 import { Modal } from '../ui/Modal';
-import { OptionPicker } from '../ui/OptionPicker';
 import { NoteVisualDialog } from './NoteVisual';
 import { TaskDetailModal } from '../tasks/TaskDetailModal';
 import { taskAttachmentKey, standaloneAttachmentKey } from '../../lib/taskAttachments';
@@ -95,6 +94,7 @@ function CanvasGraphInner({
   const visualCard = cards.find(card => card.id === visualCardId);
   const [taskEditor, setTaskEditor] = useState<{ task?: GraphTask; noteId: string | null; text: string; completed: boolean } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const draftNewTaskId = useMemo(() => createId(), [Boolean(taskEditor && !taskEditor.task)]);
   const [deleting, setDeleting] = useState(false);
   const { fitView, getViewport, setViewport } = useReactFlow();
   const touchPan = useRef<{
@@ -497,6 +497,8 @@ function CanvasGraphInner({
           <TaskDetailModal
             accentColor={parentCard?.graphColor}
             text={activeTask.item.text}
+            description={activeTask.item.description ?? ''}
+            descriptionImages={activeTask.item.descriptionImages ?? []}
             isCompleted={activeTask.item.isCompleted}
             createdAt={activeTask.item.createdAt}
             plannedDate={activeTask.item.plannedDate}
@@ -516,6 +518,8 @@ function CanvasGraphInner({
               const nextPatch: Record<string, unknown> = {
                 ...item,
                 text: patch.text,
+                description: patch.description?.trim() ? patch.description : null,
+                descriptionImages: patch.descriptionImages?.length ? patch.descriptionImages : [],
                 assigneeId: patch.assigneeId ?? null,
               };
               if (!activeTask.cardId && 'noteId' in patch) nextPatch.noteId = patch.noteId;
@@ -527,56 +531,46 @@ function CanvasGraphInner({
         );
       })()}
       {taskEditor && !taskEditor.task && (
-        <Modal
+        <TaskDetailModal
+          isNew
           accentColor={cards.find(card => card.id === taskEditor.noteId)?.graphColor}
-          ariaLabel="Нова задача"
+          text={taskEditor.text}
+          description=""
+          isCompleted={false}
+          noteId={taskEditor.noteId ?? null}
+          canChangeNote
+          cards={cards}
+          members={members}
+          workspaceId={cards[0]?.workspaceId ?? tasks[0]?.workspaceId}
+          attachmentKey={taskAttachmentKey(draftNewTaskId, taskEditor.noteId ?? undefined)}
           onClose={() => setTaskEditor(null)}
-          zIndexClass="z-[110]"
-          panelClassName="w-full max-w-md rounded-2xl border border-[#39545a] bg-[#1e2f35] p-5 shadow-2xl"
-        >
-          <h2 className="mb-3 text-base font-semibold text-white">Нова задача</h2>
-          <form onSubmit={event => {
-            event.preventDefault();
-            if (!taskEditor.text.trim()) return;
-            const editor = taskEditor;
+          onSave={(patch) => {
             const save = async () => {
-              if (editor.noteId) {
-                const card = cards.find(item => item.id === editor.noteId);
+              if (patch.noteId) {
+                const card = cards.find(item => item.id === patch.noteId);
                 if (!card) throw new Error('Нотатку не знайдено.');
-                await onUpdateCard(card.id, { todos: [...card.todos, { id: createId(), text: editor.text.trim(), isCompleted: false, createdAt: new Date().toISOString() }] });
+                const newTodo = {
+                  id: draftNewTaskId,
+                  text: patch.text,
+                  isCompleted: patch.isCompleted,
+                  createdAt: new Date().toISOString(),
+                  ...(patch.assigneeId ? { assigneeId: patch.assigneeId } : {}),
+                  ...(patch.description?.trim() ? { description: patch.description } : {}),
+                  ...(patch.descriptionImages?.length ? { descriptionImages: patch.descriptionImages } : {}),
+                };
+                await onUpdateCard(card.id, { todos: [...card.todos, newTodo] });
                 setNoteVisibility(previous => {
                   const next = { ...previous, [card.id]: true };
                   writeJsonStorage('mindcards_graph_visible_notes_v2', next);
                   return next;
                 });
               } else {
-                await onAddTask(editor.text.trim());
+                await onAddTask(patch.text);
               }
             };
             void save().then(() => setTaskEditor(null)).catch(() => onError('Не вдалося зберегти задачу.'));
-          }}>
-            <textarea
-              autoFocus
-              rows={3}
-              value={taskEditor.text}
-              onChange={event => setTaskEditor({ ...taskEditor, text: event.target.value })}
-              placeholder="Опишіть задачу..."
-              aria-label="Текст задачі"
-              className="mb-3 w-full resize-y rounded-xl border border-[#324a52] bg-[#162328] p-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-teal-500/60"
-            />
-            <OptionPicker
-              label="Нотатка"
-              className="mb-4 w-full"
-              value={taskEditor.noteId ?? ''}
-              onChange={value => setTaskEditor({ ...taskEditor, noteId: value || null })}
-              options={[{ value: '', label: 'Без нотатки' }, ...cards.map(card => ({ value: card.id, label: card.title }))]}
-            />
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setTaskEditor(null)} className="h-9 rounded-lg px-3 text-xs font-medium text-slate-300 hover:bg-[#2a4149]">Скасувати</button>
-              <button disabled={!taskEditor.text.trim()} className="h-9 rounded-lg bg-teal-600 px-4 text-xs font-semibold text-white hover:bg-teal-500 disabled:opacity-50">Додати</button>
-            </div>
-          </form>
-        </Modal>
+          }}
+        />
       )}
       {confirmDelete && taskEditor?.task && <Modal ariaLabel="Видалити задачу" zIndexClass="z-[130]"
         onClose={() => { if (!deleting) setConfirmDelete(false); }}>
@@ -625,13 +619,13 @@ function CanvasGraphInner({
       {taskError && <p role="alert" className="absolute bottom-12 left-3 rounded-lg bg-[#263940] p-2 text-sm text-rose-300">{taskError}</p>}
       {visualCard && <NoteVisualDialog key={visualCard.id} card={visualCard}
         onSave={patch => onUpdateCard(visualCard.id, patch)} onClose={() => setVisualCardId(null)} />}
-      <div className="absolute left-3 top-3 z-10 flex items-center gap-1 rounded-xl border border-[#39545a] bg-[#263940] p-1">
+      <div className="graph-floating-bar absolute left-3 top-3 z-10 flex items-center gap-1 rounded-xl border p-1">
         <button type="button" aria-label="Додати задачу" title="Додати задачу" onClick={() => openNewTask(null)}
-          className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-teal-300 hover:bg-[#39545a]">
+          className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm text-teal-300 hover:bg-[#39545a]">
           <ListPlus className="h-5 w-5" /><span className="sm:hidden">Задача</span><span className="hidden sm:inline">Додати задачу</span>
         </button>
         <button type="button" aria-label="Додати нотатку" title="Додати нотатку" onClick={() => onAddChild(null)}
-          className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-teal-300 hover:bg-[#39545a]">
+          className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm text-teal-300 hover:bg-[#39545a]">
           <FilePlus2 className="h-5 w-5" /><span className="sm:hidden">Нотатка</span><span className="hidden sm:inline">Додати нотатку</span>
         </button>
       </div>
@@ -639,7 +633,7 @@ function CanvasGraphInner({
         type="button"
         onClick={() => setLayoutRequest({})}
         title="Автоматично вирівняти граф"
-        className="absolute right-3 top-3 z-10 inline-flex h-11 items-center gap-2 rounded-xl border border-[#39545a] bg-[#263940] px-3 text-sm font-semibold text-slate-300 transition-colors hover:border-indigo-500/50 hover:text-white"
+        className="graph-floating-bar absolute right-3 top-3 z-10 inline-flex h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold text-slate-200 transition-colors hover:text-white"
       >
         <LayoutGrid className="h-5 w-5 text-indigo-400" />
         <span className="hidden sm:inline">Вирівняти</span>

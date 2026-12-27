@@ -140,7 +140,7 @@ export function PasteModal({
               <PasteTextButton fullWidth onImage={file => { void form.addImage(file); setPreview(false); }} onText={text => { form.insertText(text); setPreview(false); }}
                 onFallback={() => { setPreview(false); requestAnimationFrame(() => form.textRef.current?.focus({ preventScroll: true })); }} />
             </div>
-            {!preview && form.images.length > 0 && <p className="mb-1 text-xs text-slate-400">▧ — місце зображення</p>}
+            {!preview && form.images.length > 0 && <p className="mb-1 text-xs text-slate-400">[🖼 Фото] — місце зображення</p>}
             {preview ? (
               <div className="markdown-card prose prose-invert prose-sm min-h-44 max-w-none rounded-xl border border-[#39545a] bg-[#1b2b33] p-3 text-slate-200">
                 <MarkdownContent text={form.rawMarkdown} images={form.images} />

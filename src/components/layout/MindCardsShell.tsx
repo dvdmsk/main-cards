@@ -2,7 +2,6 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import type { User } from 'firebase/auth';
 import { useCards } from '../../hooks/useCards';
 import { useClipboardPaste } from '../../hooks/useClipboardPaste';
-import { useIsDesktop } from '../../hooks/useIsDesktop';
 import { useMindCardsActions } from '../../hooks/useMindCardsActions';
 import { useReminderNotifications } from '../../hooks/useReminderNotifications';
 import { useToast } from '../../hooks/useToast';
@@ -10,11 +9,10 @@ import { useWorkspaceInvite } from '../../hooks/useWorkspaceInvite';
 import { useWorkspaceSession } from '../../hooks/useWorkspaceSession';
 import { DEFAULT_WORKSPACE_ID, useWorkspaces } from '../../hooks/useWorkspaces';
 import { registerPush, removeReminder, sendNudge, sendTaskNudge, unlockReminderSound } from '../../lib/reminders';
-import { computeBranchStats } from '../../lib/tree';
+import { computeBranchStats, createId } from '../../lib/tree';
 import { readTaskClipboard } from '../../lib/taskPlanning';
 import { detachNoteTask } from '../../lib/detachTask';
-import type { TaskStats } from '../../types/card';
-import type { WorkspaceMember } from '../../types/card';
+import type { CardItem, TaskStats, WorkspaceMember } from '../../types/card';
 import { AssetLoadBoundary } from './AssetLoadBoundary';
 import { CardDetailModal } from '../card-detail/CardDetailModal';
 import { MobileListView } from '../list-view/MobileListView';
@@ -24,14 +22,12 @@ import { useStandaloneTasks } from '../../hooks/useStandaloneTasks';
 import { DeleteConfirmModal } from '../modals/DeleteConfirmModal';
 import { Modal } from '../ui/Modal';
 import { PasteModal } from '../paste/PasteModal';
-import { SidebarTree } from '../sidebar/SidebarTree';
 import { Toast } from '../ui/Toast';
 import { MobileWorkspaceBar } from '../workspace/MobileWorkspaceBar';
 import { WorkspaceSettingsModal } from '../workspace/WorkspaceSettingsModal';
 import { RenameWorkspaceModal } from '../workspace/RenameWorkspaceModal';
 import { WorkspaceMembersModal } from '../workspace/WorkspaceMembersModal';
 import { TopBar } from './TopBar';
-import { Network } from 'lucide-react';
 
 const CanvasGraph = lazy(() => import('../canvas/CanvasGraph').then(module => ({ default: module.CanvasGraph })));
 
@@ -48,7 +44,6 @@ export function MindCardsShell({
   onSignIn,
   onLogout,
 }: MindCardsShellProps) {
-  const isDesktop = useIsDesktop();
   const { toast, showToast } = useToast();
   const session = useWorkspaceSession(user?.uid ?? null);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
@@ -58,7 +53,6 @@ export function MindCardsShell({
   const [leaveWorkspaceId, setLeaveWorkspaceId] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [view, setView] = useState<'cards' | 'tasks' | 'graph'>(() => new URL(window.location.href).searchParams.has('task') ? 'tasks' : 'cards');
-  const [previousView, setPreviousView] = useState<'cards' | 'tasks'>('cards');
 
   const currentMember = useMemo<WorkspaceMember | null>(
     () =>
@@ -88,6 +82,7 @@ export function MindCardsShell({
   } = useWorkspaces(currentMember);
 
   const [workspaceSettingsOpen, setWorkspaceSettingsOpen] = useState(false);
+  const [draftNewCard, setDraftNewCard] = useState<CardItem | null>(null);
   const validatedWorkspaceScope = useRef<string | null>(null);
   useEffect(() => {
     const scope = user?.uid ?? 'local';
@@ -218,6 +213,26 @@ export function MindCardsShell({
     showToast,
   });
 
+  const openNewCard = useCallback((parentId: string | null) => {
+    const now = new Date().toISOString();
+    setDraftNewCard({
+      id: createId(),
+      userId: user?.uid ?? 'local-demo',
+      workspaceId: currentWorkspaceId,
+      parentId,
+      order: workspaceCards.filter(c => (c.parentId ?? null) === parentId).length,
+      title: '',
+      contentMarkdown: '',
+      contentHtml: '',
+      todos: [],
+      links: [],
+      images: [],
+      createdAt: now,
+      copiedAt: now,
+      updatedAt: now,
+    });
+  }, [user?.uid, currentWorkspaceId, workspaceCards]);
+
   const membersModalWorkspace = membersWorkspaceId
     ? workspaces.find((w) => w.id === membersWorkspaceId) ?? null
     : null;
@@ -228,7 +243,7 @@ export function MindCardsShell({
       <TopBar
         stats={view === 'tasks' && taskScopeStats ? taskScopeStats : stats}
         statsScope={session.statsScope}
-        onToggleStatsScope={session.toggleStatsScope}
+        onToggleStatsScope={() => setView('tasks')}
         hasSelectedCard={view !== 'tasks' && Boolean(selectedCard)}
         searchQuery={session.searchQuery}
         onSearchChange={session.setSearchQuery}
@@ -330,72 +345,33 @@ export function MindCardsShell({
         </div>
       )}
 
-      {!isDesktop && (
-        <MobileWorkspaceBar
-          onOpenSettings={() => setWorkspaceSettingsOpen(true)}
-          workspaces={workspaces}
-          currentUserId={user?.uid ?? null}
-          onLeaveWorkspace={setLeaveWorkspaceId}
-          selectedWorkspaceId={currentWorkspaceId}
-          onSelectWorkspace={session.selectWorkspace}
-          onAddWorkspace={actions.handleAddWorkspace}
-          onRenameWorkspace={actions.requestRenameWorkspace}
-          onDeleteWorkspace={(id) => actions.setDeleteTarget({ kind: 'workspace', id })}
-          onManageMembers={setMembersWorkspaceId}
-        />
-      )}
+      <MobileWorkspaceBar
+        onOpenSettings={() => setWorkspaceSettingsOpen(true)}
+        workspaces={workspaces}
+        currentUserId={user?.uid ?? null}
+        onLeaveWorkspace={setLeaveWorkspaceId}
+        selectedWorkspaceId={currentWorkspaceId}
+        onSelectWorkspace={session.selectWorkspace}
+        onAddWorkspace={actions.handleAddWorkspace}
+        onRenameWorkspace={actions.requestRenameWorkspace}
+        onDeleteWorkspace={(id) => actions.setDeleteTarget({ kind: 'workspace', id })}
+        onManageMembers={setMembersWorkspaceId}
+        activeView={view}
+        onSelectView={setView}
+      />
 
       {analyticsOpen && <TaskAnalytics cards={workspaceCards} tasks={standalone.tasks} userId={user?.uid ?? null}
         workspaceName={currentWorkspaceName} error={standalone.error} onClose={() => setAnalyticsOpen(false)} />}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        {session.sidebarOpen && isDesktop && (
-          <div className="hidden h-full md:flex">
-            <SidebarTree
-              onOpenWorkspaceSettings={() => setWorkspaceSettingsOpen(true)}
-              workspaces={workspaces}
-              currentUserId={user?.uid ?? null}
-              onLeaveWorkspace={setLeaveWorkspaceId}
-              activeWorkspaceId={currentWorkspaceId}
-              allCards={cards}
-              workspaceCards={workspaceCards}
-              selectedCardId={session.selectedCardId}
-              searchQuery={session.searchQuery}
-              onSelectWorkspace={session.selectWorkspace}
-              onAddWorkspace={actions.handleAddWorkspace}
-              onDeleteWorkspace={(id) => actions.setDeleteTarget({ kind: 'workspace', id })}
-              onRenameWorkspace={actions.requestRenameWorkspace}
-              onManageMembers={setMembersWorkspaceId}
-              onSelectCard={session.setSelectedCardId}
-              onAddCard={clipboard.handleCreateChild}
-              onDeleteCard={(id) => actions.setDeleteTarget({ kind: 'card', id })}
-            />
-          </div>
-        )}
-
         <main className="relative h-full min-w-0 flex-1 overflow-hidden">
           <div className="flex h-full min-h-0 flex-col">
-          <div className="glass-chrome-sub flex shrink-0 items-center gap-1.5 border-b border-white/10 px-3 py-2">
-            {(['cards', 'tasks'] as const).map(item => (
-              <button key={item} type="button" onClick={() => setView(item)} aria-pressed={view === item}
-                className={`rounded-lg px-3 py-2 text-sm ${view === item ? 'bg-indigo-600 text-white' : 'bg-[#263940] text-slate-400'}`}>
-                {item === 'cards' ? 'Нотатки' : 'Задачі'}
-              </button>
-            ))}
-            <button type="button" aria-label={view === 'graph' ? 'Вийти з графа' : 'Показати граф'}
-              title={view === 'graph' ? 'Вийти з графа' : 'Показати граф'} aria-pressed={view === 'graph'}
-              onClick={() => {
-                if (view === 'graph') setView(previousView);
-                else { setPreviousView(view); setView('graph'); }
-              }}
-              className={`ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${view === 'graph' ? 'bg-indigo-600 text-white' : 'bg-[#263940] text-slate-400 hover:text-white'}`}>
-              <Network className="h-5 w-5" />
-            </button>
-          </div>
           <div className="min-h-0 flex-1">
           {view === 'tasks' ? (
             <div className="h-full">
               <UnifiedTasksView key={currentWorkspaceId} cards={workspaceCards} tasks={standalone.tasks}
                 members={currentWorkspaceMembers} userId={user?.uid ?? null} error={standalone.error}
+                searchQuery={session.searchQuery}
+                onSearchChange={session.setSearchQuery}
                 onAdd={standalone.add} onAddMany={standalone.addMany} onSave={standalone.save} onDelete={standalone.remove}
                 pasteText={taskPaste} onPasteTasks={setTaskPaste} onClosePaste={() => setTaskPaste(null)}
                 onScopeStats={setTaskScopeStats}
@@ -423,9 +399,11 @@ export function MindCardsShell({
               cards={workspaceCards}
               currentParentId={session.mobileParentId}
               stats={stats}
+              searchQuery={session.searchQuery}
+              onSearchChange={session.setSearchQuery}
               onNavigateParent={session.setMobileParentId}
               onOpenCard={session.setSelectedCardId}
-              onAddCard={clipboard.handleCreateChild}
+              onAddCard={openNewCard}
               onDeleteCard={(id) => actions.setDeleteTarget({ kind: 'card', id })}
             />
           ) : (
@@ -458,7 +436,7 @@ export function MindCardsShell({
               onError={showToast}
               selectedCardId={null}
               onSelectCard={session.setSelectedCardId}
-              onAddChild={clipboard.handleCreateChild}
+              onAddChild={openNewCard}
               onConnectCards={actions.handleConnectCards}
               onDisconnectCards={actions.handleDisconnectCards}
               onMoveNode={updatePosition}
@@ -483,9 +461,48 @@ export function MindCardsShell({
           blockEscapeClose={clipboard.pasteModalOpen}
           onClose={() => session.setSelectedCardId(null)}
           onUpdate={updateCard}
-          onAddChild={clipboard.handleCreateChild}
+          onAddChild={openNewCard}
           onDelete={actions.handleDeleteCard}
           onSelectCard={session.setSelectedCardId}
+          onToast={showToast}
+        />
+      )}
+
+      {draftNewCard && (
+        <CardDetailModal
+          card={draftNewCard}
+          userId={user?.uid ?? null}
+          currentUserName={currentMember?.displayName}
+          workspaceName={currentWorkspaceName}
+          workspaceCards={workspaceCards}
+          workspaceMembers={currentWorkspaceMembers}
+          blockEscapeClose={clipboard.pasteModalOpen}
+          onClose={() => setDraftNewCard(null)}
+          onUpdate={async (_id, patch) => {
+            const created = await addCard({
+              workspaceId: currentWorkspaceId,
+              parentId: draftNewCard.parentId,
+              title: patch.title?.trim() || 'Нова нотатка',
+              contentMarkdown: patch.contentMarkdown ?? '',
+              contentHtml: patch.contentHtml ?? '',
+              images: patch.images ?? [],
+            });
+            const extra: Partial<CardItem> = {};
+            if (patch.todos?.length) extra.todos = patch.todos;
+            if (patch.links?.length) extra.links = patch.links;
+            if (patch.graphColor) extra.graphColor = patch.graphColor;
+            if (patch.graphVisual) extra.graphVisual = patch.graphVisual;
+            if (Object.keys(extra).length > 0) await updateCard(created.id, extra);
+            setDraftNewCard(null);
+            session.setSelectedCardId(created.id);
+            showToast('Нотатку створено');
+          }}
+          onAddChild={openNewCard}
+          onDelete={async () => setDraftNewCard(null)}
+          onSelectCard={(id) => {
+            setDraftNewCard(null);
+            session.setSelectedCardId(id);
+          }}
           onToast={showToast}
         />
       )}

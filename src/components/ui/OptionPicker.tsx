@@ -106,10 +106,10 @@ export function OptionPicker({ label, value, options, onChange, className = '', 
           {options.map(option => (
             <button key={option.value} type="button" role="option" aria-selected={option.value === value}
               onClick={() => { onChange(option.value); setPosition(null); trigger.current?.focus(); }}
-              className={`flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-sm outline-none hover:bg-[#303a50] focus:bg-[#303a50] ${option.value === value ? 'bg-indigo-500/15 text-indigo-200' : 'text-slate-200'}`}>
+              className={`picker-option flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-sm outline-none ${option.value === value ? 'text-white' : 'text-slate-200'}`}>
               <Avatar option={option} />
               <span className="min-w-0 flex-1 truncate">{option.label}</span>
-              {option.value === value && <Check className="h-4 w-4 text-indigo-300" />}
+              {option.value === value && <Check className="h-4 w-4 text-teal-300" />}
             </button>
           ))}
         </div>, document.body)}

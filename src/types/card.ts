@@ -34,6 +34,8 @@ export interface TodoItem {
   createdAt?: string;
   id: string;
   text: string;
+  description?: string;
+  descriptionImages?: CardImage[];
   isCompleted: boolean;
   statusHistory?: TaskStatusEvent[];
   completedAt?: string | null;

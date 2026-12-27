@@ -18,7 +18,7 @@ export function removeImageReferences(text: string, id: string) {
 }
 
 const internalImagePattern = /!\[[^\]\n]*\]\(#card-image-[^\s)]+\)/g;
-export const IMAGE_EDITOR_MARKER = '▧';
+export const IMAGE_EDITOR_MARKER = '[🖼 Фото]';
 
 /** Show a single marker in the editor and keep the full reference in storage. */
 export function visibleImageText(text: string) {

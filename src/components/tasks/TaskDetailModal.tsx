@@ -6,21 +6,26 @@ import {
   Check,
   Clock,
   FileText,
-  Pencil,
+  RotateCcw,
+  Save,
   Trash2,
   X,
   Zap,
 } from 'lucide-react';
-import type { CardItem, WorkspaceMember } from '../../types/card';
+import type { CardImage, CardItem, WorkspaceMember } from '../../types/card';
 import { formatCreatedAt } from '../../lib/createdDates';
+import { CardContentSection } from '../card-detail/CardContentSection';
 import { Modal } from '../ui/Modal';
 import { OptionPicker } from '../ui/OptionPicker';
 import { TaskText, taskTextParts } from '../ui/TaskText';
 import { TaskAttachments } from './TaskAttachments';
 
 export interface TaskDetailModalProps {
+  isNew?: boolean;
   accentColor?: string | null;
   text: string;
+  description?: string;
+  descriptionImages?: CardImage[];
   isCompleted: boolean;
   createdAt?: string | null;
   plannedDate?: string | null;
@@ -36,6 +41,8 @@ export interface TaskDetailModalProps {
   onClose: () => void;
   onSave: (patch: {
     text: string;
+    description?: string;
+    descriptionImages?: CardImage[];
     isCompleted: boolean;
     noteId?: string | null;
     assigneeId?: string | null;
@@ -47,9 +54,14 @@ export interface TaskDetailModalProps {
   onDelete?: () => void;
 }
 
+const EMPTY_IMAGES: CardImage[] = [];
+
 export function TaskDetailModal({
+  isNew = false,
   accentColor,
   text: initialText,
+  description: initialDescription = '',
+  descriptionImages: initialDescriptionImages = EMPTY_IMAGES,
   isCompleted: initialCompleted,
   createdAt,
   plannedDate,
@@ -71,23 +83,34 @@ export function TaskDetailModal({
   onDelete,
 }: TaskDetailModalProps) {
   const [text, setText] = useState(initialText);
+  const [description, setDescription] = useState(initialDescription);
+  const [descriptionImages, setDescriptionImages] = useState<CardImage[]>(initialDescriptionImages);
   const [isCompleted, setIsCompleted] = useState(initialCompleted);
   const [noteId, setNoteId] = useState<string | null>(initialNoteId);
   const [assigneeId, setAssigneeId] = useState<string | null>(initialAssigneeId);
-  const [isEditingText, setIsEditingText] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
+
+  const imagesKey = initialDescriptionImages.map((img) => img.id).join(',');
 
   useEffect(() => {
     setText(initialText);
+    setDescription(initialDescription);
+    setDescriptionImages(initialDescriptionImages);
     setIsCompleted(initialCompleted);
     setNoteId(initialNoteId);
     setAssigneeId(initialAssigneeId);
-    setIsEditingText(false);
-  }, [initialText, initialCompleted, initialNoteId, initialAssigneeId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialText, initialDescription, imagesKey, initialCompleted, initialNoteId, initialAssigneeId]);
 
   const trimmed = text.trim();
-  const hasLinks = taskTextParts(text).some((part) => part.href);
+  const hasTitleLinks = taskTextParts(text).some((part) => part.href);
+  const imagesDirty =
+    descriptionImages.length !== initialDescriptionImages.length ||
+    descriptionImages.some((img, i) => img.id !== initialDescriptionImages[i]?.id);
   const isDirty =
     trimmed !== initialText.trim() ||
+    description !== initialDescription ||
+    imagesDirty ||
     isCompleted !== initialCompleted ||
     (canChangeNote && noteId !== initialNoteId) ||
     assigneeId !== initialAssigneeId;
@@ -97,32 +120,47 @@ export function TaskDetailModal({
     if (!trimmed || busy) return;
     void onSave({
       text: trimmed,
+      description,
+      descriptionImages,
       isCompleted,
       ...(canChangeNote ? { noteId } : {}),
       assigneeId,
     });
   };
 
+  const discard = () => {
+    setText(initialText);
+    setDescription(initialDescription);
+    setDescriptionImages(initialDescriptionImages);
+    setIsCompleted(initialCompleted);
+    setNoteId(initialNoteId);
+    setAssigneeId(initialAssigneeId);
+    setResetKey((k) => k + 1);
+  };
+
   const resolvedNoteTitle =
     noteTitle ?? (noteId ? cards.find((c) => c.id === noteId)?.title : undefined);
+
+  const ariaLabel = isNew ? 'Нова задача' : 'Деталі задачі';
+  const showSave = isNew ? Boolean(trimmed) : isDirty;
 
   return (
     <Modal
       accentColor={accentColor}
       onClose={onClose}
-      ariaLabel="Деталі задачі"
+      ariaLabel={ariaLabel}
       zIndexClass="z-[110]"
-      panelClassName="max-h-[90dvh] w-full max-w-lg overflow-hidden rounded-2xl border border-[#39545a] bg-[#1e2f35] shadow-2xl flex flex-col"
+      panelClassName="max-h-[92dvh] w-full max-w-2xl overflow-hidden rounded-2xl border border-[#39545a] bg-[#1e2f35] shadow-2xl flex flex-col"
     >
       {/* Header */}
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#324a52] px-5 py-3.5">
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-base font-semibold text-white">Деталі задачі</h2>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#324a52] px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="truncate text-base font-semibold text-white">{ariaLabel}</h2>
           <button
             type="button"
             aria-pressed={isCompleted}
             onClick={() => setIsCompleted((prev) => !prev)}
-            className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-colors ${
+            className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors ${
               isCompleted
                 ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
                 : 'border-[#3e5a63] bg-[#263940] text-slate-300 hover:border-teal-400/50 hover:text-white'
@@ -132,68 +170,101 @@ export function TaskDetailModal({
             {isCompleted ? 'Виконано' : 'Активна'}
           </button>
         </div>
-        <button
-          type="button"
-          aria-label="Закрити"
-          onClick={onClose}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-[#324a52] hover:text-white"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          {!isNew && isDirty && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={discard}
+              title="Відмінити зміни"
+              aria-label="Відмінити"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-300 transition-colors hover:bg-[#39545a] hover:text-white disabled:opacity-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Відмінити</span>
+            </button>
+          )}
+          {showSave && (
+            <button
+              type="submit"
+              form="task-detail-form"
+              disabled={busy || !trimmed}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Save className="h-3.5 w-3.5" />
+              <span>{isNew ? 'Додати' : 'Зберегти'}</span>
+            </button>
+          )}
+          {!isNew && onDelete && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onDelete}
+              aria-label="Видалити"
+              title="Видалити задачу"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-rose-400 transition-colors hover:bg-rose-500/15 hover:text-rose-300 disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Закрити"
+            title="Закрити"
+            onClick={onClose}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-[#324a52] hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       {/* Scrollable body */}
-      <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+      <form id="task-detail-form" onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-          {/* Task text card */}
-          <div className="rounded-xl border border-[#324a52] bg-[#162328] p-3.5 transition-colors focus-within:border-teal-500/60">
-            {isEditingText ? (
-              <>
-                <textarea
-                  autoFocus
-                  rows={3}
-                  aria-label="Текст задачі"
-                  value={text}
-                  onChange={(event) => setText(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape') {
-                      event.stopPropagation();
-                      setIsEditingText(false);
-                    }
-                  }}
-                  className="w-full resize-y bg-transparent text-sm leading-relaxed text-slate-100 outline-none placeholder:text-slate-500"
-                  placeholder="Опишіть задачу..."
-                />
-                {hasLinks && (
-                  <p className="mt-2 whitespace-pre-wrap break-words border-t border-[#263b42] pt-2 text-xs text-slate-300">
-                    <TaskText text={text} />
-                  </p>
-                )}
-              </>
-            ) : (
-              <div className="flex items-start gap-2.5">
-                <p
-                  onClick={() => setIsEditingText(true)}
-                  className={`min-w-0 flex-1 cursor-text whitespace-pre-wrap break-words text-[15px] leading-relaxed ${
-                    isCompleted ? 'text-slate-400 line-through' : 'text-slate-100'
-                  }`}
-                >
-                  <TaskText text={text} />
-                </p>
-                <button
-                  type="button"
-                  aria-label="Редагувати текст"
-                  title="Редагувати текст"
-                  onClick={() => setIsEditingText(true)}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-[#263940] hover:text-teal-200"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
-              </div>
+          {/* Task title */}
+          <div>
+            <label
+              htmlFor="task-detail-title"
+              className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-400"
+            >
+              Назва задачі
+            </label>
+            <input
+              id="task-detail-title"
+              autoFocus={isNew}
+              type="text"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder="Назва задачі..."
+              className={`w-full rounded-xl border border-[#324a52] bg-[#162328] px-3.5 py-2.5 text-sm outline-none transition-colors placeholder:text-slate-500 focus:border-teal-500/60 ${
+                isCompleted ? 'text-slate-400 line-through' : 'text-slate-100'
+              }`}
+            />
+            {hasTitleLinks && (
+              <p className="mt-1.5 break-words px-1 text-xs text-slate-300">
+                <TaskText text={text} />
+              </p>
             )}
           </div>
 
-          {/* Meta badges */}
+          {/* Task description: exact same rich editor component as notes (Markdown + HTML/CSS + inline images) */}
+          <CardContentSection
+            key={resetKey}
+            label="Опис"
+            compact
+            title={text}
+            contentMarkdown={description}
+            contentHtml=""
+            images={descriptionImages}
+            onSaveMarkdown={(md) => setDescription(md)}
+            onSaveImages={(md, imgs) => {
+              setDescription(md);
+              setDescriptionImages(imgs);
+            }}
+          />
+
+          {/* Meta badges right under description */}
           {(createdAt || plannedDate) && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
               {createdAt && (
@@ -205,7 +276,7 @@ export function TaskDetailModal({
               {plannedDate && (
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-teal-500/30 bg-teal-500/15 px-2.5 py-1 text-teal-200">
                   <CalendarDays className="h-3.5 w-3.5" />
-                  {plannedDate}
+                  Заплановано · {plannedDate}
                 </span>
               )}
             </div>
@@ -249,97 +320,73 @@ export function TaskDetailModal({
             )
           )}
 
-          {/* Assignee + Quick actions */}
-          <div className="space-y-2.5">
-            {members.length > 0 && (
-              <div>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Виконавець
-                </p>
-                <OptionPicker
-                  label="Виконавець"
-                  className="w-full"
-                  value={assigneeId ?? ''}
-                  onChange={(value) => setAssigneeId(value || null)}
-                  options={[
-                    { value: '', label: 'Без виконавця' },
-                    ...members.map((m) => ({
-                      value: m.uid,
-                      label: m.displayName,
-                      avatar: m.photoURL,
-                      person: true,
-                    })),
-                  ]}
-                />
-              </div>
-            )}
-
-            {(onPlan || (!isCompleted && (onReminder || onPing))) && (
-              <div className="flex flex-wrap gap-2">
-                {onPlan && (
-                  <button
-                    type="button"
-                    onClick={onPlan}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#3e5a63] bg-[#263940] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-teal-400/50 hover:text-white"
-                  >
-                    <CalendarDays className="h-3.5 w-3.5 text-teal-300" />
-                    Запланувати
-                  </button>
-                )}
-                {!isCompleted && onReminder && (
-                  <button
-                    type="button"
-                    onClick={onReminder}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#3e5a63] bg-[#263940] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-indigo-400/50 hover:text-white"
-                  >
-                    <Bell className="h-3.5 w-3.5 text-indigo-300" />
-                    Нагадування
-                  </button>
-                )}
-                {!isCompleted && onPing && (
-                  <button
-                    type="button"
-                    onClick={onPing}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-500/20"
-                  >
-                    <Zap className="h-3.5 w-3.5" />
-                    Надіслати push
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
           {/* Attachments */}
           {workspaceId && attachmentKey && (
-            <div className="border-t border-[#324a52] pt-3">
-              <TaskAttachments workspaceId={workspaceId} taskKey={attachmentKey} />
+            <TaskAttachments workspaceId={workspaceId} taskKey={attachmentKey} />
+          )}
+
+          {/* Bottom controls: Assignee + Quick actions */}
+          {(members.length > 0 || onPlan || (!isCompleted && (onReminder || onPing))) && (
+            <div className="space-y-2.5 border-t border-[#324a52] pt-4">
+              {members.length > 0 && (
+                <div>
+                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Виконавець
+                  </p>
+                  <OptionPicker
+                    label="Виконавець"
+                    className="w-full"
+                    value={assigneeId ?? ''}
+                    onChange={(value) => setAssigneeId(value || null)}
+                    options={[
+                      { value: '', label: 'Без виконавця' },
+                      ...members.map((m) => ({
+                        value: m.uid,
+                        label: m.displayName,
+                        avatar: m.photoURL,
+                        person: true,
+                      })),
+                    ]}
+                  />
+                </div>
+              )}
+
+              {(onPlan || (!isCompleted && (onReminder || onPing))) && (
+                <div className="flex flex-wrap gap-2">
+                  {onPlan && (
+                    <button
+                      type="button"
+                      onClick={onPlan}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#3e5a63] bg-[#263940] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-teal-400/50 hover:text-white"
+                    >
+                      <CalendarDays className="h-3.5 w-3.5 text-teal-300" />
+                      Запланувати
+                    </button>
+                  )}
+                  {!isCompleted && onReminder && (
+                    <button
+                      type="button"
+                      onClick={onReminder}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#3e5a63] bg-[#263940] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-indigo-400/50 hover:text-white"
+                    >
+                      <Bell className="h-3.5 w-3.5 text-indigo-300" />
+                      Нагадування
+                    </button>
+                  )}
+                  {!isCompleted && onPing && (
+                    <button
+                      type="button"
+                      onClick={onPing}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-500/20"
+                    >
+                      <Zap className="h-3.5 w-3.5" />
+                      Надіслати push
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#324a52] bg-[#19282d] px-5 py-3">
-          <div>
-            {onDelete && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={onDelete}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-rose-300 transition-colors hover:bg-rose-500/15 disabled:opacity-50"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Видалити
-              </button>
-            )}
-          </div>
-          <button
-            type="submit"
-            disabled={busy || !trimmed || !isDirty}
-            className="h-9 rounded-lg bg-teal-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-teal-500 disabled:cursor-not-allowed disabled:bg-[#2a4149] disabled:text-slate-500"
-          >
-            Зберегти
-          </button>
         </div>
       </form>
     </Modal>

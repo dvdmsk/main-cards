@@ -3,7 +3,7 @@ import { collection, deleteDoc, doc, onSnapshot, setDoc, writeBatch } from 'fire
 import { db, isFirebaseConfigured } from '../lib/firebase';
 import { readJsonStorage, writeJsonStorage } from '../lib/storage';
 import { createId } from '../lib/tree';
-import type { CardPosition, TaskStatusEvent } from '../types/card';
+import type { CardImage, CardPosition, TaskStatusEvent } from '../types/card';
 
 export interface StandaloneTask {
   graphPosition?: CardPosition;
@@ -13,6 +13,8 @@ export interface StandaloneTask {
   id: string;
   workspaceId: string;
   text: string;
+  description?: string;
+  descriptionImages?: CardImage[];
   isCompleted: boolean;
   statusHistory?: TaskStatusEvent[];
   completedAt?: string | null;

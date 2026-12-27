@@ -1,4 +1,4 @@
-import type { ReactNode, CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useDismissable } from '../../hooks/useDismissable';
 
@@ -14,8 +14,10 @@ interface ModalProps {
   children: ReactNode;
 }
 
+const EXIT_MS = 180;
+
 /**
- * Shared accessible modal overlay with Escape key and backdrop click dismissal.
+ * Shared accessible modal overlay with smooth open/close animations.
  */
 export function Modal({
   open = true,
@@ -28,22 +30,46 @@ export function Modal({
   accentColor,
   children,
 }: ModalProps) {
-  useDismissable({ open, onDismiss: onClose });
+  const [closing, setClosing] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const requestClose = useCallback(() => {
+    if (closing) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      onClose();
+      return;
+    }
+    setClosing(true);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      onClose();
+    }, EXIT_MS);
+  }, [closing, onClose]);
+
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (open) setClosing(false);
+  }, [open]);
+
+  useDismissable({ open, onDismiss: requestClose });
 
   if (!open) return null;
 
   return createPortal(
     <div
-      className={`animate-backdrop-in fixed inset-0 ${zIndexClass} flex items-center justify-center ${backdropClassName}`}
+      className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} fixed inset-0 ${zIndexClass} flex items-center justify-center ${backdropClassName}`}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) requestClose();
       }}
     >
       <div
         role={role}
         aria-modal="true"
         aria-label={ariaLabel}
-        className={`animate-modal-in ${panelClassName} ${accentColor && /^#[0-9a-f]{6}$/i.test(accentColor) ? 'note-theme' : ''}`}
+        className={`${closing ? 'animate-modal-out' : 'animate-modal-in'} ${panelClassName} ${accentColor && /^#[0-9a-f]{6}$/i.test(accentColor) ? 'note-theme' : ''}`}
         style={accentColor && /^#[0-9a-f]{6}$/i.test(accentColor) ? { '--note-color': accentColor } as CSSProperties : undefined}
       >
         {children}

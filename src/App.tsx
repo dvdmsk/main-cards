@@ -18,8 +18,13 @@ export default function App() {
 
   if (isFirebaseConfigured && authLoading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-[#0d1017] text-xs text-slate-400">
-        Перевірка авторизації...
+      <div
+        role="status"
+        aria-label="Перевірка авторизації"
+        className="app-aurora relative flex h-screen items-center justify-center overflow-hidden bg-[#102025]"
+      >
+        <div className="aurora-detail" aria-hidden="true" />
+        <span className="relative z-10 h-9 w-9 animate-spin rounded-full border-2 border-teal-400/25 border-t-teal-300" />
       </div>
     );
   }

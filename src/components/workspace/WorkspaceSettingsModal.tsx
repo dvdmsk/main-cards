@@ -30,10 +30,17 @@ export function WorkspaceSettingsModal(props: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const start = (ws?: Workspace) => {
+    const nextAppearance = ws?.appearance ?? defaultAppearance;
     setName(ws?.name ?? '');
-    setAppearance(ws?.appearance ?? defaultAppearance);
+    setAppearance(nextAppearance);
     setEditing(ws?.id ?? 'new');
-    setSlot(null); setEmojiOpen(false); setError('');
+    const matchesPreset = colors.some(c => c.toLowerCase() === nextAppearance.color.toLowerCase());
+    const customIdx = nextAppearance.customColors?.findIndex(
+      c => c.toLowerCase() === nextAppearance.color.toLowerCase(),
+    ) ?? -1;
+    setSlot(!matchesPreset && customIdx >= 0 ? customIdx : null);
+    setEmojiOpen(false);
+    setError('');
   };
   const custom = Array.from({ length: 8 }, (_, i) => appearance.customColors?.[i] ?? colors[i]);
   const save = async () => {
@@ -44,7 +51,10 @@ export function WorkspaceSettingsModal(props: Props) {
       if (editing === 'new') await props.onCreate(name.trim(), value);
       else if (editing) await props.onSave(editing, name.trim(), value);
       setEditing(null);
-    } catch { setError('Не вдалося зберегти робочий простір. Спробуй ще раз.'); }
+    } catch (cause) {
+      console.error('Workspace save failed:', cause);
+      setError('Не вдалося зберегти робочий простір. Спробуй ще раз.');
+    }
     finally { setBusy(false); }
   };
   return <Modal ariaLabel="Робочі простори" onClose={props.onClose} zIndexClass="z-[110]"
@@ -59,14 +69,22 @@ export function WorkspaceSettingsModal(props: Props) {
       <input id="workspace-settings-name" autoFocus value={name} onChange={e => setName(e.target.value)}
         className="mb-4 w-full rounded-xl border border-[#4b636d] bg-[#1b2b33] px-3 py-2.5 text-white outline-none focus:border-teal-400" />
       <p className="mb-2 text-sm text-slate-300">Робочий колір</p>
-      <div className="flex flex-wrap gap-2">{colors.map(color => <button type="button" key={color} aria-label={'Колір ' + color}
-        aria-pressed={appearance.color === color} onClick={() => { setAppearance({ ...appearance, color }); setSlot(null); }}
-        style={{ backgroundColor: color }} className="flex h-8 w-8 items-center justify-center rounded-full text-white aria-pressed:ring-2 aria-pressed:ring-white aria-pressed:ring-offset-2 aria-pressed:ring-offset-[#263940]">
-        {appearance.color === color && <Check className="h-4 w-4" />}</button>)}</div>
+      <div className="flex flex-wrap gap-2">{colors.map(color => {
+        const isActive = slot === null && appearance.color.toLowerCase() === color.toLowerCase();
+        return <button type="button" key={color} aria-label={'Колір ' + color}
+          aria-pressed={isActive} onClick={() => { setAppearance({ ...appearance, color }); setSlot(null); }}
+          style={{ backgroundColor: color }} className="flex h-8 w-8 items-center justify-center rounded-full text-white transition-transform aria-pressed:scale-110 aria-pressed:ring-2 aria-pressed:ring-white aria-pressed:ring-offset-2 aria-pressed:ring-offset-[#263940]">
+          {isActive && <Check className="h-4 w-4 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" />}</button>;
+      })}</div>
       <p className="mb-2 mt-4 text-sm text-slate-300">Власна палітра</p>
-      <div className="flex flex-wrap gap-2">{custom.map((color, i) => <button type="button" key={i} aria-label={'Власний колір ' + (i + 1)}
-        onClick={() => { setSlot(i); setAppearance({ ...appearance, color }); }}
-        style={{ backgroundColor: color }} className="h-8 w-8 rounded-full border border-white/20" />)}</div>
+      <div className="flex flex-wrap gap-2">{custom.map((color, i) => {
+        const isActive = slot === i;
+        return <button type="button" key={i} aria-label={'Власний колір ' + (i + 1)}
+          aria-pressed={isActive}
+          onClick={() => { setSlot(i); setAppearance({ ...appearance, color }); }}
+          style={{ backgroundColor: color }} className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 text-white transition-transform aria-pressed:scale-110 aria-pressed:border-transparent aria-pressed:ring-2 aria-pressed:ring-white aria-pressed:ring-offset-2 aria-pressed:ring-offset-[#263940]">
+          {isActive && <Check className="h-4 w-4 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" />}</button>;
+      })}</div>
       {slot !== null && <label className="mt-3 flex items-center gap-2 text-sm text-slate-300">Змінити колір
         <input type="color" value={custom[slot]} onChange={e => {
           const next = [...custom]; next[slot] = e.target.value;

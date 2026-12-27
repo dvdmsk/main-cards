@@ -56,7 +56,7 @@ export function normalizeWorkspace(raw: Partial<Workspace>, id: string, fallback
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : '',
     memberIds,
     members,
-    inviteCode: typeof raw.inviteCode === 'string' ? raw.inviteCode : undefined,
+    ...(typeof raw.inviteCode === 'string' ? { inviteCode: raw.inviteCode } : {}),
     ...(raw.appearance && /^#[0-9a-f]{6}$/i.test(raw.appearance.color) ? { appearance: raw.appearance } : {}),
   };
 }
@@ -96,7 +96,10 @@ export function subscribeCloudWorkspaces(
 }
 
 export async function writeCloudWorkspace(db: Firestore, workspace: Workspace): Promise<void> {
-  await setDoc(doc(db, 'workspaces', workspace.id), workspace);
+  const clean = Object.fromEntries(
+    Object.entries(workspace).filter(([, value]) => value !== undefined),
+  );
+  await setDoc(doc(db, 'workspaces', workspace.id), clean);
 }
 
 export async function deleteCloudWorkspace(db: Firestore, workspaceId: string): Promise<void> {

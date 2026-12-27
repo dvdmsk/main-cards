@@ -156,10 +156,10 @@ export function ApiCommandsModal({
       <div className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-4">
         <div role="tablist" aria-label="Розділи API" className="folder-tabs shrink-0">
           {([
-            ['schema', 'Команди для AI'],
-            ['export', 'Експорт / Бекап'],
-            ['import', 'Імпорт / Застосувати'],
-          ] as const).map(([value, label]) => (
+            ['schema', 'Команди для AI', 'Команди'],
+            ['export', 'Експорт / Бекап', 'Бекап'],
+            ['import', 'Імпорт / Застосувати', 'Імпорт'],
+          ] as const).map(([value, fullLabel, shortLabel]) => (
             <button
               key={value}
               type="button"
@@ -168,7 +168,8 @@ export function ApiCommandsModal({
               onClick={() => { setTab(value); setResultMsg(null); }}
               className="folder-tab"
             >
-              {label}
+              <span className="hidden sm:inline">{fullLabel}</span>
+              <span className="sm:hidden">{shortLabel}</span>
             </button>
           ))}
         </div>
@@ -310,15 +311,14 @@ export function ApiCommandsModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-slate-300">
                     {draggingFile
-                      ? 'Відпусти файл .json / .txt, щоб імпортувати…'
-                      : 'Встав JSON-пакет команд від AI, завантаж або перетягни файл (.json).'}
+                      ? 'Відпусти файл .json / .md / .txt, щоб імпортувати…'
+                      : 'Встав JSON-пакет команд від AI, вибери або перетягни файл (.json, .md, .txt).'}
                   </p>
                   <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#4b636d] px-2.5 text-xs text-slate-200 hover:text-white">
                     <Upload className="h-3.5 w-3.5" />
-                    Файл .json
+                    Вибрати файл
                     <input
                       type="file"
-                      accept=".json,application/json,text/plain"
                       className="sr-only"
                       onChange={(e) => {
                         const file = e.target.files?.[0];

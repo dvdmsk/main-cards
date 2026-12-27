@@ -418,8 +418,8 @@ export function MindCardsShell({
                 }} />
             </div>
           ) : cardsLoading || workspacesLoading ? (
-            <div className="flex h-full items-center justify-center text-xs text-slate-400">
-              Завантаження...
+            <div role="status" aria-label="Завантаження" className="flex h-full items-center justify-center">
+              <span className="h-8 w-8 animate-spin rounded-full border-2 border-teal-400/25 border-t-teal-300" />
             </div>
           ) : view === 'cards' ? (
             <MobileListView
@@ -436,7 +436,11 @@ export function MindCardsShell({
             />
           ) : (
             <AssetLoadBoundary>
-            <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-slate-400">Завантаження полотна...</div>}>
+            <Suspense fallback={
+              <div role="status" aria-label="Завантаження полотна" className="flex h-full items-center justify-center">
+                <span className="h-8 w-8 animate-spin rounded-full border-2 border-teal-400/25 border-t-teal-300" />
+              </div>
+            }>
             <CanvasGraph
               cards={workspaceCards}
               tasks={standalone.tasks}

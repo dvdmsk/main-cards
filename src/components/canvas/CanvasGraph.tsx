@@ -439,9 +439,20 @@ function CanvasGraphInner({
             onNodeClick={handleNodeClick}
             onEdgeMouseEnter={isCoarsePointer ? undefined : (_event, edge) => setHoveredEdge({ source: edge.source, target: edge.target, color: typeof edge.style?.stroke === 'string' ? edge.style.stroke : undefined })}
             onEdgeMouseLeave={isCoarsePointer ? undefined : () => setHoveredEdge(null)}
-            onEdgeClick={(_event, edge) => setSelectedEdge({ source: edge.source, target: edge.target })}
-            onNodeDragStart={() => setLockedSides({ topology, sides: new Map(edgeSides) })}
-            onNodeDragStop={handleNodeDragStop}
+            onEdgeClick={(_event, edge) => {
+              setSelectedEdge({ source: edge.source, target: edge.target });
+              if (isCoarsePointer) {
+                setHoveredEdge({ source: edge.source, target: edge.target, color: typeof edge.style?.stroke === 'string' ? edge.style.stroke : undefined });
+              }
+            }}
+            onNodeDragStart={(_event, node) => {
+              setLockedSides({ topology, sides: new Map(edgeSides) });
+              if (isCoarsePointer) setHoveredNode(node.id);
+            }}
+            onNodeDragStop={(event, node) => {
+              if (isCoarsePointer) setHoveredNode(null);
+              handleNodeDragStop(event, node, []);
+            }}
             onConnect={handleConnect}
             onConnectEnd={handleConnectEnd}
             isValidConnection={isValidConnection}
@@ -450,15 +461,17 @@ function CanvasGraphInner({
             fitViewOptions={FIT_VIEW_OPTIONS}
             minZoom={0.2}
             maxZoom={1.8}
-            onlyRenderVisibleElements
+            onlyRenderVisibleElements={!isCoarsePointer}
             proOptions={PRO_OPTIONS}
           >
-            <Background
-              variant={BackgroundVariant.Lines}
-              gap={32}
-              size={1}
-              color="var(--workspace-grid-color, rgba(80, 168, 151, 0.24))"
-            />
+            {!isCoarsePointer && (
+              <Background
+                variant={BackgroundVariant.Lines}
+                gap={32}
+                size={1}
+                color="var(--workspace-grid-color, rgba(80, 168, 151, 0.24))"
+              />
+            )}
             <Controls position="bottom-left" showInteractive={false} />
           </ReactFlow>
         </EdgeSidesContext.Provider>
@@ -472,7 +485,10 @@ function CanvasGraphInner({
           sourceTitle={cards.find(card => card.id === selectedEdge.source)?.title ?? ''}
           targetTitle={graphTaskList.find(task => task.nodeId === selectedEdge.target)?.item.text
             ?? cards.find(card => card.id === selectedEdge.target)?.title ?? ''}
-          onCancel={() => setSelectedEdge(null)}
+          onCancel={() => {
+            setSelectedEdge(null);
+            if (isCoarsePointer) setHoveredEdge(null);
+          }}
           onDisconnect={() => {
             const task = graphTaskList.find(item => item.nodeId === selectedEdge.target);
             if (task && !task.cardId) safely(saveGraphTask(task, { noteId: null }));
@@ -482,6 +498,7 @@ function CanvasGraphInner({
             }
             else onDisconnectCards(selectedEdge.source, selectedEdge.target);
             setSelectedEdge(null);
+            if (isCoarsePointer) setHoveredEdge(null);
           }}
         />
       )}

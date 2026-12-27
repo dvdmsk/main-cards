@@ -629,6 +629,12 @@ button.bg-indigo-600:disabled {
   will-change: transform;
 }
 @media (max-width: 768px), (pointer: coarse) {
+  .mind-graph {
+    background-image:
+      linear-gradient(to right, var(--workspace-grid-color, rgba(80, 168, 151, 0.14)) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--workspace-grid-color, rgba(80, 168, 151, 0.14)) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
   .mind-graph .react-flow__node {
     contain: layout style;
   }
@@ -637,6 +643,13 @@ button.bg-indigo-600:disabled {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
     box-shadow: none !important;
+  }
+  .mind-graph .react-flow__node.dragging .graph-note-surface,
+  .mind-graph .react-flow__node.dragging .graph-task-surface,
+  .mind-graph .graph-note-surface:active,
+  .mind-graph .graph-task-surface:active,
+  .mind-graph .graph-task-surface.graph-task-related {
+    border-color: var(--task-link-color, var(--task-color, var(--note-color, var(--workspace-color, #5ddbc3)))) !important;
   }
   .mind-graph .react-flow__edge-path {
     transition: none !important;

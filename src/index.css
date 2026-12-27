@@ -629,6 +629,22 @@ button.bg-indigo-600:disabled {
   will-change: transform;
 }
 @media (max-width: 768px), (pointer: coarse) {
+  .mind-graph .react-flow__node {
+    contain: layout style;
+  }
+  .mind-graph .graph-note-surface,
+  .mind-graph .graph-task-surface {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+  .mind-graph .react-flow__edge-path {
+    transition: none !important;
+  }
+  .mind-graph .react-flow__node::after,
+  .mind-graph .graph-card-shimmer::after {
+    display: none !important;
+  }
   .app-aurora::before,
   .app-aurora::after,
   .aurora-detail {

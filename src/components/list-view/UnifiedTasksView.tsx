@@ -18,6 +18,7 @@ import { Modal } from '../ui/Modal';
 import { ExportMenu } from '../ui/ExportMenu';
 import { PaginationBar } from '../ui/PaginationBar';
 import { tasksExport } from '../../lib/listExport';
+import { COMMAND_SCHEMA_DOCS } from '../../lib/workspaceCommands';
 import { ReminderDialog } from '../reminders/ReminderDialog';
 import { loadReminders, removeReminder } from '../../lib/reminders';
 import { localDateKey, relativeDateKey, taskClipboardText } from '../../lib/taskPlanning';
@@ -436,7 +437,33 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQ
             <h1 className="text-base font-semibold text-white">Задачі <span className="text-xs font-medium text-teal-300">({rows.length})</span></h1>
             <div className="flex items-center gap-1.5">
               <CreatedSortPicker value={sort} onChange={setSort} />
-              <ExportMenu disabled={!rows.length} getTable={() => tasksExport(rows, cards, members)} />
+              <ExportMenu
+                disabled={!rows.length}
+                getTable={() => tasksExport(rows, cards, members)}
+                getAiMarkdown={() => {
+                  const date = new Date().toISOString().slice(0, 10);
+                  const tabLabel = taskTabs.find((t) => t.value === tab)?.label ?? tab;
+                  const filterLabel = normalizedQuery ? `${tabLabel}, пошук: «${activeQuery.trim()}»` : tabLabel;
+                  const payload = rows.map((r) => ({
+                    id: r.id,
+                    kind: r.card ? 'note_todo' : 'standalone',
+                    ...(r.card ? { cardId: r.card.id, noteTitle: r.card.title } : {}),
+                    text: r.text,
+                    ...(typeof r.description === 'string' && r.description ? { description: r.description } : {}),
+                    isCompleted: r.isCompleted,
+                    plannedDate: r.plannedDate ?? null,
+                    ...(r.assigneeId ? { assigneeId: r.assigneeId } : {}),
+                    ...(r.pinned ? { pinned: true } : {}),
+                    ...(typeof r.sortOrder === 'number' ? { sortOrder: r.sortOrder } : {}),
+                    createdAt: r.createdAt ?? null,
+                    completedAt: r.completedAt ?? null,
+                  }));
+                  return {
+                    filename: `mindcards-tasks-${tab}-ai-${date}.md`,
+                    content: `${COMMAND_SCHEMA_DOCS}\n\n---\n\n## Вибірка задач (${filterLabel}, ${payload.length} шт.)\n\`\`\`json\n${JSON.stringify(payload, null, 2)}\n\`\`\`\n\n## Моє завдання:\n(опиши тут, що потрібно проаналізувати, знайти дублі, оновити або видалити — поверни JSON-пакет команд \`mindcards-commands\`)\n`,
+                  };
+                }}
+              />
             </div>
           </div>
 

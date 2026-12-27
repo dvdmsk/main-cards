@@ -15,6 +15,7 @@ import { TodoOrderHandle } from '../card-detail/TodoOrderHandle';
 import { stripMarkdownPreview } from '../../lib/clipboard';
 import { formatCreatedAt, noteCreatedAt, sortByCreated, type CreatedSort } from '../../lib/createdDates';
 import { notesExport } from '../../lib/listExport';
+import { COMMAND_SCHEMA_DOCS } from '../../lib/workspaceCommands';
 import { computeCardStats, sortCardsByOrder } from '../../lib/tree';
 import type { CardItem, TaskStats } from '../../types/card';
 import { NoteVisualMark } from '../canvas/NoteVisual';
@@ -147,7 +148,29 @@ export function MobileListView({
             </span>
             <div className="ml-auto flex items-center gap-1.5">
               <CreatedSortPicker value={sort} onChange={setSort} />
-              <ExportMenu getTable={() => notesExport(filteredCards)} disabled={!filteredCards.length} />
+              <ExportMenu
+                getTable={() => notesExport(filteredCards)}
+                getAiMarkdown={() => {
+                  const date = new Date().toISOString().slice(0, 10);
+                  const filterLabel = normalizedQuery ? `пошук: «${activeQuery.trim()}»` : 'усі нотатки';
+                  const payload = filteredCards.map((c) => ({
+                    id: c.id,
+                    title: c.title,
+                    parentId: c.parentId,
+                    order: c.order,
+                    ...(c.pinned ? { pinned: true } : {}),
+                    contentMarkdown: c.contentMarkdown,
+                    links: c.links,
+                    todosCount: c.todos.length,
+                    completedTodosCount: c.todos.filter((t) => t.isCompleted).length,
+                  }));
+                  return {
+                    filename: `mindcards-notes-ai-${date}.md`,
+                    content: `${COMMAND_SCHEMA_DOCS}\n\n---\n\n## Вибірка нотаток (${filterLabel}, ${payload.length} шт.)\n\`\`\`json\n${JSON.stringify(payload, null, 2)}\n\`\`\`\n\n## Моє завдання:\n(опиши тут, що потрібно проаналізувати, оновити або видалити — поверни JSON-пакет команд \`mindcards-commands\`)\n`,
+                  };
+                }}
+                disabled={!filteredCards.length}
+              />
             </div>
           </div>
 

@@ -89,6 +89,31 @@ export function isGoogleDrivePickerConfigured(): boolean {
   return Boolean(apiKey && clientId);
 }
 
+export function extractGoogleDriveFileId(url: string): string | null {
+  if (!url) return null;
+  const fileMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+  if (fileMatch) return fileMatch[1];
+  const docsMatch = url.match(/docs\.google\.com\/(?:document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/i);
+  if (docsMatch) return docsMatch[1];
+  const openMatch = url.match(/drive\.google\.com\/open\?.*?id=([a-zA-Z0-9_-]+)/i);
+  if (openMatch) return openMatch[1];
+  return null;
+}
+
+export function googleDrivePreviewUrl(url: string): string | null {
+  const id = extractGoogleDriveFileId(url);
+  if (!id) return null;
+  if (/docs\.google\.com\/document\/d\//i.test(url)) return `https://docs.google.com/document/d/${id}/preview`;
+  if (/docs\.google\.com\/spreadsheets\/d\//i.test(url)) return `https://docs.google.com/spreadsheets/d/${id}/preview`;
+  if (/docs\.google\.com\/presentation\/d\//i.test(url)) return `https://docs.google.com/presentation/d/${id}/preview`;
+  return `https://drive.google.com/file/d/${id}/preview`;
+}
+
+export function googleDriveThumbnailUrl(url: string): string | null {
+  const id = extractGoogleDriveFileId(url);
+  return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w480` : null;
+}
+
 async function ensurePickerLoaded(): Promise<void> {
   await Promise.all([
     loadScript('https://apis.google.com/js/api.js'),

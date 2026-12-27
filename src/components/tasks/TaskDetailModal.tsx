@@ -322,7 +322,14 @@ export function TaskDetailModal({
 
           {/* Attachments */}
           {workspaceId && attachmentKey && (
-            <TaskAttachments workspaceId={workspaceId} taskKey={attachmentKey} />
+            <TaskAttachments
+              workspaceId={workspaceId}
+              taskKey={
+                isNew && noteId
+                  ? `card:${noteId}:${attachmentKey.replace(/^(?:card:[^:]+:|task:)/, '')}`
+                  : attachmentKey
+              }
+            />
           )}
 
           {/* Bottom controls: Assignee + Quick actions */}

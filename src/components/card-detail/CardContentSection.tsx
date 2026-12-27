@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { ClearConfirmModal } from './ClearConfirmModal';
-import { Check, Code2, Copy, Edit3, Eye, Trash2, X } from 'lucide-react';
+import { Check, Code2, Copy, Edit3, Eye, HardDrive, Trash2, X } from 'lucide-react';
 import { useCardContentEditor } from '../../hooks/useCardContentEditor';
+import { isGoogleDrivePickerConfigured, pickGoogleDriveFile } from '../../lib/googleDrivePicker';
 import { sanitizeHtmlForDisplay } from '../../lib/clipboard';
 import { isHtmlDocument } from '../../lib/htmlPreview';
 import { copyNoteText, noteMarkdown } from '../../lib/noteClipboard';
@@ -69,6 +70,26 @@ export function CardContentSection(props: CardContentSectionProps) {
             onText={text => { editor.insertText(text); scrollToPasted(); }}
             onFallback={editor.focusEditor}
           />
+          {isGoogleDrivePickerConfigured() && (
+            <button
+              type="button"
+              onClick={() => {
+                void pickGoogleDriveFile()
+                  .then((picked) => {
+                    if (picked) {
+                      editor.insertText(`[${picked.name}](${picked.url})`);
+                      scrollToPasted();
+                    }
+                  })
+                  .catch(() => undefined);
+              }}
+              title="Вставити посилання з Google Диска"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-2.5 text-xs text-teal-300 hover:text-white"
+            >
+              <HardDrive className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Диск</span>
+            </button>
+          )}
           <button type="button" onClick={() => {
             void copyNoteText(noteMarkdown(props.title, draft, props.contentHtml))
               .then(() => setCopyStatus('copied')).catch(() => setCopyStatus('error'));

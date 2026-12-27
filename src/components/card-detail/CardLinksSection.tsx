@@ -1,6 +1,12 @@
 import { useState } from 'react';
-import { ExternalLink, HardDrive, Link2, Plus, X } from 'lucide-react';
-import { isGoogleDrivePickerConfigured, pickGoogleDriveFile } from '../../lib/googleDrivePicker';
+import { ExternalLink, Eye, HardDrive, Link2, Plus, X } from 'lucide-react';
+import {
+  googleDrivePreviewUrl,
+  googleDriveThumbnailUrl,
+  isGoogleDrivePickerConfigured,
+  pickGoogleDriveFile,
+} from '../../lib/googleDrivePicker';
+import { DrivePreviewModal } from '../modals/DrivePreviewModal';
 import type { CardLink } from '../../types/card';
 
 interface CardLinksSectionProps {
@@ -18,6 +24,9 @@ export function CardLinksSection({
   const [url, setUrl] = useState('');
   const [driveBusy, setDriveBusy] = useState(false);
   const [driveError, setDriveError] = useState('');
+  const [preview, setPreview] = useState<{ title: string; originalUrl: string; previewUrl: string } | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [failedThumbs, setFailedThumbs] = useState<Record<string, boolean>>({});
   const driveAvailable = isGoogleDrivePickerConfigured();
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -111,33 +120,93 @@ export function CardLinksSection({
 
       {links.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
-          {links.map((link) => (
-            <div
-              key={link.id}
-              className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[#39545a] bg-[#263940] px-2.5 py-1.5 text-xs text-slate-200"
-            >
-              <Link2 className="h-3 w-3 shrink-0 text-indigo-400" />
-              <a
-                href={link.url}
-                target="_blank"
-                rel="noreferrer"
-                className="truncate hover:text-indigo-300"
+          {links.map((link) => {
+            const drivePreview = googleDrivePreviewUrl(link.url);
+            const driveThumb = googleDriveThumbnailUrl(link.url);
+            const title = link.label || link.url.replace(/^https?:\/\//, '');
+            const showPopover = Boolean(drivePreview && hoveredId === link.id);
+            return (
+              <div
+                key={link.id}
+                onMouseEnter={() => { if (drivePreview) setHoveredId(link.id); }}
+                onMouseLeave={() => setHoveredId((prev) => (prev === link.id ? null : prev))}
+                className="relative inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[#39545a] bg-[#263940] px-2.5 py-1.5 text-xs text-slate-200"
               >
-                {link.label || link.url.replace(/^https?:\/\//, '')}
-              </a>
-              <ExternalLink className="h-2.5 w-2.5 shrink-0 text-slate-500" />
-              <button
-                type="button"
-                onClick={() => onDeleteLink(link.id)}
-                className="ml-0.5 text-slate-500 hover:text-rose-400"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </div>
-          ))}
+                {drivePreview ? (
+                  <HardDrive className="h-3.5 w-3.5 shrink-0 text-teal-300" />
+                ) : (
+                  <Link2 className="h-3 w-3 shrink-0 text-indigo-400" />
+                )}
+
+                {drivePreview ? (
+                  <button
+                    type="button"
+                    onClick={() => setPreview({ title, originalUrl: link.url, previewUrl: drivePreview })}
+                    className="inline-flex min-w-0 items-center gap-1 truncate text-left hover:text-teal-200"
+                    title="Відкрити прев'ю прямо тут"
+                  >
+                    <span className="truncate">{title}</span>
+                    <Eye className="h-3 w-3 shrink-0 text-teal-300/80" />
+                  </button>
+                ) : (
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="truncate hover:text-indigo-300"
+                  >
+                    {title}
+                  </a>
+                )}
+
+                <a
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Відкрити в новій вкладці"
+                  title="Відкрити в новій вкладці"
+                  className="shrink-0 text-slate-500 hover:text-white"
+                >
+                  <ExternalLink className="h-2.5 w-2.5" />
+                </a>
+                <button
+                  type="button"
+                  aria-label="Видалити посилання"
+                  onClick={() => onDeleteLink(link.id)}
+                  className="ml-0.5 text-slate-500 hover:text-rose-400"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+
+                {showPopover && drivePreview && (
+                  <div className="animate-dropdown-in pointer-events-none absolute bottom-full left-0 z-40 mb-2 w-60 overflow-hidden rounded-xl border border-[#4b636d] bg-[#162328] p-2 shadow-2xl">
+                    {driveThumb && !failedThumbs[link.id] && (
+                      <img
+                        src={driveThumb}
+                        alt={title}
+                        onError={() => setFailedThumbs((prev) => ({ ...prev, [link.id]: true }))}
+                        className="mb-1.5 h-28 w-full rounded-lg bg-black/20 object-cover"
+                      />
+                    )}
+                    <p className="truncate text-[11px] font-semibold text-white">{title}</p>
+                    <p className="text-[10px] text-teal-300">Клікни, щоб відкрити прев’ю всередині</p>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <p className="text-xs text-slate-500">Немає прикріплених посилань.</p>
+      )}
+
+      {preview && (
+        <DrivePreviewModal
+          title={preview.title}
+          originalUrl={preview.originalUrl}
+          previewUrl={preview.previewUrl}
+          onClose={() => setPreview(null)}
+        />
       )}
     </section>
   );

@@ -141,19 +141,20 @@ export function useCards(userId: string | null, workspaceIds: string[] = [], act
   );
 
   const updateCard = useCallback(
-    async (id: string, patch: Partial<CardItem>) => {
+    async (id: string, patch: Partial<CardItem>, workspaceIdOverride?: string) => {
       const fullPatch = { ...patch, updatedAt: new Date().toISOString() };
       if (useCloud && db && userId) {
         const target = cards.find((c) => c.id === id);
-        if (!target) return;
-        await updateCloudCard(db, target.workspaceId, id, fullPatch);
+        const wsId = target?.workspaceId ?? workspaceIdOverride ?? activeWorkspaceId;
+        if (!wsId) return;
+        await updateCloudCard(db, wsId, id, fullPatch);
       } else {
         persistLocal((prev) =>
           prev.map((c) => (c.id === id ? { ...c, ...fullPatch } : c)),
         );
       }
     },
-    [cards, persistLocal, useCloud, userId],
+    [activeWorkspaceId, cards, persistLocal, useCloud, userId],
   );
 
   const updatePosition = useCallback(

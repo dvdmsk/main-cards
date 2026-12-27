@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ExternalLink, Link2, Plus, X } from 'lucide-react';
+import { ExternalLink, HardDrive, Link2, Plus, X } from 'lucide-react';
+import { isGoogleDrivePickerConfigured, pickGoogleDriveFile } from '../../lib/googleDrivePicker';
 import type { CardLink } from '../../types/card';
 
 interface CardLinksSectionProps {
@@ -15,34 +16,67 @@ export function CardLinksSection({
 }: CardLinksSectionProps) {
   const [showForm, setShowForm] = useState(false);
   const [url, setUrl] = useState('');
-  const [label, setLabel] = useState('');
+  const [driveBusy, setDriveBusy] = useState(false);
+  const [driveError, setDriveError] = useState('');
+  const driveAvailable = isGoogleDrivePickerConfigured();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const rawUrl = url.trim();
     if (!rawUrl) return;
     const normalized = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
-    onAddLink(normalized, label.trim() || undefined);
+    onAddLink(normalized);
     setUrl('');
-    setLabel('');
     setShowForm(false);
+  };
+
+  const handlePickDrive = async () => {
+    if (driveBusy) return;
+    setDriveError('');
+    setDriveBusy(true);
+    try {
+      const picked = await pickGoogleDriveFile();
+      if (picked) onAddLink(picked.url, picked.name);
+    } catch (err) {
+      setDriveError(err instanceof Error ? err.message : 'Не вдалося відкрити Google Диск.');
+    } finally {
+      setDriveBusy(false);
+    }
   };
 
   return (
     <section className="rounded-2xl border border-[#39545a] bg-[#23343d] p-4">
-      <div className="mb-2.5 flex items-center justify-between">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
           Посилання ({links.length})
         </h4>
-        <button
-          type="button"
-          onClick={() => setShowForm((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-indigo-400 hover:bg-indigo-500/10"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Додати
-        </button>
+        <div className="flex items-center gap-1.5">
+          {driveAvailable && (
+            <button
+              type="button"
+              disabled={driveBusy}
+              onClick={() => void handlePickDrive()}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-teal-300 hover:bg-teal-500/10 disabled:opacity-50"
+            >
+              <HardDrive className="h-3.5 w-3.5" />
+              {driveBusy ? 'Відкриття…' : 'Google Диск'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowForm((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-indigo-400 hover:bg-indigo-500/10"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Додати
+          </button>
+        </div>
       </div>
+      {driveError && (
+        <p role="alert" className="mb-2 text-xs text-rose-300">
+          {driveError}
+        </p>
+      )}
 
       {showForm && (
         <form
@@ -51,16 +85,10 @@ export function CardLinksSection({
         >
           <input
             type="text"
+            autoFocus
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://..."
-            className="h-8 w-full rounded-md border border-[#39545a] bg-[#1b2b33] px-2.5 text-xs text-slate-100 outline-none focus:border-indigo-500/60"
-          />
-          <input
-            type="text"
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            placeholder="Назва (необов'язково)"
             className="h-8 w-full rounded-md border border-[#39545a] bg-[#1b2b33] px-2.5 text-xs text-slate-100 outline-none focus:border-indigo-500/60"
           />
           <div className="flex justify-end gap-1.5">

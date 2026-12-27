@@ -19,6 +19,7 @@ import { MobileListView } from '../list-view/MobileListView';
 import { TaskAnalytics } from '../list-view/TaskAnalytics';
 import { UnifiedTasksView } from '../list-view/UnifiedTasksView';
 import { useStandaloneTasks } from '../../hooks/useStandaloneTasks';
+import { ApiCommandsModal } from '../modals/ApiCommandsModal';
 import { DeleteConfirmModal } from '../modals/DeleteConfirmModal';
 import { Modal } from '../ui/Modal';
 import { PasteModal } from '../paste/PasteModal';
@@ -82,6 +83,7 @@ export function MindCardsShell({
   } = useWorkspaces(currentMember);
 
   const [workspaceSettingsOpen, setWorkspaceSettingsOpen] = useState(false);
+  const [apiCommandsOpen, setApiCommandsOpen] = useState(false);
   const [draftNewCard, setDraftNewCard] = useState<CardItem | null>(null);
   const validatedWorkspaceScope = useRef<string | null>(null);
   useEffect(() => {
@@ -261,6 +263,7 @@ export function MindCardsShell({
           session.setSearchQuery('');
         }}
         onOpenAnalytics={() => setAnalyticsOpen(true)}
+        onOpenApiCommands={() => setApiCommandsOpen(true)}
         onEnableNotifications={() => {
           if (!user) return;
           unlockReminderSound();
@@ -362,6 +365,30 @@ export function MindCardsShell({
 
       {analyticsOpen && <TaskAnalytics cards={workspaceCards} tasks={standalone.tasks} userId={user?.uid ?? null}
         workspaceName={currentWorkspaceName} error={standalone.error} onClose={() => setAnalyticsOpen(false)} />}
+      {apiCommandsOpen && (
+        <ApiCommandsModal
+          workspace={{
+            id: currentWorkspaceId,
+            name: currentWorkspaceName,
+            appearance: workspaces.find(w => w.id === currentWorkspaceId)?.appearance,
+          }}
+          cards={workspaceCards}
+          tasks={standalone.tasks}
+          executorDeps={{
+            workspaceId: currentWorkspaceId,
+            cards: workspaceCards,
+            tasks: standalone.tasks,
+            addCard,
+            updateCard,
+            deleteCard,
+            deleteWorkspaceCards,
+            saveTask: standalone.save,
+            deleteTask: standalone.remove,
+          }}
+          onClose={() => setApiCommandsOpen(false)}
+          onToast={showToast}
+        />
+      )}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         <main className="relative h-full min-w-0 flex-1 overflow-hidden">
           <div className="flex h-full min-h-0 flex-col">
@@ -492,7 +519,7 @@ export function MindCardsShell({
             if (patch.links?.length) extra.links = patch.links;
             if (patch.graphColor) extra.graphColor = patch.graphColor;
             if (patch.graphVisual) extra.graphVisual = patch.graphVisual;
-            if (Object.keys(extra).length > 0) await updateCard(created.id, extra);
+            if (Object.keys(extra).length > 0) await updateCard(created.id, extra, currentWorkspaceId);
             setDraftNewCard(null);
             session.setSelectedCardId(created.id);
             showToast('Нотатку створено');

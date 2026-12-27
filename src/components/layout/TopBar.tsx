@@ -6,6 +6,7 @@ import {
   Bell,
   BarChart3,
   ClipboardPaste,
+  Code2,
   Download,
   GitFork,
   LogOut,
@@ -27,6 +28,7 @@ interface TopBarProps {
   onHome: () => void;
   onEnableNotifications: () => void;
   onOpenAnalytics: () => void;
+  onOpenApiCommands?: () => void;
   user: User | null;
   isFirebaseConfigured: boolean;
   onSignIn: () => void;
@@ -42,6 +44,7 @@ export function TopBar({
   onHome,
   onEnableNotifications,
   onOpenAnalytics,
+  onOpenApiCommands,
   user,
   isFirebaseConfigured,
   onSignIn,
@@ -124,6 +127,12 @@ export function TopBar({
                       className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-200 hover:bg-[#39545a]">
                       <BarChart3 className="h-4 w-4" /> Статистика задач
                     </button>
+                    {onOpenApiCommands && (
+                      <button type="button" onClick={() => { setAccountOpen(false); onOpenApiCommands(); }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-200 hover:bg-[#39545a]">
+                        <Code2 className="h-4 w-4" /> API-команди і бекап
+                      </button>
+                    )}
                     <RefreshAppButton menuItem />
                     {pwaInstall.showInstall && (
                       <button type="button" onClick={() => { setAccountOpen(false); void pwaInstall.install(); }}

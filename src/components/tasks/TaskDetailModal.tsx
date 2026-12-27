@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { CardImage, CardItem, WorkspaceMember } from '../../types/card';
 import { formatCreatedAt } from '../../lib/createdDates';
+import { addTaskAttachment, readAttachmentFile } from '../../lib/taskAttachments';
 import { CardContentSection } from '../card-detail/CardContentSection';
 import { Modal } from '../ui/Modal';
 import { OptionPicker } from '../ui/OptionPicker';
@@ -89,6 +90,20 @@ export function TaskDetailModal({
   const [noteId, setNoteId] = useState<string | null>(initialNoteId);
   const [assigneeId, setAssigneeId] = useState<string | null>(initialAssigneeId);
   const [resetKey, setResetKey] = useState(0);
+  const [draggingFile, setDraggingFile] = useState(false);
+  const [dropError, setDropError] = useState('');
+  const [dropUploading, setDropUploading] = useState(false);
+
+  useEffect(() => {
+    if (!draggingFile) return;
+    const clear = () => setDraggingFile(false);
+    window.addEventListener('dragend', clear);
+    window.addEventListener('drop', clear);
+    return () => {
+      window.removeEventListener('dragend', clear);
+      window.removeEventListener('drop', clear);
+    };
+  }, [draggingFile]);
 
   const imagesKey = initialDescriptionImages.map((img) => img.id).join(',');
 
@@ -143,6 +158,41 @@ export function TaskDetailModal({
 
   const ariaLabel = isNew ? 'Нова задача' : 'Деталі задачі';
   const showSave = isNew ? Boolean(trimmed) : isDirty;
+
+  const effectiveAttachmentKey =
+    workspaceId && attachmentKey
+      ? isNew && noteId
+        ? `card:${noteId}:${attachmentKey.replace(/^(?:card:[^:]+:|task:)/, '')}`
+        : attachmentKey
+      : undefined;
+
+  const handleModalDrop = (event: React.DragEvent) => {
+    const files = Array.from(event.dataTransfer.files ?? []);
+    if (!files.length || !workspaceId || !effectiveAttachmentKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setDraggingFile(false);
+    setDropError('');
+    setDropUploading(true);
+    void (async () => {
+      try {
+        for (const file of files) {
+          const content = await readAttachmentFile(file);
+          await addTaskAttachment(workspaceId, {
+            taskKey: effectiveAttachmentKey,
+            kind: 'file',
+            name: file.name.slice(0, 200) || 'Файл',
+            mime: file.type || 'application/octet-stream',
+            content,
+          });
+        }
+      } catch (err) {
+        setDropError(err instanceof Error ? err.message : 'Не вдалося прикріпити файл.');
+      } finally {
+        setDropUploading(false);
+      }
+    })();
+  };
 
   return (
     <Modal
@@ -220,8 +270,28 @@ export function TaskDetailModal({
       </div>
 
       {/* Scrollable body */}
-      <form id="task-detail-form" onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+      <form
+        id="task-detail-form"
+        onSubmit={submit}
+        onDragOver={(event) => {
+          if (workspaceId && effectiveAttachmentKey && Array.from(event.dataTransfer.types).includes('Files')) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'copy';
+            if (!draggingFile) setDraggingFile(true);
+          }
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node)) setDraggingFile(false);
+        }}
+        onDrop={handleModalDrop}
+        className={`flex min-h-0 flex-1 flex-col transition-all ${draggingFile ? 'drop-zone-active' : ''}`}
+      >
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          {(dropUploading || dropError) && (
+            <p role={dropError ? 'alert' : 'status'} className={`rounded-lg px-3 py-2 text-xs ${dropError ? 'bg-rose-500/10 text-rose-300' : 'bg-teal-500/15 text-teal-200'}`}>
+              {dropError || 'Завантаження перетягнутого файлу…'}
+            </p>
+          )}
           {/* Task title */}
           <div>
             <label
@@ -321,15 +391,8 @@ export function TaskDetailModal({
           )}
 
           {/* Attachments */}
-          {workspaceId && attachmentKey && (
-            <TaskAttachments
-              workspaceId={workspaceId}
-              taskKey={
-                isNew && noteId
-                  ? `card:${noteId}:${attachmentKey.replace(/^(?:card:[^:]+:|task:)/, '')}`
-                  : attachmentKey
-              }
-            />
+          {workspaceId && effectiveAttachmentKey && (
+            <TaskAttachments workspaceId={workspaceId} taskKey={effectiveAttachmentKey} />
           )}
 
           {/* Bottom controls: Assignee + Quick actions */}

@@ -15,27 +15,52 @@ export function CardImagesSection({
   onDeleteImage,
 }: CardImagesSectionProps) {
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const dataUrl = await compressImageToDataUrl(file);
-      onAddImage(dataUrl, file.name);
-    } catch {
-      // ignore invalid file
-    } finally {
-      e.target.value = '';
+  const processFiles = async (files: File[]) => {
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) continue;
+      try {
+        const dataUrl = await compressImageToDataUrl(file);
+        onAddImage(dataUrl, file.name);
+      } catch {
+        // ignore invalid file
+      }
     }
+  };
+
+  const handleImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    await processFiles(files);
   };
 
   return (
     <>
-      <section className="rounded-2xl border border-[#39545a] bg-[#23343d] p-4">
+      <section
+        onDragOver={(e) => {
+          if (Array.from(e.dataTransfer.types).includes('Files')) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            if (!dragging) setDragging(true);
+          }
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false);
+        }}
+        onDrop={(e) => {
+          const files = Array.from(e.dataTransfer.files ?? []);
+          if (!files.length) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setDragging(false);
+          void processFiles(files);
+        }}
+        className={`rounded-2xl border border-[#39545a] bg-[#23343d] p-4 transition-all ${dragging ? 'drop-zone-active' : ''}`}>
         <div className="mb-2.5 flex items-center justify-between">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Зображення ({images.length})
+            {dragging ? 'Відпусти зображення…' : `Зображення (${images.length})`}
           </h4>
           <button
             type="button"

@@ -270,7 +270,7 @@ export function CardTodosSection({
             data-todo-id={todo.id}
             onClick={event => { if (isTaskRowClick(event)) setDetailId(todo.id); }}
             style={drag.rowStyle(todo.id)}
-            className={`todo-row cursor-pointer rounded-lg border bg-[#263940] px-3 py-2 text-xs transition-colors ${drag.draggingId === todo.id ? 'border-indigo-400' : 'border-[#39545a]/70 hover:border-[#364056]'}`}
+            className={`todo-row cursor-pointer rounded-lg border bg-white/[0.05] px-3 py-2 text-xs backdrop-blur-sm transition-colors ${drag.draggingId === todo.id ? 'border-teal-400 bg-teal-500/15' : 'border-[#39545a]/70 hover:border-teal-400/45 hover:bg-white/[0.08]'}`}
           >
             <div className="todo-main">
             {onReorder && (

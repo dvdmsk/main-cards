@@ -1770,6 +1770,13 @@ button:enabled:is(
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
+.drop-zone-active {
+  border-style: dashed !important;
+  border-color: color-mix(in srgb, var(--ui-accent, #14a890) 85%, white) !important;
+  background: color-mix(in srgb, var(--ui-accent, #14a890) 20%, rgba(255, 255, 255, 0.06)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-accent, #14a890) 45%, transparent), 0 0 22px color-mix(in srgb, var(--ui-accent, #14a890) 30%, transparent) !important;
+}
+
 .note-visual-active {
   background: linear-gradient(
     135deg,

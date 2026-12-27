@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, FileText, ListTodo, Paperclip, Palette } from 'lucide-react';
 import { NoteVisualDialog } from '../canvas/NoteVisual';
 import { useCardReminders } from '../../hooks/useCardReminders';
+import { compressImageToDataUrl } from '../../lib/clipboard';
+import { addTaskAttachment, readAttachmentFile } from '../../lib/taskAttachments';
 import { noteCreatedAt, formatCreatedAt } from '../../lib/createdDates';
 import { removeImageReferences } from '../../lib/inlineImages';
 import { setTaskCompletion } from '../../lib/taskHistory';
@@ -15,6 +17,7 @@ import {
 } from '../../lib/tree';
 import type { CardItem, TodoItem, WorkspaceMember } from '../../types/card';
 import { ReminderDialog } from '../reminders/ReminderDialog';
+import { TaskAttachments } from '../tasks/TaskAttachments';
 import { TaskPlanDialog } from '../tasks/TaskPlanDialog';
 import { CardContentSection } from './CardContentSection';
 import { CardDeleteModal } from './CardDeleteModal';
@@ -59,6 +62,18 @@ export function CardDetailPanel({
   const [activeTab, setActiveTab] = useState<'note' | 'checklist'>('note');
   const [showAttachments, setShowAttachments] = useState(false);
   const [showVisual, setShowVisual] = useState(false);
+  const [draggingFile, setDraggingFile] = useState(false);
+
+  useEffect(() => {
+    if (!draggingFile) return;
+    const clear = () => setDraggingFile(false);
+    window.addEventListener('dragend', clear);
+    window.addEventListener('drop', clear);
+    return () => {
+      window.removeEventListener('dragend', clear);
+      window.removeEventListener('drop', clear);
+    };
+  }, [draggingFile]);
   useEffect(() => {
     setActiveTab('note');
     setShowAttachments(false);
@@ -211,7 +226,81 @@ export function CardDetailPanel({
                 </button>
               </div>
 
-              <div className="folder-tab-panel">
+              <div
+                onDragOver={(event) => {
+                  if (Array.from(event.dataTransfer.types).includes('Files')) {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'copy';
+                    if (!draggingFile) setDraggingFile(true);
+                  }
+                }}
+                onDragLeave={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node)) setDraggingFile(false);
+                }}
+                onDrop={(event) => {
+                  const files = Array.from(event.dataTransfer.files ?? []);
+                  if (!files.length) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setDraggingFile(false);
+                  void (async () => {
+                    const addedImages = [...card.images];
+                    const textParts: string[] = [];
+                    const otherFiles: File[] = [];
+                    for (const file of files) {
+                      if (file.type.startsWith('image/')) {
+                        try {
+                          const dataUrl = await compressImageToDataUrl(file);
+                          addedImages.push({ id: createId(), dataUrl, name: file.name });
+                        } catch { otherFiles.push(file); }
+                      } else if (
+                        file.type.startsWith('text/') ||
+                        /\.(md|txt|html?|json|csv|xml|log)$/i.test(file.name)
+                      ) {
+                        const content = await file.text();
+                        if (content.trim()) textParts.push(content.trim());
+                      } else {
+                        otherFiles.push(file);
+                      }
+                    }
+                    const patch: Partial<CardItem> = {};
+                    if (addedImages.length !== card.images.length) {
+                      patch.images = addedImages;
+                      setShowAttachments(true);
+                    }
+                    if (textParts.length) {
+                      const merged = [card.contentMarkdown, ...textParts].filter(Boolean).join('\n\n');
+                      patch.contentMarkdown = merged;
+                      patch.contentHtml = '';
+                    }
+                    if (Object.keys(patch).length > 0) {
+                      onUpdate(card.id, patch);
+                      onToast?.(textParts.length && addedImages.length !== card.images.length
+                        ? 'Файли додано до нотатки'
+                        : textParts.length ? 'Текст файлу вставлено в нотатку' : 'Зображення додано');
+                    }
+                    if (otherFiles.length > 0) {
+                      setShowAttachments(true);
+                      try {
+                        for (const file of otherFiles) {
+                          const content = await readAttachmentFile(file);
+                          await addTaskAttachment(card.workspaceId, {
+                            taskKey: `note:${card.id}`,
+                            kind: 'file',
+                            name: file.name.slice(0, 200) || 'Файл',
+                            mime: file.type || 'application/octet-stream',
+                            content,
+                          });
+                        }
+                        onToast?.(otherFiles.length > 1 ? `Прикріплено файлів: ${otherFiles.length}` : 'Файл прикріплено до нотатки');
+                      } catch (err) {
+                        onToast?.(err instanceof Error ? err.message : 'Не вдалося прикріпити файл.');
+                      }
+                    }
+                  })();
+                }}
+                className={`folder-tab-panel transition-colors ${draggingFile ? 'drop-zone-active' : ''}`}
+              >
             {activeTab === 'note' ? (
               <div key="tab-note" className="animate-slide-from-left space-y-5">
                 <CardContentSection
@@ -269,6 +358,7 @@ export function CardDetailPanel({
                           })
                         }
                       />
+                      <TaskAttachments workspaceId={card.workspaceId} taskKey={`note:${card.id}`} />
                     </div>
                   )}
                 </div>

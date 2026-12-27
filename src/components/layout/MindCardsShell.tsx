@@ -432,6 +432,7 @@ export function MindCardsShell({
               onOpenCard={session.setSelectedCardId}
               onAddCard={openNewCard}
               onDeleteCard={(id) => actions.setDeleteTarget({ kind: 'card', id })}
+              onUpdateCard={updateCard}
             />
           ) : (
             <AssetLoadBoundary>

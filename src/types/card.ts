@@ -32,6 +32,8 @@ export interface TodoItem {
   graphPosition?: CardPosition;
   plannedDate?: string | null;
   createdAt?: string;
+  sortOrder?: number;
+  pinned?: boolean;
   id: string;
   text: string;
   description?: string;
@@ -71,6 +73,7 @@ export interface CardItem {
   workspaceId: string;
   parentId: string | null;
   order: number;
+  pinned?: boolean;
   position?: CardPosition;
   title: string;
   contentMarkdown: string;

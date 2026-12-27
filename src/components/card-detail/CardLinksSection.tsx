@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ExternalLink, Eye, HardDrive, Link2, Plus, X } from 'lucide-react';
 import {
   googleDrivePreviewUrl,
@@ -27,7 +27,19 @@ export function CardLinksSection({
   const [preview, setPreview] = useState<{ title: string; originalUrl: string; previewUrl: string } | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [failedThumbs, setFailedThumbs] = useState<Record<string, boolean>>({});
+  const [draggingUrl, setDraggingUrl] = useState(false);
   const driveAvailable = isGoogleDrivePickerConfigured();
+
+  useEffect(() => {
+    if (!draggingUrl) return;
+    const clear = () => setDraggingUrl(false);
+    window.addEventListener('dragend', clear);
+    window.addEventListener('drop', clear);
+    return () => {
+      window.removeEventListener('dragend', clear);
+      window.removeEventListener('drop', clear);
+    };
+  }, [draggingUrl]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,10 +66,33 @@ export function CardLinksSection({
   };
 
   return (
-    <section className="rounded-2xl border border-[#39545a] bg-[#23343d] p-4">
+    <section
+      onDragOver={(e) => {
+        const types = Array.from(e.dataTransfer.types);
+        if (types.includes('application/x-mindcards-link')) return;
+        if (types.includes('text/uri-list') || types.includes('text/plain')) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'link';
+          if (!draggingUrl) setDraggingUrl(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDraggingUrl(false);
+      }}
+      onDrop={(e) => {
+        if (e.dataTransfer.types.includes('application/x-mindcards-link')) return;
+        const raw = (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain') || '').trim();
+        const firstUrl = raw.split(/\r?\n/).find((line) => line && !line.startsWith('#'))?.trim();
+        if (!firstUrl || !/^https?:\/\//i.test(firstUrl)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setDraggingUrl(false);
+        onAddLink(firstUrl);
+      }}
+      className={`rounded-2xl border border-[#39545a] bg-[#23343d] p-4 transition-colors ${draggingUrl ? 'drop-zone-active' : ''}`}>
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-          Посилання ({links.length})
+          {draggingUrl ? 'Відпусти посилання…' : `Посилання (${links.length})`}
         </h4>
         <div className="flex items-center gap-1.5">
           {driveAvailable && (
@@ -128,9 +163,16 @@ export function CardLinksSection({
             return (
               <div
                 key={link.id}
+                draggable
+                onDragStart={(e) => {
+                  const md = `[${title}](${link.url})`;
+                  e.dataTransfer.effectAllowed = 'copy';
+                  e.dataTransfer.setData('application/x-mindcards-link', md);
+                  e.dataTransfer.setData('text/plain', md);
+                }}
                 onMouseEnter={() => { if (drivePreview) setHoveredId(link.id); }}
                 onMouseLeave={() => setHoveredId((prev) => (prev === link.id ? null : prev))}
-                className="relative inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[#39545a] bg-[#263940] px-2.5 py-1.5 text-xs text-slate-200"
+                className="relative inline-flex max-w-full cursor-grab items-center gap-1.5 rounded-lg border border-[#39545a] bg-[#263940] px-2.5 py-1.5 text-xs text-slate-200 active:cursor-grabbing"
               >
                 {drivePreview ? (
                   <HardDrive className="h-3.5 w-3.5 shrink-0 text-teal-300" />

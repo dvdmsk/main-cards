@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ClearConfirmModal } from './ClearConfirmModal';
 import { Check, Code2, Copy, Edit3, Eye, HardDrive, Trash2, X } from 'lucide-react';
 import { useCardContentEditor } from '../../hooks/useCardContentEditor';
@@ -27,10 +27,37 @@ export function CardContentSection(props: CardContentSectionProps) {
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [htmlMode, setHtmlMode] = useState(true);
+  const [draggingText, setDraggingText] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const editor = useCardContentEditor(props);
   const { isEditing, draft } = editor;
   const looksLikeHtml = isHtmlDocument(draft);
+
+  useEffect(() => {
+    if (!draggingText) return;
+    const clear = () => setDraggingText(false);
+    window.addEventListener('dragend', clear);
+    window.addEventListener('drop', clear);
+    return () => {
+      window.removeEventListener('dragend', clear);
+      window.removeEventListener('drop', clear);
+    };
+  }, [draggingText]);
+
+  const isLinkOrTextDrag = (dataTransfer: DataTransfer) => {
+    const types = Array.from(dataTransfer.types);
+    if (types.includes('application/x-mindcards-link')) return true;
+    return !types.includes('Files') && types.includes('text/plain');
+  };
+
+  const appendDroppedText = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return;
+    const next = draft ? `${draft}\n\n${trimmed}` : trimmed;
+    editor.changeDraft(next);
+    props.onSaveMarkdown(next);
+    scrollToPasted();
+  };
   const scrollToPasted = () => {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -124,8 +151,34 @@ export function CardContentSection(props: CardContentSectionProps) {
               const file = Array.from(event.clipboardData.files).find(item => item.type.startsWith('image/'));
               if (file) { event.preventDefault(); void editor.insertFile(file); }
             }}
+            onDragOver={event => {
+              if (isLinkOrTextDrag(event.dataTransfer)) {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'copy';
+                if (!draggingText) setDraggingText(true);
+              }
+            }}
+            onDragLeave={event => {
+              if (event.target === event.currentTarget) setDraggingText(false);
+            }}
+            onDrop={event => {
+              const custom = event.dataTransfer.getData('application/x-mindcards-link');
+              if (!custom) { setDraggingText(false); return; }
+              event.preventDefault();
+              event.stopPropagation();
+              setDraggingText(false);
+              const textarea = editor.contentRef.current;
+              const start = textarea?.selectionStart ?? draft.length;
+              const end = textarea?.selectionEnd ?? draft.length;
+              const before = draft.slice(0, start);
+              const after = draft.slice(end);
+              const next = `${before}${custom}${after}`;
+              editor.changeDraft(next);
+              props.onSaveMarkdown(next);
+              scrollToPasted();
+            }}
             placeholder="Встав або напиши текст у форматі Markdown (або HTML + CSS)..."
-            className={`${props.compact ? 'min-h-[9rem]' : 'min-h-[22rem]'} w-full rounded-2xl border border-[#39545a] bg-[#263940] p-4 font-mono text-sm leading-relaxed text-slate-200 outline-none focus:border-indigo-500/60`}
+            className={`${props.compact ? 'min-h-[9rem]' : 'min-h-[22rem]'} w-full rounded-2xl border border-[#39545a] bg-[#263940] p-4 font-mono text-sm leading-relaxed text-slate-200 outline-none focus:border-indigo-500/60 ${draggingText ? 'drop-zone-active' : ''}`}
           />
           {props.images.length > 0 && (
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -171,8 +224,27 @@ export function CardContentSection(props: CardContentSectionProps) {
               event.preventDefault(); editor.setIsEditing(true);
             }
           }}
-          onClick={event => { if (!(event.target as HTMLElement).closest('a')) editor.setIsEditing(true); }}
-          className={`${props.compact ? 'min-h-[8rem] p-4' : 'min-h-[22rem] p-5 md:p-6'} markdown-card prose prose-invert prose-sm max-w-none cursor-text rounded-2xl border border-[#39545a] bg-[#263940]/70 text-slate-200 md:prose-base`}>
+          onClick={event => { if (!(event.target as HTMLElement).closest('a, button')) editor.setIsEditing(true); }}
+          onDragOver={event => {
+            if (isLinkOrTextDrag(event.dataTransfer)) {
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'copy';
+              if (!draggingText) setDraggingText(true);
+            }
+          }}
+          onDragLeave={event => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node)) setDraggingText(false);
+          }}
+          onDrop={event => {
+            if (Array.from(event.dataTransfer.files ?? []).length > 0) return;
+            const text = event.dataTransfer.getData('application/x-mindcards-link') || event.dataTransfer.getData('text/plain');
+            if (!text.trim()) return;
+            event.preventDefault();
+            event.stopPropagation();
+            setDraggingText(false);
+            appendDroppedText(text);
+          }}
+          className={`${props.compact ? 'min-h-[8rem] p-4' : 'min-h-[22rem] p-5 md:p-6'} markdown-card prose prose-invert prose-sm max-w-none cursor-text rounded-2xl border border-[#39545a] bg-[#263940]/70 text-slate-200 transition-colors md:prose-base ${draggingText ? 'drop-zone-active' : ''}`}>
           {props.contentHtml && draft === props.contentMarkdown && !draft.includes(IMAGE_REF_PREFIX) ? (
             <div dangerouslySetInnerHTML={{ __html: sanitizeHtmlForDisplay(props.contentHtml) }} />
           ) : draft ? <MarkdownContent text={draft} images={props.images} /> : (

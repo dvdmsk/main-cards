@@ -3,7 +3,9 @@ import { isTaskRowClick } from '../../lib/taskRowClick';
 import { TaskDetailModal } from '../tasks/TaskDetailModal';
 import { taskAttachmentKey, standaloneAttachmentKey } from '../../lib/taskAttachments';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { Pencil, Pin, Plus, Search, Trash2, X } from 'lucide-react';
+import { useTodoDrag } from '../../hooks/useTodoDrag';
+import { TodoOrderHandle } from '../card-detail/TodoOrderHandle';
 import type { CardItem, WorkspaceMember } from '../../types/card';
 import type { StandaloneTask } from '../../hooks/useStandaloneTasks';
 import { setTaskCompletion, taskHistory } from '../../lib/taskHistory';
@@ -98,6 +100,15 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQ
   const [busy, setBusy] = useState(false);
   const [dragTask, setDragTask] = useState<{ id: string; cardId?: string; isCompleted: boolean } | null>(null);
   const [dropTab, setDropTab] = useState<TaskTab | null>(null);
+  const [optimisticOrder, setOptimisticOrder] = useState<string[] | null>(null);
+  const optimisticTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (optimisticTimerRef.current) clearTimeout(optimisticTimerRef.current);
+  }, []);
+
+  const rowKeyOf = (item: { id: string; card?: CardItem | null; cardId?: string }) =>
+    `${item.card?.id ?? item.cardId ?? 'standalone'}:${item.id}`;
 
   const handleDropOnTab = (targetTab: TaskTab) => {
     const item = dragTask;
@@ -186,9 +197,152 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQ
       const desc = 'description' in row && typeof row.description === 'string' ? row.description.toLowerCase() : '';
       return row.text.toLowerCase().includes(normalizedQuery) || desc.includes(normalizedQuery) || noteTitle.includes(normalizedQuery);
     });
-  const rows = history
+  const baseRows = history
     ? matchingRows.sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
-    : sortByCreated(matchingRows, sort, row => row.createdAt);
+    : (() => {
+        const pinned = matchingRows.filter(row => row.pinned);
+        const normal = matchingRows.filter(row => !row.pinned);
+        const sortGroup = (group: typeof matchingRows) => {
+          if (sort !== 'list') return sortByCreated(group, sort, row => row.createdAt);
+          return [...group].sort((a, b) => {
+            const ao = a.sortOrder;
+            const bo = b.sortOrder;
+            if (typeof ao === 'number' && typeof bo === 'number') return ao - bo;
+            if (typeof ao === 'number') return -1;
+            if (typeof bo === 'number') return 1;
+            return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
+          });
+        };
+        return [...sortGroup(pinned), ...sortGroup(normal)];
+      })();
+
+  const rows = useMemo(() => {
+    if (!optimisticOrder || history) return baseRows;
+    const rank = new Map(optimisticOrder.map((key, idx) => [key, idx]));
+    return [...baseRows].sort((a, b) => {
+      const ra = rank.get(rowKeyOf(a));
+      const rb = rank.get(rowKeyOf(b));
+      if (ra !== undefined && rb !== undefined) return ra - rb;
+      if (ra !== undefined) return -1;
+      if (rb !== undefined) return 1;
+      return 0;
+    });
+  }, [baseRows, optimisticOrder, history]);
+
+  const togglePin = (row: (typeof allRows)[number]) => {
+    const nextPinned = !row.pinned;
+    void run(async () => {
+      if (row.card) {
+        await onUpdateCard(row.card.id, {
+          todos: row.card.todos.map(t => t.id === row.id ? { ...t, pinned: nextPinned } : t),
+        });
+      } else {
+        const task = tasks.find(t => t.id === row.id);
+        if (!task) return;
+        await onSave({ ...task, pinned: nextPinned });
+      }
+    });
+  };
+
+  const reorderByKeys = (fromKey: string, toKey: string) => {
+    if (history || fromKey === toKey) return;
+    const fromIdx = rows.findIndex(r => rowKeyOf(r) === fromKey);
+    const toIdx = rows.findIndex(r => rowKeyOf(r) === toKey);
+    if (fromIdx === -1 || toIdx === -1) return;
+
+    const moved = rows[fromIdx];
+    const targetRow = rows[toIdx];
+    const withoutMoved = rows.filter((_, i) => i !== fromIdx);
+    const insertIdx = Math.min(toIdx, withoutMoved.length);
+    const nextList = [...withoutMoved.slice(0, insertIdx), moved, ...withoutMoved.slice(insertIdx)];
+    const targetPinned = Boolean(targetRow.pinned);
+    const pinChanged = Boolean(moved.pinned) !== targetPinned;
+
+    // Show new order immediately so there is zero flash back to old position
+    setOptimisticOrder(nextList.map(rowKeyOf));
+    if (optimisticTimerRef.current) clearTimeout(optimisticTimerRef.current);
+    optimisticTimerRef.current = setTimeout(() => setOptimisticOrder(null), 1500);
+
+    const prev = withoutMoved[insertIdx - 1];
+    const next = withoutMoved[insertIdx];
+
+    if (sort !== 'list') setSort('list');
+
+    const hasPrev = prev && typeof prev.sortOrder === 'number';
+    const hasNext = next && typeof next.sortOrder === 'number';
+    const newOrder =
+      hasPrev && hasNext && next.sortOrder! > prev.sortOrder!
+        ? (prev.sortOrder! + next.sortOrder!) / 2
+        : hasPrev
+          ? prev.sortOrder! + 1000
+          : hasNext
+            ? next.sortOrder! - 1000
+            : (insertIdx + 1) * 1000;
+
+    const needsFullReindex =
+      sort !== 'list' ||
+      (!hasPrev && !hasNext) ||
+      Boolean(hasPrev && hasNext && Math.abs(next.sortOrder! - prev.sortOrder!) < 1e-6);
+
+    const patchItem = async (row: (typeof allRows)[number], sortOrder: number, pinned?: boolean) => {
+      if (row.card) {
+        await onUpdateCard(row.card.id, {
+          todos: row.card.todos.map(t => t.id === row.id ? { ...t, sortOrder, ...(pinned !== undefined ? { pinned } : {}) } : t),
+        });
+      } else {
+        const task = tasks.find(t => t.id === row.id);
+        if (!task) return;
+        await onSave({ ...task, sortOrder, ...(pinned !== undefined ? { pinned } : {}) });
+      }
+    };
+
+    void run(async () => {
+      try {
+        if (needsFullReindex) {
+          const pageSliceStart = Math.max(0, (safePage - 1) * PAGE_SIZE);
+          const slice = nextList.slice(pageSliceStart, pageSliceStart + PAGE_SIZE);
+          const byCard = new Map<string, Map<string, number>>();
+          const standaloneUpdates: { task: StandaloneTask; sortOrder: number; pinned?: boolean }[] = [];
+          slice.forEach((item, idx) => {
+            const orderVal = (pageSliceStart + idx + 1) * 1000;
+            const isMoved = rowKeyOf(item) === fromKey;
+            if (item.card) {
+              let map = byCard.get(item.card.id);
+              if (!map) { map = new Map(); byCard.set(item.card.id, map); }
+              map.set(item.id, orderVal);
+            } else {
+              const task = tasks.find(t => t.id === item.id);
+              if (task) standaloneUpdates.push({ task, sortOrder: orderVal, ...(isMoved && pinChanged ? { pinned: targetPinned } : {}) });
+            }
+          });
+          const ops: Promise<void>[] = [];
+          for (const [cardId, updates] of byCard.entries()) {
+            const card = cards.find(c => c.id === cardId);
+            if (card) {
+              ops.push(onUpdateCard(cardId, {
+                todos: card.todos.map(t => {
+                  if (!updates.has(t.id)) return t;
+                  const isMoved = rowKeyOf({ id: t.id, card }) === fromKey;
+                  return { ...t, sortOrder: updates.get(t.id), ...(isMoved && pinChanged ? { pinned: targetPinned } : {}) };
+                }),
+              }));
+            }
+          }
+          for (const { task, sortOrder, pinned } of standaloneUpdates) {
+            ops.push(onSave({ ...task, sortOrder, ...(pinned !== undefined ? { pinned } : {}) }));
+          }
+          await Promise.all(ops);
+        } else {
+          await patchItem(moved, newOrder, pinChanged ? targetPinned : undefined);
+        }
+      } finally {
+        if (optimisticTimerRef.current) clearTimeout(optimisticTimerRef.current);
+        optimisticTimerRef.current = setTimeout(() => setOptimisticOrder(null), 250);
+      }
+    });
+  };
+
+  const taskDrag = useTodoDrag(reorderByKeys);
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const visibleRows = rows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
@@ -353,12 +507,16 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQ
         <div key={`${tab}-${safePage}`} className={`space-y-3 ${tabDir === 'right' ? 'animate-slide-from-right' : 'animate-slide-from-left'}`}>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         {!rows.length && <p className="text-sm text-slate-400">{history ? 'Виконаних задач поки немає.' : 'У цьому списку поки немає активних задач.'}</p>}
-        <div className="space-y-2">
+        <div data-todo-list className="space-y-2">
             {visibleRows.map(row => {
             const parentNote = row.linkedNoteId ? cards.find(card => card.id === row.linkedNoteId) : undefined;
             const themedColor = parentNote?.graphColor ? noteColor(parentNote.graphColor) : undefined;
-            return <div key={(row.card?.id ?? 'standalone') + ':' + row.id}
-            draggable={!busy}
+            const currentRowKey = rowKeyOf(row);
+            const isDraggingThis = taskDrag.draggingId === currentRowKey;
+            const canReorder = !history && !busy;
+            return <div key={currentRowKey}
+            data-todo-id={currentRowKey}
+            draggable={!busy && !taskDrag.draggingId}
             onDragStart={event => {
               event.dataTransfer.effectAllowed = 'move';
               event.dataTransfer.setData('text/plain', row.id);
@@ -369,7 +527,10 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQ
               setDropTab(null);
             }}
             tabIndex={0} role="group" aria-label={'Задача: ' + row.text}
-            style={themedColor ? ({ '--note-color': themedColor } as React.CSSProperties) : undefined}
+            style={{
+              ...(themedColor ? ({ '--note-color': themedColor } as React.CSSProperties) : undefined),
+              ...(taskDrag.rowStyle(currentRowKey) ?? {}),
+            }}
             onKeyDown={event => {
               if (event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return;
               event.preventDefault();
@@ -381,9 +542,12 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQ
               if (row.card) setCardDetail({ id: row.id, cardId: row.card.id });
               else setEditing(tasks.find(task => task.id === row.id) ?? null);
             }}
-            className={`task-list-row flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border p-3 transition-colors ${themedColor
+            className={`task-list-row relative flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border p-3 transition-colors ${isDraggingThis ? 'border-teal-400' : ''} ${themedColor
               ? 'task-row-themed'
               : 'border-[#39545a] bg-[#263940]'}`}>
+            {canReorder && (
+              <TodoOrderHandle onStart={taskDrag.start} onMove={taskDrag.move} onFinish={taskDrag.finish} />
+            )}
             {!history && <button type="button" disabled={busy || Boolean(row.card?.strictTaskOrder && !row.isCompleted && !canCompleteInOrder(row.card.todos, row.id))} aria-label="Виконати"
               onClick={() => void run(async () => {
                 if (row.card) await onUpdateCard(row.card.id, { todos: row.card.todos.map(t => t.id === row.id ? setTaskCompletion(t, true, userId) : t) });
@@ -424,6 +588,18 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQ
               else await onSave(setTaskCompletion(tasks.find(t => t.id === row.id)!, false, userId));
             })} className={`rounded-lg px-3 py-2 text-xs font-medium ${themedColor ? 'task-row-pill' : 'bg-indigo-500/15 text-indigo-200'}`}>Відновити</button>}
             <div className="flex shrink-0 items-center gap-1">
+              {!history && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={row.pinned ? 'Відкріпити задачу' : 'Закріпити вгорі'}
+                  title={row.pinned ? 'Відкріпити задачу' : 'Закріпити вгорі'}
+                  onClick={() => togglePin(row)}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${row.pinned ? 'bg-teal-500/20 text-teal-300 hover:bg-teal-500/30' : 'text-slate-400 hover:bg-white/10 hover:text-white'}`}
+                >
+                  <Pin className={`h-3.5 w-3.5 ${row.pinned ? 'fill-current' : ''}`} />
+                </button>
+              )}
               <button
                 type="button"
                 aria-label="Редагувати задачу"

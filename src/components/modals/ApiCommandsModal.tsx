@@ -5,6 +5,7 @@ import {
   Code2,
   Copy,
   Download,
+  Loader2,
   Play,
   Upload,
   X,
@@ -56,6 +57,8 @@ export function ApiCommandsModal({
   const [copied, setCopied] = useState<string | null>(null);
   const [rawInput, setRawInput] = useState('');
   const [applying, setApplying] = useState(false);
+  const [readingFile, setReadingFile] = useState(false);
+  const [draggingFile, setDraggingFile] = useState(false);
   const [resultMsg, setResultMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const noteTasksCount = useMemo(
@@ -277,10 +280,38 @@ export function ApiCommandsModal({
             )}
 
             {tab === 'import' && (
-              <>
+              <div
+                onDragOver={(e) => {
+                  if (Array.from(e.dataTransfer.types).includes('Files')) {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'copy';
+                    if (!draggingFile) setDraggingFile(true);
+                  }
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) setDraggingFile(false);
+                }}
+                onDrop={(e) => {
+                  const file = e.dataTransfer.files?.[0];
+                  if (!file) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setDraggingFile(false);
+                  setReadingFile(true);
+                  void file.text()
+                    .then((text) => {
+                      setRawInput(text);
+                      setResultMsg(null);
+                    })
+                    .finally(() => setReadingFile(false));
+                }}
+                className={`space-y-3 rounded-xl transition-all ${draggingFile ? 'drop-zone-active p-2' : ''}`}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-slate-300">
-                    Встав JSON-пакет команд від AI або завантаж файл бекапу (<code>.json</code>).
+                    {draggingFile
+                      ? 'Відпусти файл .json / .txt, щоб імпортувати…'
+                      : 'Встав JSON-пакет команд від AI, завантаж або перетягни файл (.json).'}
                   </p>
                   <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#4b636d] px-2.5 text-xs text-slate-200 hover:text-white">
                     <Upload className="h-3.5 w-3.5" />
@@ -293,10 +324,13 @@ export function ApiCommandsModal({
                         const file = e.target.files?.[0];
                         e.target.value = '';
                         if (!file) return;
-                        void file.text().then((text) => {
-                          setRawInput(text);
-                          setResultMsg(null);
-                        });
+                        setReadingFile(true);
+                        void file.text()
+                          .then((text) => {
+                            setRawInput(text);
+                            setResultMsg(null);
+                          })
+                          .finally(() => setReadingFile(false));
                       }}
                     />
                   </label>
@@ -309,6 +343,13 @@ export function ApiCommandsModal({
                   placeholder='{"format": "mindcards-commands", "version": 1, "commands": [...]}'
                   className="w-full resize-y rounded-xl border border-[#324a52] bg-[#0f1a20]/80 p-3 font-mono text-xs text-slate-100 outline-none placeholder:text-slate-500 focus:border-teal-400/60"
                 />
+
+                {readingFile && (
+                  <p role="status" className="inline-flex items-center gap-2 text-xs text-teal-300">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Зчитування файлу…
+                  </p>
+                )}
 
                 {parsed?.kind === 'error' && (
                   <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-300">
@@ -350,24 +391,30 @@ export function ApiCommandsModal({
                         </ul>
                       </>
                     ) : (
-                      <div className="space-y-1 text-xs text-slate-200">
-                        <p className="flex items-center gap-1.5 font-semibold text-amber-200">
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                          Повне відновлення бекапу (замінить поточний простір «{workspace.name}»)
-                        </p>
-                        <p>Нотаток у бекапі: <strong>{parsed.backup.cards.length}</strong></p>
-                        <p>Самостійних задач: <strong>{parsed.backup.tasks.length}</strong></p>
-                      </div>
+                      (() => {
+                        const todoCount = parsed.backup.cards.reduce((sum, c) => sum + (c.todos?.length ?? 0), 0);
+                        const standaloneCount = parsed.backup.tasks.length;
+                        return (
+                          <div className="space-y-1 text-xs text-slate-200">
+                            <p className="flex items-center gap-1.5 font-semibold text-amber-200">
+                              <AlertTriangle className="h-3.5 w-3.5" />
+                              Повне відновлення бекапу (замінить поточний простір «{workspace.name}»)
+                            </p>
+                            <p>Нотаток: <strong>{parsed.backup.cards.length}</strong></p>
+                            <p>Задач у нотатках: <strong>{todoCount}</strong> · Самостійних: <strong>{standaloneCount}</strong> · Усього задач: <strong>{todoCount + standaloneCount}</strong></p>
+                          </div>
+                        );
+                      })()
                     )}
 
                     <div className="pt-1">
                       <button
                         type="button"
-                        disabled={applying}
+                        disabled={applying || readingFile}
                         onClick={() => void applyImport()}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-teal-600 px-4 text-xs font-semibold text-white hover:bg-teal-500 disabled:opacity-50"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-teal-600 px-4 text-xs font-semibold text-white hover:bg-teal-500 disabled:opacity-60"
                       >
-                        <Play className="h-3.5 w-3.5" />
+                        {applying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                         {applying
                           ? 'Застосування…'
                           : parsed.kind === 'backup'
@@ -390,7 +437,7 @@ export function ApiCommandsModal({
                     {resultMsg.text}
                   </p>
                 )}
-              </>
+              </div>
             )}
           </div>
         </div>

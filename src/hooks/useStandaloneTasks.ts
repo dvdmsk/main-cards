@@ -10,6 +10,8 @@ export interface StandaloneTask {
   attachmentKey?: string;
   reminderOrigin?: { cardId: string; todoId: string };
   createdAt?: string;
+  sortOrder?: number;
+  pinned?: boolean;
   id: string;
   workspaceId: string;
   text: string;

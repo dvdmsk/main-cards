@@ -2,14 +2,17 @@
 .note-theme .task-panel {
   border-color: var(--note-border);
   background: linear-gradient(135deg,
-    color-mix(in srgb, var(--note-color) 22%, #171a1f),
-    var(--note-surface) 58%,
-    color-mix(in srgb, var(--note-color) 16%, #1d2128));
+    color-mix(in srgb, var(--note-color) 20%, rgba(16, 26, 30, 0.48)),
+    color-mix(in srgb, var(--note-color) 12%, rgba(20, 32, 36, 0.36)) 58%,
+    color-mix(in srgb, var(--note-color) 16%, rgba(16, 26, 30, 0.42)));
+  backdrop-filter: blur(12px);
 }
 .note-theme .task-panel .todo-row {
   border-color: var(--note-border);
-  background: linear-gradient(110deg, var(--note-raised),
-    color-mix(in srgb, var(--note-color) 19%, #232730));
+  background: linear-gradient(110deg,
+    color-mix(in srgb, var(--note-color) 14%, rgba(255, 255, 255, 0.06)),
+    color-mix(in srgb, var(--note-color) 10%, rgba(18, 30, 34, 0.34)));
+  backdrop-filter: blur(8px);
 }
 .note-theme .task-panel .todo-row:hover,
 .note-theme .task-panel .todo-row:focus-within {

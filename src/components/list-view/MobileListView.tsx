@@ -4,11 +4,14 @@ import {
   Image as ImageIcon,
   Link2,
   Pencil,
+  Pin,
   Plus,
   Search,
   Trash2,
   X,
 } from 'lucide-react';
+import { useTodoDrag } from '../../hooks/useTodoDrag';
+import { TodoOrderHandle } from '../card-detail/TodoOrderHandle';
 import { stripMarkdownPreview } from '../../lib/clipboard';
 import { formatCreatedAt, noteCreatedAt, sortByCreated, type CreatedSort } from '../../lib/createdDates';
 import { notesExport } from '../../lib/listExport';
@@ -31,6 +34,7 @@ interface MobileListViewProps {
   onOpenCard: (id: string) => void;
   onAddCard: (parentId: string | null) => void;
   onDeleteCard: (id: string) => void;
+  onUpdateCard?: (id: string, patch: Partial<CardItem>) => void;
 }
 
 export function MobileListView({
@@ -40,10 +44,17 @@ export function MobileListView({
   onOpenCard,
   onAddCard,
   onDeleteCard,
+  onUpdateCard,
 }: MobileListViewProps) {
   const [sort, setSort] = useState<CreatedSort>('newest');
   const [page, setPage] = useState(1);
+  const [optimisticOrder, setOptimisticOrder] = useState<string[] | null>(null);
+  const optimisticTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => () => {
+    if (optimisticTimerRef.current) clearTimeout(optimisticTimerRef.current);
+  }, []);
   const [localQuery, setLocalQuery] = useState(searchQuery);
   const activeQuery = onSearchChange ? searchQuery : localQuery;
   const setQuery = (value: string) => {
@@ -56,8 +67,14 @@ export function MobileListView({
     setPage(1);
   }, [normalizedQuery, sort]);
 
-  const filteredCards = useMemo(() => {
-    const sorted = sortByCreated([...cards].sort(sortCardsByOrder), sort, noteCreatedAt);
+  const baseFilteredCards = useMemo(() => {
+    const pinned = cards.filter((c) => c.pinned);
+    const normal = cards.filter((c) => !c.pinned);
+    const sortGroup = (group: CardItem[]) =>
+      sort === 'list'
+        ? [...group].sort(sortCardsByOrder)
+        : sortByCreated([...group].sort(sortCardsByOrder), sort, noteCreatedAt);
+    const sorted = [...sortGroup(pinned), ...sortGroup(normal)];
     if (!normalizedQuery) return sorted;
     return sorted.filter(
       (c) =>
@@ -65,6 +82,48 @@ export function MobileListView({
         c.contentMarkdown.toLowerCase().includes(normalizedQuery),
     );
   }, [cards, sort, normalizedQuery]);
+
+  const filteredCards = useMemo(() => {
+    if (!optimisticOrder) return baseFilteredCards;
+    const rank = new Map(optimisticOrder.map((id, idx) => [id, idx]));
+    return [...baseFilteredCards].sort((a, b) => {
+      const ra = rank.get(a.id);
+      const rb = rank.get(b.id);
+      if (ra !== undefined && rb !== undefined) return ra - rb;
+      if (ra !== undefined) return -1;
+      if (rb !== undefined) return 1;
+      return 0;
+    });
+  }, [baseFilteredCards, optimisticOrder]);
+
+  const reorderCards = (sourceId: string, targetId: string) => {
+    if (!onUpdateCard || sourceId === targetId) return;
+    const fromIdx = filteredCards.findIndex((c) => c.id === sourceId);
+    const toIdx = filteredCards.findIndex((c) => c.id === targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const moved = filteredCards[fromIdx];
+    const target = filteredCards[toIdx];
+    const withoutMoved = filteredCards.filter((c) => c.id !== sourceId);
+    const insertIdx = Math.min(toIdx, withoutMoved.length);
+    const nextList = [...withoutMoved.slice(0, insertIdx), moved, ...withoutMoved.slice(insertIdx)];
+    const targetPinned = Boolean(target.pinned);
+    const pinChanged = Boolean(moved.pinned) !== targetPinned;
+
+    setOptimisticOrder(nextList.map((c) => c.id));
+    if (optimisticTimerRef.current) clearTimeout(optimisticTimerRef.current);
+    optimisticTimerRef.current = setTimeout(() => setOptimisticOrder(null), 600);
+
+    if (sort !== 'list') setSort('list');
+    nextList.forEach((item, idx) => {
+      const nextOrder = (idx + 1) * 1000;
+      const patch: Partial<CardItem> = {};
+      if (item.order !== nextOrder) patch.order = nextOrder;
+      if (item.id === sourceId && pinChanged) patch.pinned = targetPinned;
+      if (Object.keys(patch).length > 0) onUpdateCard(item.id, patch);
+    });
+  };
+
+  const cardDrag = useTodoDrag(reorderCards);
 
   const totalPages = Math.max(1, Math.ceil(filteredCards.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -119,21 +178,26 @@ export function MobileListView({
       {/* Scrollable list */}
       <div ref={listRef} className="scroll-fade-y min-h-0 flex-1 overflow-y-auto px-3 pb-10 pt-2 md:px-6">
         <div className="mx-auto w-full max-w-3xl">
-          <div key={safePage} className="animate-tab-in space-y-2.5">
+          <div key={safePage} data-todo-list className="animate-tab-in space-y-2.5">
             {visibleCards.length > 0 ? (
               visibleCards.map((card) => {
                 const cardStats = computeCardStats(card);
                 const customColor = card.graphColor && /^#[0-9a-f]{6}$/i.test(card.graphColor) ? card.graphColor : undefined;
+                const isDraggingThis = cardDrag.draggingId === card.id;
                 return (
                   <div
                     key={card.id}
-                    style={customColor ? ({ '--note-color': customColor } as React.CSSProperties) : undefined}
-                    className="note-surface relative rounded-2xl p-4 transition-colors"
+                    data-todo-id={card.id}
+                    style={{
+                      ...(customColor ? ({ '--note-color': customColor } as React.CSSProperties) : undefined),
+                      ...(cardDrag.rowStyle(card.id) ?? {}),
+                    }}
+                    className={`note-surface relative rounded-2xl p-4 transition-colors ${isDraggingThis ? 'ring-2 ring-teal-400/70' : ''}`}
                   >
                     <button
                       type="button"
                       onClick={() => onOpenCard(card.id)}
-                      className="block w-full min-w-0 pr-20 text-left"
+                      className={`block w-full min-w-0 text-left ${onUpdateCard ? 'pl-8 pr-28' : 'pr-20'}`}
                     >
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
@@ -174,7 +238,23 @@ export function MobileListView({
                         )}
                       </div>
                     </button>
+                    {onUpdateCard && (
+                      <div className="absolute left-2 top-1/2 -translate-y-1/2">
+                        <TodoOrderHandle onStart={cardDrag.start} onMove={cardDrag.move} onFinish={cardDrag.finish} />
+                      </div>
+                    )}
                     <div className="absolute right-2.5 top-2.5 flex items-center gap-1">
+                      {onUpdateCard && (
+                        <button
+                          type="button"
+                          aria-label={card.pinned ? 'Відкріпити нотатку' : 'Закріпити вгорі'}
+                          title={card.pinned ? 'Відкріпити нотатку' : 'Закріпити вгорі'}
+                          onClick={() => onUpdateCard(card.id, { pinned: !card.pinned })}
+                          className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${card.pinned ? 'bg-teal-500/20 text-teal-300 hover:bg-teal-500/30' : 'text-slate-400 hover:bg-white/10 hover:text-white'}`}
+                        >
+                          <Pin className={`h-3.5 w-3.5 ${card.pinned ? 'fill-current' : ''}`} />
+                        </button>
+                      )}
                       <button
                         type="button"
                         aria-label="Редагувати нотатку"

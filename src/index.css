@@ -644,13 +644,6 @@ button.bg-indigo-600:disabled {
     backdrop-filter: none !important;
     box-shadow: none !important;
   }
-  .mind-graph .react-flow__node.dragging .graph-note-surface,
-  .mind-graph .react-flow__node.dragging .graph-task-surface,
-  .mind-graph .graph-note-surface:active,
-  .mind-graph .graph-task-surface:active,
-  .mind-graph .graph-task-surface.graph-task-related {
-    border-color: var(--task-link-color, var(--task-color, var(--note-color, var(--workspace-color, #5ddbc3)))) !important;
-  }
   .mind-graph .react-flow__edge-path {
     transition: none !important;
   }

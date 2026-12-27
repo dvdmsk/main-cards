@@ -439,20 +439,9 @@ function CanvasGraphInner({
             onNodeClick={handleNodeClick}
             onEdgeMouseEnter={isCoarsePointer ? undefined : (_event, edge) => setHoveredEdge({ source: edge.source, target: edge.target, color: typeof edge.style?.stroke === 'string' ? edge.style.stroke : undefined })}
             onEdgeMouseLeave={isCoarsePointer ? undefined : () => setHoveredEdge(null)}
-            onEdgeClick={(_event, edge) => {
-              setSelectedEdge({ source: edge.source, target: edge.target });
-              if (isCoarsePointer) {
-                setHoveredEdge({ source: edge.source, target: edge.target, color: typeof edge.style?.stroke === 'string' ? edge.style.stroke : undefined });
-              }
-            }}
-            onNodeDragStart={(_event, node) => {
-              setLockedSides({ topology, sides: new Map(edgeSides) });
-              if (isCoarsePointer) setHoveredNode(node.id);
-            }}
-            onNodeDragStop={(event, node) => {
-              if (isCoarsePointer) setHoveredNode(null);
-              handleNodeDragStop(event, node, []);
-            }}
+            onEdgeClick={(_event, edge) => setSelectedEdge({ source: edge.source, target: edge.target })}
+            onNodeDragStart={() => setLockedSides({ topology, sides: new Map(edgeSides) })}
+            onNodeDragStop={handleNodeDragStop}
             onConnect={handleConnect}
             onConnectEnd={handleConnectEnd}
             isValidConnection={isValidConnection}
@@ -485,10 +474,7 @@ function CanvasGraphInner({
           sourceTitle={cards.find(card => card.id === selectedEdge.source)?.title ?? ''}
           targetTitle={graphTaskList.find(task => task.nodeId === selectedEdge.target)?.item.text
             ?? cards.find(card => card.id === selectedEdge.target)?.title ?? ''}
-          onCancel={() => {
-            setSelectedEdge(null);
-            if (isCoarsePointer) setHoveredEdge(null);
-          }}
+          onCancel={() => setSelectedEdge(null)}
           onDisconnect={() => {
             const task = graphTaskList.find(item => item.nodeId === selectedEdge.target);
             if (task && !task.cardId) safely(saveGraphTask(task, { noteId: null }));
@@ -498,7 +484,6 @@ function CanvasGraphInner({
             }
             else onDisconnectCards(selectedEdge.source, selectedEdge.target);
             setSelectedEdge(null);
-            if (isCoarsePointer) setHoveredEdge(null);
           }}
         />
       )}

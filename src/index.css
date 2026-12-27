@@ -308,12 +308,17 @@
 }
 
 /* Disabled actions share a neutral appearance throughout the app. */
-button:disabled {
+button:disabled:not([role="menuitem"]):not([role="menuitemradio"]):not([role="option"]) {
   background-color: #263940;
   border-color: #4b636d;
   color: #718096;
   cursor: not-allowed;
   opacity: 1;
+}
+button:disabled:is([role="menuitem"], [role="menuitemradio"], [role="option"]) {
+  background-color: transparent;
+  cursor: not-allowed;
+  opacity: 0.42;
 }
 
 button[role="switch"]:disabled > span {

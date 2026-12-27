@@ -319,6 +319,7 @@ export function ApiCommandsModal({
                     Вибрати файл
                     <input
                       type="file"
+                      accept="application/json,text/plain,text/markdown,text/*,application/octet-stream,.json,.md,.txt"
                       className="sr-only"
                       onChange={(e) => {
                         const file = e.target.files?.[0];

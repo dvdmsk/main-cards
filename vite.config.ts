@@ -25,10 +25,10 @@ export default defineConfig({
         background_color: '#102025',
         theme_color: '#102025',
         icons: [192, 512].map(size => ({
-          src: `/icons/mindcards-${size}.png`,
+          src: `/icons/mindcards-${size}.png?v=2`,
           sizes: `${size}x${size}`,
           type: 'image/png',
-          purpose: 'any maskable',
+          purpose: 'any',
         })),
       },
       workbox: {

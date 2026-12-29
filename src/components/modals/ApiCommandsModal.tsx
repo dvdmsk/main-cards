@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import type { StandaloneTask } from '../../hooks/useStandaloneTasks';
+import { useSwipeTabs } from '../../hooks/useSwipeTabs';
 import type { CardItem, Workspace } from '../../types/card';
 import {
   COMMAND_SCHEMA_DOCS,
@@ -53,6 +54,11 @@ export function ApiCommandsModal({
   onToast,
 }: ApiCommandsModalProps) {
   const [tab, setTab] = useState<Tab>('schema');
+  const apiSwipeTabs = useSwipeTabs<Tab>({
+    items: ['schema', 'export', 'import'],
+    active: tab,
+    onChange: (next) => { setTab(next); setResultMsg(null); },
+  });
   const [includeImages, setIncludeImages] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [rawInput, setRawInput] = useState('');
@@ -174,7 +180,7 @@ export function ApiCommandsModal({
           ))}
         </div>
 
-        <div className="folder-tab-panel flex min-h-0 flex-1 flex-col overflow-hidden !p-0">
+        <div className="folder-tab-panel flex min-h-0 flex-1 flex-col overflow-hidden !p-0" {...apiSwipeTabs}>
           <div className="scroll-fade-y min-h-0 flex-1 space-y-3 overflow-y-auto p-4 pb-8">
             {tab === 'schema' && (
               <>

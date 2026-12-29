@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import type { User } from 'firebase/auth';
 import { useCards } from '../../hooks/useCards';
 import { useClipboardPaste } from '../../hooks/useClipboardPaste';
+import { useBackLayer } from '../../hooks/useBackStack';
 import { useMindCardsActions } from '../../hooks/useMindCardsActions';
 import { useReminderNotifications } from '../../hooks/useReminderNotifications';
 import { useToast } from '../../hooks/useToast';
@@ -54,6 +55,19 @@ export function MindCardsShell({
   const [leaveWorkspaceId, setLeaveWorkspaceId] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [view, setView] = useState<'cards' | 'tasks' | 'graph'>(() => new URL(window.location.href).searchParams.has('task') ? 'tasks' : 'cards');
+  const viewHistoryRef = useRef<Array<'cards' | 'tasks' | 'graph'>>([]);
+  const navigateView = useCallback((next: 'cards' | 'tasks' | 'graph') => {
+    setView((prev) => {
+      if (prev === next) return prev;
+      viewHistoryRef.current.push(prev);
+      if (viewHistoryRef.current.length > 10) viewHistoryRef.current.shift();
+      return next;
+    });
+  }, []);
+  useBackLayer(view !== 'cards', () => {
+    const prev = viewHistoryRef.current.pop() ?? 'cards';
+    setView(prev);
+  });
 
   const currentMember = useMemo<WorkspaceMember | null>(
     () =>
@@ -245,7 +259,7 @@ export function MindCardsShell({
       <TopBar
         stats={view === 'tasks' && taskScopeStats ? taskScopeStats : stats}
         statsScope={session.statsScope}
-        onToggleStatsScope={() => setView('tasks')}
+        onToggleStatsScope={() => navigateView('tasks')}
         hasSelectedCard={view !== 'tasks' && Boolean(selectedCard)}
         searchQuery={session.searchQuery}
         onSearchChange={session.setSearchQuery}
@@ -360,7 +374,7 @@ export function MindCardsShell({
         onDeleteWorkspace={(id) => actions.setDeleteTarget({ kind: 'workspace', id })}
         onManageMembers={setMembersWorkspaceId}
         activeView={view}
-        onSelectView={setView}
+        onSelectView={navigateView}
       />
 
       {analyticsOpen && <TaskAnalytics cards={workspaceCards} tasks={standalone.tasks} userId={user?.uid ?? null}

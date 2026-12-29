@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, FileText, ListTodo, Paperclip, Palette } from 'lucide-react';
 import { NoteVisualDialog } from '../canvas/NoteVisual';
 import { useCardReminders } from '../../hooks/useCardReminders';
+import { useSwipeTabs } from '../../hooks/useSwipeTabs';
 import { compressImageToDataUrl } from '../../lib/clipboard';
 import { addTaskAttachment, readAttachmentFile } from '../../lib/taskAttachments';
 import { noteCreatedAt, formatCreatedAt } from '../../lib/createdDates';
@@ -60,6 +61,11 @@ export function CardDetailPanel({
   const [planningTodoId, setPlanningTodoId] = useState<string | null>(null);
   const [nudgingTodoId, setNudgingTodoId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'note' | 'checklist'>('note');
+  const noteSwipeTabs = useSwipeTabs<'note' | 'checklist'>({
+    items: ['note', 'checklist'],
+    active: activeTab,
+    onChange: setActiveTab,
+  });
   const [showAttachments, setShowAttachments] = useState(false);
   const [showVisual, setShowVisual] = useState(false);
   const [draggingFile, setDraggingFile] = useState(false);
@@ -300,6 +306,7 @@ export function CardDetailPanel({
                   })();
                 }}
                 className={`folder-tab-panel transition-colors ${draggingFile ? 'drop-zone-active' : ''}`}
+                {...noteSwipeTabs}
               >
             {activeTab === 'note' ? (
               <div key="tab-note" className="animate-slide-from-left space-y-5">

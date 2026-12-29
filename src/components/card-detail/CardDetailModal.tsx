@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { CardItem, WorkspaceMember } from '../../types/card';
 import { removeReminder } from '../../lib/reminders';
 import { useSwipeBack } from '../../hooks/useSwipeBack';
+import { useBackLayer } from '../../hooks/useBackStack';
 import { CardDetailPanel } from './CardDetailPanel';
 
 interface CardDetailModalProps {
@@ -88,6 +89,9 @@ function CardDraftSession(props: CardDetailModalProps) {
   }
 
   useSwipeBack({ enabled: !blockEscapeClose && !closing && !saving, onBack: () => guard(onClose) });
+  useBackLayer(!closing && !saving, () => {
+    if (!blockEscapeClose) guard(onClose);
+  });
 
   return (
     <div className={`${closing ? 'animate-backdrop-out' : 'animate-backdrop-in'} fixed inset-0 z-40 flex items-center justify-center bg-black/40 sm:p-5`}

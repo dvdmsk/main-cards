@@ -5,6 +5,7 @@ import { taskAttachmentKey, standaloneAttachmentKey } from '../../lib/taskAttach
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, Pin, Plus, Search, Trash2, X } from 'lucide-react';
 import { useTodoDrag } from '../../hooks/useTodoDrag';
+import { useSwipeTabs } from '../../hooks/useSwipeTabs';
 import { TodoOrderHandle } from '../card-detail/TodoOrderHandle';
 import type { CardItem, WorkspaceMember } from '../../types/card';
 import type { StandaloneTask } from '../../hooks/useStandaloneTasks';
@@ -85,6 +86,11 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQ
       else panelRef.current.scrollTop = 0;
     }
   };
+  const swipeTabs = useSwipeTabs<TaskTab>({
+    items: taskTabs.map(t => t.value),
+    active: tab,
+    onChange: changeTab,
+  });
   const [scheduledDate] = useState(() => relativeDateKey(1));
   const [planning, setPlanning] = useState<{ id: string; cardId?: string; draft?: boolean } | null>(null);
   const [text, setText] = useState('');
@@ -529,7 +535,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQ
         </div>
 
         {/* Scrollable folder tab panel */}
-        <div className="folder-tab-panel flex min-h-0 flex-1 flex-col overflow-hidden !p-0">
+        <div className="folder-tab-panel flex min-h-0 flex-1 flex-col overflow-hidden !p-0" {...swipeTabs}>
         <div ref={panelRef} className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 pb-10 sm:p-4 sm:pb-10">
         <div key={`${tab}-${safePage}`} className={`space-y-3 ${tabDir === 'right' ? 'animate-slide-from-right' : 'animate-slide-from-left'}`}>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
@@ -597,7 +603,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQ
               </div>
               <p className="mt-1 text-xs text-slate-400">Створено · {formatCreatedAt(row.createdAt)}</p>
               {parentNote && <div className="mt-1">
-                <button type="button" onClick={() => onOpenCard(parentNote.id)} className={`block text-xs ${themedColor ? 'task-row-accent' : 'text-indigo-300'}`}>{parentNote.title}</button>
+                <button type="button" onClick={() => onOpenCard(parentNote.id)} className={`block w-full text-left text-xs ${themedColor ? 'task-row-accent' : 'text-indigo-300'}`}>{parentNote.title}</button>
                 <p className="text-xs text-slate-400">Нотатка · {formatCreatedAt(noteCreatedAt(parentNote))}</p>
               </div>}
               {row.plannedDate && <p className={`text-xs ${themedColor ? 'task-row-accent' : 'text-teal-300'}`}>Заплановано · {row.plannedDate}</p>}

@@ -1807,31 +1807,28 @@ button:enabled:is(
 @keyframes btn-save-breathe {
   0%, 100% {
     transform: scale(1);
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-accent, #14a890) 70%, transparent),
-                0 0 12px color-mix(in srgb, var(--ui-accent, #14a890) 45%, transparent);
+    box-shadow: 0 0 8px 0 color-mix(in srgb, var(--ui-accent, #14a890) 35%, transparent);
   }
   50% {
     transform: scale(1.045);
-    box-shadow: 0 0 0 7px color-mix(in srgb, var(--ui-accent, #14a890) 0%, transparent),
-                0 0 24px color-mix(in srgb, var(--ui-accent, #14a890) 70%, transparent);
+    box-shadow: 0 0 22px 0 color-mix(in srgb, var(--ui-accent, #14a890) 75%, transparent),
+                0 0 38px 0 color-mix(in srgb, var(--ui-accent, #14a890) 40%, transparent);
   }
 }
 
 @keyframes btn-paste-breathe {
   0%, 100% {
     transform: scale(1);
-    border-color: color-mix(in srgb, var(--ui-accent, #14a890) 65%, white);
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-accent, #14a890) 75%, transparent),
-                0 0 12px color-mix(in srgb, var(--ui-accent, #14a890) 50%, transparent);
+    border-color: color-mix(in srgb, var(--ui-accent, #14a890) 60%, white);
+    box-shadow: 0 0 8px 0 color-mix(in srgb, var(--ui-accent, #14a890) 32%, transparent);
     filter: brightness(1);
   }
   50% {
     transform: scale(1.06);
     border-color: color-mix(in srgb, var(--ui-accent, #14a890) 98%, white);
-    box-shadow: 0 0 0 9px color-mix(in srgb, var(--ui-accent, #14a890) 0%, transparent),
-                0 0 28px color-mix(in srgb, var(--ui-accent, #14a890) 85%, transparent),
-                0 0 42px color-mix(in srgb, var(--ui-accent, #14a890) 45%, transparent);
-    filter: brightness(1.18);
+    box-shadow: 0 0 24px 0 color-mix(in srgb, var(--ui-accent, #14a890) 80%, transparent),
+                0 0 42px 0 color-mix(in srgb, var(--ui-accent, #14a890) 42%, transparent);
+    filter: brightness(1.16);
   }
 }
 

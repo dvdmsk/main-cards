@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type CSSPrope
 import { createPortal } from 'react-dom';
 import { useDismissable } from '../../hooks/useDismissable';
 import { useSwipeBack } from '../../hooks/useSwipeBack';
+import { useBackLayer } from '../../hooks/useBackStack';
 
 interface ModalProps {
   open?: boolean;
@@ -57,6 +58,7 @@ export function Modal({
 
   useDismissable({ open, onDismiss: requestClose });
   useSwipeBack({ enabled: open && !closing, onBack: requestClose });
+  useBackLayer(open && !closing, requestClose);
 
   if (!open) return null;
 

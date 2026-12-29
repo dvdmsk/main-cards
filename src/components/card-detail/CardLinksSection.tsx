@@ -100,7 +100,7 @@ export function CardLinksSection({
               type="button"
               disabled={driveBusy}
               onClick={() => void handlePickDrive()}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-teal-300 hover:bg-teal-500/10 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-slate-100 hover:bg-teal-500/10 hover:text-white disabled:opacity-50"
             >
               <HardDrive className="h-3.5 w-3.5" />
               {driveBusy ? 'Відкриття…' : 'Google Диск'}

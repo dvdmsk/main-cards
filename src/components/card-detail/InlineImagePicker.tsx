@@ -16,7 +16,7 @@ export function InlineImagePicker({
   return (
     <>
       <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}
-        className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs text-indigo-300 hover:bg-indigo-500/15">
+        className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs text-slate-100 hover:bg-white/10 hover:text-white">
         <Images className="h-4 w-4" /> З наявних
       </button>
       {open && (

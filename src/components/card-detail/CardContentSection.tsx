@@ -94,7 +94,7 @@ export function CardContentSection(props: CardContentSectionProps) {
           <button type="button" onClick={() => {
             void copyNoteText(noteMarkdown(props.title, draft, props.contentHtml))
               .then(() => setCopyStatus('copied')).catch(() => setCopyStatus('error'));
-          }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-2.5 text-xs text-slate-200 hover:text-white">
+          }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-2.5 text-xs text-slate-100 hover:text-white">
             {copyStatus === 'copied' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             {copyStatus === 'copied' ? 'Скопійовано' : 'Копіювати'}
           </button>
@@ -112,7 +112,7 @@ export function CardContentSection(props: CardContentSectionProps) {
                   .catch(() => undefined);
               }}
               title="Вставити посилання з Google Диска"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-2.5 text-xs text-teal-300 hover:text-white"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-2.5 text-xs text-slate-100 hover:text-white"
             >
               <HardDrive className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Диск</span>
@@ -120,13 +120,13 @@ export function CardContentSection(props: CardContentSectionProps) {
           )}
           {!isEditing && looksLikeHtml && (
             <button type="button" onClick={() => setHtmlMode(value => !value)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-2.5 text-xs text-teal-300 hover:text-white">
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-2.5 text-xs text-slate-100 hover:text-white">
               {htmlMode ? <Code2 className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               {htmlMode ? 'Код' : 'HTML-прев’ю'}
             </button>
           )}
           <button type="button" onClick={editor.toggleEditing}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-2.5 text-xs font-medium text-indigo-300 hover:text-white">
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-2.5 text-xs font-medium text-slate-100 hover:text-white">
             {isEditing ? <Eye className="h-3.5 w-3.5" /> : <Edit3 className="h-3.5 w-3.5" />}
             {isEditing ? 'Перегляд' : 'Редагувати'}
           </button>

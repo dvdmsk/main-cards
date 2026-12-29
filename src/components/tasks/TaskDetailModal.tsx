@@ -239,7 +239,7 @@ export function TaskDetailModal({
               type="submit"
               form="task-detail-form"
               disabled={busy || !trimmed}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-save-pulse inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Save className="h-3.5 w-3.5" />
               <span>{isNew ? 'Додати' : 'Зберегти'}</span>

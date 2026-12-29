@@ -1804,6 +1804,46 @@ button:enabled:is(
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-accent, #14a890) 45%, transparent), 0 0 22px color-mix(in srgb, var(--ui-accent, #14a890) 30%, transparent) !important;
 }
 
+@keyframes btn-save-breathe {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-accent, #14a890) 70%, transparent),
+                0 0 12px color-mix(in srgb, var(--ui-accent, #14a890) 45%, transparent);
+  }
+  50% {
+    transform: scale(1.045);
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--ui-accent, #14a890) 0%, transparent),
+                0 0 24px color-mix(in srgb, var(--ui-accent, #14a890) 70%, transparent);
+  }
+}
+
+@keyframes btn-paste-breathe {
+  0%, 100% {
+    transform: scale(1);
+    border-color: color-mix(in srgb, var(--ui-accent, #14a890) 65%, white);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-accent, #14a890) 75%, transparent),
+                0 0 12px color-mix(in srgb, var(--ui-accent, #14a890) 50%, transparent);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scale(1.06);
+    border-color: color-mix(in srgb, var(--ui-accent, #14a890) 98%, white);
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--ui-accent, #14a890) 0%, transparent),
+                0 0 28px color-mix(in srgb, var(--ui-accent, #14a890) 85%, transparent),
+                0 0 42px color-mix(in srgb, var(--ui-accent, #14a890) 45%, transparent);
+    filter: brightness(1.18);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn-save-pulse:enabled {
+    animation: btn-save-breathe 1.8s ease-in-out infinite;
+  }
+  .btn-paste-glow:enabled {
+    animation: btn-paste-breathe 1.8s ease-in-out infinite !important;
+  }
+}
+
 .note-visual-active {
   background: linear-gradient(
     135deg,

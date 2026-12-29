@@ -87,16 +87,17 @@ export function CardContentSection(props: CardContentSectionProps) {
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{props.label ?? 'Вміст сторінки'}</h4>
         <div className="relative flex flex-wrap items-center gap-2">
-          <button type="button" onClick={editor.toggleEditing}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-2.5 text-xs font-medium text-indigo-300 hover:text-white">
-            {isEditing ? <Eye className="h-3.5 w-3.5" /> : <Edit3 className="h-3.5 w-3.5" />}
-            {isEditing ? 'Перегляд' : 'Редагувати'}
+          <button type="button" disabled={!draft && !props.contentHtml} onClick={() => setConfirmClear(true)}
+            className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs text-rose-300 hover:bg-rose-500/10 disabled:opacity-40">
+            <Trash2 className="h-3.5 w-3.5" /> Очистити
           </button>
-          <PasteTextButton
-            onImage={file => { void editor.insertFile(file).then(scrollToPasted); }}
-            onText={text => { editor.insertText(text); scrollToPasted(); }}
-            onFallback={editor.focusEditor}
-          />
+          <button type="button" onClick={() => {
+            void copyNoteText(noteMarkdown(props.title, draft, props.contentHtml))
+              .then(() => setCopyStatus('copied')).catch(() => setCopyStatus('error'));
+          }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-2.5 text-xs text-slate-200 hover:text-white">
+            {copyStatus === 'copied' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            {copyStatus === 'copied' ? 'Скопійовано' : 'Копіювати'}
+          </button>
           {isGoogleDrivePickerConfigured() && (
             <button
               type="button"
@@ -117,13 +118,6 @@ export function CardContentSection(props: CardContentSectionProps) {
               <span className="hidden sm:inline">Диск</span>
             </button>
           )}
-          <button type="button" onClick={() => {
-            void copyNoteText(noteMarkdown(props.title, draft, props.contentHtml))
-              .then(() => setCopyStatus('copied')).catch(() => setCopyStatus('error'));
-          }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-2.5 text-xs text-slate-200 hover:text-white">
-            {copyStatus === 'copied' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            {copyStatus === 'copied' ? 'Скопійовано' : 'Копіювати'}
-          </button>
           {!isEditing && looksLikeHtml && (
             <button type="button" onClick={() => setHtmlMode(value => !value)}
               className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-2.5 text-xs text-teal-300 hover:text-white">
@@ -131,10 +125,16 @@ export function CardContentSection(props: CardContentSectionProps) {
               {htmlMode ? 'Код' : 'HTML-прев’ю'}
             </button>
           )}
-          <button type="button" disabled={!draft && !props.contentHtml} onClick={() => setConfirmClear(true)}
-            className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs text-rose-300 hover:bg-rose-500/10 disabled:opacity-40">
-            <Trash2 className="h-3.5 w-3.5" /> Очистити
+          <button type="button" onClick={editor.toggleEditing}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-2.5 text-xs font-medium text-indigo-300 hover:text-white">
+            {isEditing ? <Eye className="h-3.5 w-3.5" /> : <Edit3 className="h-3.5 w-3.5" />}
+            {isEditing ? 'Перегляд' : 'Редагувати'}
           </button>
+          <PasteTextButton
+            onImage={file => { void editor.insertFile(file).then(scrollToPasted); }}
+            onText={text => { editor.insertText(text); scrollToPasted(); }}
+            onFallback={editor.focusEditor}
+          />
         </div>
       </div>
       {copyStatus === 'error' && <p role="alert" className="mb-2 text-xs text-rose-300">Не вдалося скопіювати нотатку. Перевір дозвіл на буфер обміну.</p>}

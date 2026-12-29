@@ -49,7 +49,7 @@ export function PasteTextButton({ onText, onFallback, onImage, fullWidth = false
       <button
         type="button"
         onClick={() => void handlePaste()}
-        className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-indigo-500/15 px-2.5 py-1.5 text-xs font-medium text-indigo-300 hover:bg-indigo-500/25 ${fullWidth ? "w-full" : ""}`}
+        className={`btn-paste-glow inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-teal-400/45 bg-teal-500/15 px-2.5 py-1.5 text-xs font-medium text-teal-100 transition-colors hover:bg-teal-500/25 hover:text-white ${fullWidth ? "w-full" : ""}`}
       >
         <ClipboardPaste className="h-4 w-4" /> Вставити
       </button>

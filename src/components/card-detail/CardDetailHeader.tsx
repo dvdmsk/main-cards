@@ -33,7 +33,7 @@ export function CardDetailHeader({
         )}
         {saveAction?.dirty && (
           <button type="button" onClick={saveAction.onSave} disabled={saveAction.saving}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-sm font-semibold text-white">
+            className="btn-save-pulse inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-sm font-semibold text-white">
             <Save className="h-4 w-4" /> {saveAction.saving ? 'Збереження…' : 'Зберегти'}
           </button>
         )}

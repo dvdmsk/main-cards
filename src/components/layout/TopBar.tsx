@@ -100,7 +100,7 @@ export function TopBar({
           onClick={onOpenPaste}
           aria-label="Вставити з буфера"
           title="Вставити з буфера"
-          className="accent-button inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold text-white shadow-sm transition active:scale-[0.98]"
+          className="btn-paste-glow inline-flex h-9 items-center gap-2 rounded-xl border border-teal-300/80 bg-teal-500/25 px-3.5 text-sm font-semibold text-white transition active:scale-[0.98]"
         >
           <ClipboardPaste className="h-4 w-4" />
           <span>Вставити</span>

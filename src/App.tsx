@@ -21,7 +21,7 @@ export default function App() {
       <div
         role="status"
         aria-label="Перевірка авторизації"
-        className="app-aurora relative flex h-screen items-center justify-center overflow-hidden bg-[#102025]"
+        className="app-aurora relative flex h-screen items-center justify-center overflow-hidden"
       >
         <div className="aurora-detail" aria-hidden="true" />
         <span

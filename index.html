@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="theme-color" content="#102025" />
+    <meta name="theme-color" content="#0b0f1c" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -22,13 +22,56 @@
             r.setProperty('--color-indigo-' + k[0], t);
             r.setProperty('--color-teal-' + k[0], t);
           }
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) {
+            var n = parseInt(c.slice(1), 16);
+            var mix = function (ch, base) { return Math.round(ch * 0.18 + base * 0.82).toString(16).padStart(2, '0'); };
+            m.setAttribute('content', '#' + mix((n >> 16) & 255, 7) + mix((n >> 8) & 255, 9) + mix(n & 255, 15));
+          }
         }
       } catch (e) {}
     </script>
+    <style>
+      html, body {
+        margin: 0;
+        min-height: 100%;
+        background: #0b0f1c;
+      }
+      :root[style*="--workspace-color"] body {
+        background: linear-gradient(
+          135deg,
+          color-mix(in srgb, var(--workspace-color) 18%, #07090f) 0%,
+          color-mix(in srgb, var(--workspace-color) 6%, #0b0f1c) 48%,
+          color-mix(in srgb, var(--workspace-color) 24%, #100914) 100%
+        );
+        background: linear-gradient(
+          135deg,
+          oklch(from var(--workspace-color) 0.21 calc(c * 0.65) calc(h - 32)) 0%,
+          oklch(from var(--workspace-color) 0.16 calc(c * 0.50) calc(h + 45)) 52%,
+          oklch(from var(--workspace-color) 0.22 calc(c * 0.72) calc(h - 8)) 100%
+        );
+      }
+      .mc-boot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .mc-boot-spin {
+        width: 36px;
+        height: 36px;
+        border-radius: 9999px;
+        border: 2px solid color-mix(in srgb, var(--ui-accent, var(--workspace-color, #14a890)) 25%, transparent);
+        border-top-color: color-mix(in srgb, var(--ui-accent, var(--workspace-color, #14a890)) 55%, white);
+        animation: mc-spin 1s linear infinite;
+      }
+      @keyframes mc-spin { to { transform: rotate(360deg); } }
+    </style>
     <title>MindCards</title>
   </head>
-  <body class="bg-[#102025] text-slate-100 antialiased selection:bg-indigo-500/30">
-    <div id="root"></div>
+  <body class="text-slate-100 antialiased selection:bg-indigo-500/30">
+    <div id="root"><div class="mc-boot" role="status" aria-label="Завантаження"><span class="mc-boot-spin"></span></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

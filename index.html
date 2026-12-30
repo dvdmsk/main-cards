@@ -9,6 +9,22 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/mindcards-180.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <script>
+      try {
+        var c = localStorage.getItem('mindcards_last_theme_color_v1');
+        if (c && /^#[0-9a-f]{6}$/i.test(c)) {
+          var r = document.documentElement.style;
+          r.setProperty('--workspace-color', c);
+          r.setProperty('--ui-accent', c);
+          var s = [[50,95,0],[100,88,0],[200,75,0],[300,55,0],[400,30,0],[500,0,0],[600,0,22],[700,0,35],[800,0,48],[900,0,62],[950,0,78]];
+          for (var i = 0; i < s.length; i++) {
+            var k = s[i], t = k[1] ? 'color-mix(in srgb, ' + c + ', white ' + k[1] + '%)' : k[2] ? 'color-mix(in srgb, ' + c + ', black ' + k[2] + '%)' : c;
+            r.setProperty('--color-indigo-' + k[0], t);
+            r.setProperty('--color-teal-' + k[0], t);
+          }
+        }
+      } catch (e) {}
+    </script>
     <title>MindCards</title>
   </head>
   <body class="bg-[#102025] text-slate-100 antialiased selection:bg-indigo-500/30">

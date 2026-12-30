@@ -24,7 +24,13 @@ export default function App() {
         className="app-aurora relative flex h-screen items-center justify-center overflow-hidden bg-[#102025]"
       >
         <div className="aurora-detail" aria-hidden="true" />
-        <span className="relative z-10 h-9 w-9 animate-spin rounded-full border-2 border-teal-400/25 border-t-teal-300" />
+        <span
+          className="relative z-10 h-9 w-9 animate-spin rounded-full border-2"
+          style={{
+            borderColor: 'color-mix(in srgb, var(--ui-accent, var(--workspace-color, #14a890)) 25%, transparent)',
+            borderTopColor: 'color-mix(in srgb, var(--ui-accent, var(--workspace-color, #14a890)) 55%, white)',
+          }}
+        />
       </div>
     );
   }

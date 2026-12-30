@@ -15,6 +15,12 @@ import { readTaskClipboard } from '../../lib/taskPlanning';
 import { detachNoteTask } from '../../lib/detachTask';
 import { consumeSharedPayload } from '../../lib/shareTarget';
 import { addTaskAttachment, readAttachmentFile } from '../../lib/taskAttachments';
+import {
+  applyWorkspaceThemeColor,
+  clearWorkspaceThemeColor,
+  DEFAULT_WORKSPACE_COLOR,
+  writeCachedThemeColor,
+} from '../../lib/workspaceTheme';
 import type { CardItem, TaskStats, WorkspaceMember } from '../../types/card';
 import { AssetLoadBoundary } from './AssetLoadBoundary';
 import { CardDetailModal } from '../card-detail/CardDetailModal';
@@ -155,25 +161,12 @@ export function MindCardsShell({
 
   const currentWorkspaceId = resolvedWorkspace?.id ?? DEFAULT_WORKSPACE_ID;
   useLayoutEffect(() => {
-    const root = document.documentElement;
-    const color = resolvedWorkspace?.appearance?.color ?? '#14a890';
-    if (color && /^#[0-9a-f]{6}$/i.test(color)) {
-      root.style.setProperty('--workspace-color', color);
-      for (const [shade, white, black] of [
-        [50, 95, 0], [100, 88, 0], [200, 75, 0], [300, 55, 0], [400, 30, 0],
-        [500, 0, 0], [600, 0, 22], [700, 0, 35], [800, 0, 48], [900, 0, 62], [950, 0, 78],
-      ]) {
-        const tone = white ? `color-mix(in srgb, ${color}, white ${white}%)`
-          : black ? `color-mix(in srgb, ${color}, black ${black}%)` : color;
-        root.style.setProperty('--color-indigo-' + shade, tone);
-        root.style.setProperty('--color-teal-' + shade, tone);
-      }
-    }
-    return () => {
-      root.style.removeProperty('--workspace-color');
-      for (const shade of [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]) { root.style.removeProperty('--color-indigo-' + shade); root.style.removeProperty('--color-teal-' + shade); }
-    };
-  }, [resolvedWorkspace?.appearance?.color]);
+    if (!resolvedWorkspace) return;
+    const color = resolvedWorkspace.appearance?.color ?? DEFAULT_WORKSPACE_COLOR;
+    applyWorkspaceThemeColor(color);
+    writeCachedThemeColor(color);
+  }, [resolvedWorkspace]);
+  useEffect(() => () => { clearWorkspaceThemeColor(); }, []);
   const currentWorkspaceName = resolvedWorkspace?.name ?? 'Основний розділ';
   const standalone = useStandaloneTasks(resolvedWorkspace?.id, user?.uid ?? null, view === 'tasks' || view === 'graph' || analyticsOpen);
   const currentWorkspaceMembers = useMemo(
@@ -517,7 +510,13 @@ export function MindCardsShell({
             </div>
           ) : cardsLoading || workspacesLoading ? (
             <div role="status" aria-label="Завантаження" className="flex h-full items-center justify-center">
-              <span className="h-8 w-8 animate-spin rounded-full border-2 border-teal-400/25 border-t-teal-300" />
+              <span
+                className="h-8 w-8 animate-spin rounded-full border-2"
+                style={{
+                  borderColor: 'color-mix(in srgb, var(--ui-accent, var(--workspace-color, #14a890)) 25%, transparent)',
+                  borderTopColor: 'color-mix(in srgb, var(--ui-accent, var(--workspace-color, #14a890)) 55%, white)',
+                }}
+              />
             </div>
           ) : view === 'cards' ? (
             <MobileListView
@@ -536,7 +535,13 @@ export function MindCardsShell({
             <AssetLoadBoundary>
             <Suspense fallback={
               <div role="status" aria-label="Завантаження полотна" className="flex h-full items-center justify-center">
-                <span className="h-8 w-8 animate-spin rounded-full border-2 border-teal-400/25 border-t-teal-300" />
+                <span
+                  className="h-8 w-8 animate-spin rounded-full border-2"
+                  style={{
+                    borderColor: 'color-mix(in srgb, var(--ui-accent, var(--workspace-color, #14a890)) 25%, transparent)',
+                    borderTopColor: 'color-mix(in srgb, var(--ui-accent, var(--workspace-color, #14a890)) 55%, white)',
+                  }}
+                />
               </div>
             }>
             <CanvasGraph

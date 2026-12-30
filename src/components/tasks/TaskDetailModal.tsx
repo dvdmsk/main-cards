@@ -284,7 +284,7 @@ export function TaskDetailModal({
           if (!event.currentTarget.contains(event.relatedTarget as Node)) setDraggingFile(false);
         }}
         onDrop={handleModalDrop}
-        className={`flex min-h-0 flex-1 flex-col transition-all ${draggingFile ? 'drop-zone-active' : ''}`}
+        className={`flex min-h-0 flex-1 flex-col transition-colors ${draggingFile ? 'drop-zone-active' : ''}`}
       >
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {(dropUploading || dropError) && (

@@ -312,7 +312,7 @@ export function ApiCommandsModal({
                     })
                     .finally(() => setReadingFile(false));
                 }}
-                className={`space-y-3 rounded-xl transition-all ${draggingFile ? 'drop-zone-active p-2' : ''}`}
+                className={`space-y-3 rounded-xl transition-colors ${draggingFile ? 'drop-zone-active p-2' : ''}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-slate-300">

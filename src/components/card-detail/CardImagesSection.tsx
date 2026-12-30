@@ -57,7 +57,7 @@ export function CardImagesSection({
           setDragging(false);
           void processFiles(files);
         }}
-        className={`rounded-2xl border border-[#39545a] bg-[#23343d] p-4 transition-all ${dragging ? 'drop-zone-active' : ''}`}>
+        className={`rounded-2xl border border-[#39545a] bg-[#23343d] p-4 transition-colors ${dragging ? 'drop-zone-active' : ''}`}>
         <div className="mb-2.5 flex items-center justify-between">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             {dragging ? 'Відпусти зображення…' : `Зображення (${images.length})`}

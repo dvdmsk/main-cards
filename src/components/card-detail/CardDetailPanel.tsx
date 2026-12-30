@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, FileText, ListTodo, Paperclip, Palette } from 'lucide-react';
 import { NoteVisualDialog } from '../canvas/NoteVisual';
 import { useCardReminders } from '../../hooks/useCardReminders';
+import { useBackLayer } from '../../hooks/useBackStack';
 import { useSwipeTabs } from '../../hooks/useSwipeTabs';
 import { compressImageToDataUrl } from '../../lib/clipboard';
 import { addTaskAttachment, readAttachmentFile } from '../../lib/taskAttachments';
@@ -58,6 +59,7 @@ export function CardDetailPanel({
   const [planningTodoId, setPlanningTodoId] = useState<string | null>(null);
   const [nudgingTodoId, setNudgingTodoId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'note' | 'checklist'>('note');
+  useBackLayer(activeTab === 'checklist', () => setActiveTab('note'));
   const [attachmentsCount, setAttachmentsCount] = useState(0);
   const noteSwipeTabs = useSwipeTabs<'note' | 'checklist'>({
     items: ['note', 'checklist'],

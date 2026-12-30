@@ -5,6 +5,7 @@ import { taskAttachmentKey, standaloneAttachmentKey } from '../../lib/taskAttach
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, Pin, Plus, Search, Trash2, X } from 'lucide-react';
 import { useTodoDrag } from '../../hooks/useTodoDrag';
+import { useBackLayer } from '../../hooks/useBackStack';
 import { useSwipeTabs } from '../../hooks/useSwipeTabs';
 import { TodoOrderHandle } from '../card-detail/TodoOrderHandle';
 import type { CardItem, WorkspaceMember } from '../../types/card';
@@ -72,6 +73,7 @@ export function UnifiedTasksView({ cards, tasks, members, userId, error, searchQ
     else setLocalQuery(value);
   };
   const [tab, setTab] = useState<TaskTab>('all');
+  useBackLayer(tab !== 'all', () => setTab('all'));
   const [tabDir, setTabDir] = useState<'left' | 'right'>('right');
   const [page, setPage] = useState(1);
   const panelRef = useRef<HTMLDivElement>(null);

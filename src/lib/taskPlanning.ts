@@ -1,3 +1,4 @@
+import { isHtmlDocument } from './htmlPreview';
 import { parseTaskList, plainTaskText } from './parseTaskList';
 
 export type DayFilter = 'today' | 'tomorrow' | 'scheduled' | 'undated';
@@ -22,12 +23,14 @@ export function matchesDay(plannedDate: string | null | undefined, filter: DayFi
 }
 
 export function taskImportItems(text: string, html = ''): string[] {
+  if (isHtmlDocument(text)) return [text.trim()];
   const items = parseTaskList(text, html);
   if (items.length) return items;
   return text.split(/[\r\n\u2028\u2029]+/).map(line => plainTaskText(line.trim())).filter(Boolean);
 }
 
 export function taskClipboardText(text: string, html = ''): string {
+  if (isHtmlDocument(text)) return text;
   const items = parseTaskList(text, html);
   if (items.length > 1) return items.map(item => '- ' + item).join('\n');
   return text || items[0] || '';

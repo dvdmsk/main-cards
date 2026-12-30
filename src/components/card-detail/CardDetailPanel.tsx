@@ -6,7 +6,6 @@ import { useSwipeTabs } from '../../hooks/useSwipeTabs';
 import { compressImageToDataUrl } from '../../lib/clipboard';
 import { addTaskAttachment, readAttachmentFile } from '../../lib/taskAttachments';
 import { noteCreatedAt, formatCreatedAt } from '../../lib/createdDates';
-import { removeImageReferences } from '../../lib/inlineImages';
 import { setTaskCompletion } from '../../lib/taskHistory';
 import { sendNudge } from '../../lib/reminders';
 import {
@@ -23,8 +22,6 @@ import { TaskPlanDialog } from '../tasks/TaskPlanDialog';
 import { CardContentSection } from './CardContentSection';
 import { CardDeleteModal } from './CardDeleteModal';
 import { CardDetailHeader } from './CardDetailHeader';
-import { CardImagesSection } from './CardImagesSection';
-import { CardLinksSection } from './CardLinksSection';
 import { CardTodosSection } from './CardTodosSection';
 
 interface CardDetailPanelProps {
@@ -61,6 +58,7 @@ export function CardDetailPanel({
   const [planningTodoId, setPlanningTodoId] = useState<string | null>(null);
   const [nudgingTodoId, setNudgingTodoId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'note' | 'checklist'>('note');
+  const [attachmentsCount, setAttachmentsCount] = useState(0);
   const noteSwipeTabs = useSwipeTabs<'note' | 'checklist'>({
     items: ['note', 'checklist'],
     active: activeTab,
@@ -83,6 +81,7 @@ export function CardDetailPanel({
   useEffect(() => {
     setActiveTab('note');
     setShowAttachments(false);
+    setAttachmentsCount(0);
     setShowVisual(false);
   }, [card.id]);
 
@@ -321,53 +320,24 @@ export function CardDetailPanel({
                 />
 
                 <div>
-                  <button
-                    type="button"
-                    aria-expanded={showAttachments}
-                    onClick={() => setShowAttachments(v => !v)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-3 text-xs text-slate-300 hover:text-white"
-                  >
-                    <Paperclip className="h-4 w-4" />
-                    Вкладення
-                    {(card.images.length + card.links.length > 0) && (
-                      <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px]">
-                        {card.images.length + card.links.length}
-                      </span>
-                    )}
-                  </button>
-                  {showAttachments && (
-                    <div className="animate-tab-in mt-3 space-y-3">
-                      <CardImagesSection
-                        images={card.images}
-                        onAddImage={(dataUrl, name) =>
-                          onUpdate(card.id, {
-                            images: [...card.images, { id: createId(), dataUrl, name }],
-                          })
-                        }
-                        onDeleteImage={(imgId) =>
-                          onUpdate(card.id, {
-                            images: card.images.filter((img) => img.id !== imgId),
-                            contentMarkdown: removeImageReferences(card.contentMarkdown, imgId),
-                            contentHtml: '',
-                          })
-                        }
-                      />
-                      <CardLinksSection
-                        links={card.links}
-                        onAddLink={(url, label) =>
-                          onUpdate(card.id, {
-                            links: [...card.links, { id: createId(), url, label }],
-                          })
-                        }
-                        onDeleteLink={(linkId) =>
-                          onUpdate(card.id, {
-                            links: card.links.filter((l) => l.id !== linkId),
-                          })
-                        }
-                      />
-                      <TaskAttachments workspaceId={card.workspaceId} taskKey={`note:${card.id}`} />
-                    </div>
+                  {!showAttachments && attachmentsCount === 0 && (
+                    <button
+                      type="button"
+                      aria-expanded={false}
+                      onClick={() => setShowAttachments(true)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#39545a] px-3 text-xs text-slate-300 hover:text-white"
+                    >
+                      <Paperclip className="h-4 w-4" />
+                      Вкладення
+                    </button>
                   )}
+                  <div className={showAttachments || attachmentsCount > 0 ? 'animate-tab-in mt-3' : 'hidden'}>
+                    <TaskAttachments
+                      workspaceId={card.workspaceId}
+                      taskKey={`note:${card.id}`}
+                      onCountChange={setAttachmentsCount}
+                    />
+                  </div>
                 </div>
 
               </div>

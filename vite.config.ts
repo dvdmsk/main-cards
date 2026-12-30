@@ -30,14 +30,30 @@ export default defineConfig({
           type: 'image/png',
           purpose: 'any',
         })),
+        share_target: {
+          action: '/share-target',
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: {
+            title: 'title',
+            text: 'text',
+            url: 'url',
+            files: [
+              {
+                name: 'files',
+                accept: ['image/*', 'application/pdf', 'text/*', '*/*'],
+              },
+            ],
+          },
+        },
       },
       workbox: {
-        importScripts: ['/push-handler.js'],
+        importScripts: ['/push-handler.js', '/share-target-sw.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}'],
         skipWaiting: false,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
-        navigateFallbackDenylist: [/^\/__\/auth/],
+        navigateFallbackDenylist: [/^\/__\/auth/, /^\/share-target/],
       },
     }),
   ],

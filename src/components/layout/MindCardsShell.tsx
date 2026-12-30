@@ -13,6 +13,8 @@ import { registerPush, removeReminder, sendNudge, sendTaskNudge, unlockReminderS
 import { computeBranchStats, createId } from '../../lib/tree';
 import { readTaskClipboard } from '../../lib/taskPlanning';
 import { detachNoteTask } from '../../lib/detachTask';
+import { consumeSharedPayload } from '../../lib/shareTarget';
+import { addTaskAttachment, readAttachmentFile } from '../../lib/taskAttachments';
 import type { CardItem, TaskStats, WorkspaceMember } from '../../types/card';
 import { AssetLoadBoundary } from './AssetLoadBoundary';
 import { CardDetailModal } from '../card-detail/CardDetailModal';
@@ -249,6 +251,55 @@ export function MindCardsShell({
     });
   }, [user?.uid, currentWorkspaceId, workspaceCards]);
 
+  const sharedHandledRef = useRef(false);
+  useEffect(() => {
+    if (sharedHandledRef.current || workspacesLoading || !currentWorkspaceId) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('shared') !== '1') return;
+    sharedHandledRef.current = true;
+    url.searchParams.delete('shared');
+    window.history.replaceState(null, '', url);
+    void (async () => {
+      const payload = await consumeSharedPayload();
+      if (!payload) return;
+      const cardId = createId();
+      const now = new Date().toISOString();
+      const parts = [payload.text, payload.url].filter(Boolean);
+      for (const sharedFile of payload.files) {
+        try {
+          const fileObj = new File([sharedFile.blob], sharedFile.name, { type: sharedFile.type });
+          const content = await readAttachmentFile(fileObj);
+          await addTaskAttachment(currentWorkspaceId, {
+            taskKey: `note:${cardId}`,
+            kind: 'file',
+            name: sharedFile.name.slice(0, 200),
+            mime: sharedFile.type || 'application/octet-stream',
+            content,
+          });
+        } catch {
+          // Ignore files exceeding size limit or unreadable blobs
+        }
+      }
+      setDraftNewCard({
+        id: cardId,
+        userId: user?.uid ?? 'local-demo',
+        workspaceId: currentWorkspaceId,
+        parentId: null,
+        order: workspaceCards.length,
+        title: payload.title || (payload.url ? 'Спільне посилання' : ''),
+        contentMarkdown: parts.join('\n\n'),
+        contentHtml: '',
+        todos: [],
+        links: [],
+        images: [],
+        createdAt: now,
+        copiedAt: now,
+        updatedAt: now,
+      });
+      showToast('Отримано з меню «Поділитися»');
+    })();
+  }, [workspacesLoading, currentWorkspaceId, user?.uid, workspaceCards.length, showToast]);
+
   const membersModalWorkspace = membersWorkspaceId
     ? workspaces.find((w) => w.id === membersWorkspaceId) ?? null
     : null;
@@ -265,10 +316,43 @@ export function MindCardsShell({
         onSearchChange={session.setSearchQuery}
         onToggleSidebar={session.toggleSidebar}
         onOpenPaste={() => {
-          if (view !== 'tasks') { void clipboard.handleOpenPaste(); return; }
-          // Start the clipboard read directly in the user gesture.
-          void readTaskClipboard().then(content => setTaskPaste(content))
-            .catch(() => setTaskPaste(''));
+          if (view === 'tasks') {
+            // Start the clipboard read directly in the user gesture.
+            void readTaskClipboard().then(content => setTaskPaste(content))
+              .catch(() => setTaskPaste(''));
+            return;
+          }
+          // Open full note editor immediately prefilled with raw clipboard text (preserves HTML/CSS & Markdown).
+          const openWithText = (raw: string) => {
+            const now = new Date().toISOString();
+            const trimmed = raw.trim();
+            const title = trimmed && !/^<!doctype|^<html|^<style/i.test(trimmed)
+              ? trimmed.split('\n')[0].replace(/^#+\s*/, '').slice(0, 64)
+              : '';
+            setDraftNewCard({
+              id: createId(),
+              userId: user?.uid ?? 'local-demo',
+              workspaceId: currentWorkspaceId,
+              parentId: null,
+              order: workspaceCards.length,
+              title,
+              contentMarkdown: raw,
+              contentHtml: '',
+              todos: [],
+              links: [],
+              images: [],
+              createdAt: now,
+              copiedAt: now,
+              updatedAt: now,
+            });
+          };
+          if (navigator.clipboard?.readText) {
+            void navigator.clipboard.readText()
+              .then(text => openWithText(text))
+              .catch(() => openNewCard(null));
+          } else {
+            openNewCard(null);
+          }
         }}
         onHome={() => {
           setView('cards');

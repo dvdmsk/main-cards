@@ -182,7 +182,8 @@ export function useWorkspaces(member: WorkspaceMember | null) {
   const deleteWorkspace = useCallback(
     async (id: string) => {
       if (useCloud && db) {
-        await deleteCloudWorkspace(db, id);
+        await deleteCloudWorkspace(db, id, userId);
+        setWorkspaces((prev) => prev.filter((item) => item.id !== id));
       } else {
         setWorkspaces((prev) => {
           const next = prev.filter((item) => item.id !== id);
@@ -191,7 +192,7 @@ export function useWorkspaces(member: WorkspaceMember | null) {
         });
       }
     },
-    [useCloud],
+    [useCloud, userId],
   );
 
   const createInviteLink = useCallback(

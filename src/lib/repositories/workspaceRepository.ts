@@ -102,14 +102,38 @@ export async function writeCloudWorkspace(db: Firestore, workspace: Workspace): 
   await setDoc(doc(db, 'workspaces', workspace.id), clean);
 }
 
-export async function deleteCloudWorkspace(db: Firestore, workspaceId: string): Promise<void> {
+export async function deleteCloudWorkspace(
+  db: Firestore,
+  workspaceId: string,
+  ownerUid?: string | null,
+): Promise<void> {
   const tasks = await getDocs(collection(db, 'workspaces', workspaceId, 'tasks'));
   for (let i = 0; i < tasks.docs.length; i += 450) {
     const batch = writeBatch(db);
     tasks.docs.slice(i, i + 450).forEach(task => batch.delete(task.ref));
     await batch.commit();
   }
+  try {
+    const attachments = await getDocs(collection(db, 'workspaces', workspaceId, 'taskAttachments'));
+    for (let i = 0; i < attachments.docs.length; i += 400) {
+      const batch = writeBatch(db);
+      attachments.docs.slice(i, i + 400).forEach(att => batch.delete(att.ref));
+      await batch.commit();
+    }
+  } catch {
+    // Do not block workspace deletion if attachments cleanup fails
+  }
   await deleteDoc(doc(db, 'workspaces', workspaceId));
+  if (ownerUid) {
+    try {
+      await deleteDoc(doc(db, 'users', ownerUid, 'workspaces', workspaceId));
+      if (workspaceId === defaultWorkspaceIdForUser(ownerUid)) {
+        await deleteDoc(doc(db, 'users', ownerUid, 'workspaces', 'default-workspace'));
+      }
+    } catch {
+      // Legacy doc may not exist
+    }
+  }
 }
 
 export async function createWorkspaceInvite(
@@ -190,6 +214,15 @@ async function runLegacyMigration(
 ): Promise<void> {
   const migrationFlagKey = `mindcards_migrated_v2_${member.uid}`;
   if (typeof localStorage !== 'undefined' && localStorage.getItem(migrationFlagKey)) return;
+
+  // If the user already has top-level workspaces, skip legacy migration so deleted workspaces never resurrect.
+  const existingSnap = await getDocs(
+    query(collection(db, 'workspaces'), where('memberIds', 'array-contains', member.uid)),
+  );
+  if (!existingSnap.empty) {
+    localStorage?.setItem(migrationFlagKey, '1');
+    return;
+  }
 
   const [legacyWsSnap, legacyCardsSnap] = await Promise.all([
     getDocs(collection(db, 'users', member.uid, 'workspaces')),

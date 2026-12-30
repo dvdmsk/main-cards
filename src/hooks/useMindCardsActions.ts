@@ -97,8 +97,10 @@ export function useMindCardsActions({
           removedIds.map((id) => removeCardReminders(id)),
         ).catch(() => showToast('Не вдалося скасувати частину нагадувань'));
         await deleteWorkspace(wsId);
-      } catch {
-        showToast('Не вдалося завершити видалення розділу');
+      } catch (err) {
+        console.error('Delete workspace failed:', err);
+        const code = typeof err === 'object' && err && 'code' in err ? String(err.code) : '';
+        showToast(code ? `Не вдалося видалити розділ (${code})` : 'Не вдалося завершити видалення розділу');
         return;
       }
       if (currentWorkspaceId === wsId && remaining) {

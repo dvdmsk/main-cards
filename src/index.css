@@ -1835,6 +1835,30 @@ button:enabled:is(
   }
 }
 
+/* Match EmojiPickerReact surfaces to the active glass/accent workspace theme */
+aside.EmojiPickerReact.epr-main {
+  --epr-bg-color: color-mix(in srgb, var(--ui-accent, #14a890) 10%, rgba(12, 16, 26, 0.45));
+  --epr-category-label-bg-color: color-mix(in srgb, var(--ui-accent, #14a890) 18%, rgba(12, 16, 26, 0.82));
+  --epr-hover-bg-color: color-mix(in srgb, var(--ui-accent, #14a890) 28%, rgba(255, 255, 255, 0.08));
+  --epr-focus-bg-color: color-mix(in srgb, var(--ui-accent, #14a890) 32%, rgba(255, 255, 255, 0.12));
+  --epr-search-input-bg-color: rgba(255, 255, 255, 0.06);
+  --epr-search-input-bg-color-active: rgba(255, 255, 255, 0.1);
+  --epr-search-border-color: color-mix(in srgb, var(--ui-accent, #14a890) 55%, rgba(255, 255, 255, 0.2));
+  --epr-picker-border-color: transparent;
+  --epr-highlight-color: color-mix(in srgb, var(--ui-accent, #14a890) 85%, white);
+  --epr-text-color: #e2e8f0;
+  --epr-category-icon-active-color: color-mix(in srgb, var(--ui-accent, #14a890) 85%, white);
+  border: 0 !important;
+  backdrop-filter: blur(8px);
+}
+aside.EmojiPickerReact.epr-main .epr-search-container input.epr-search {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+}
+aside.EmojiPickerReact.epr-main .epr-emoji-category-label {
+  backdrop-filter: blur(6px);
+}
+
 .note-visual-active {
   background: linear-gradient(
     135deg,

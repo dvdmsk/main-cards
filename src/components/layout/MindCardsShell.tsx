@@ -17,7 +17,6 @@ import { consumeSharedPayload } from '../../lib/shareTarget';
 import { addTaskAttachment, readAttachmentFile } from '../../lib/taskAttachments';
 import {
   applyWorkspaceThemeColor,
-  clearWorkspaceThemeColor,
   DEFAULT_WORKSPACE_COLOR,
   writeCachedThemeColor,
 } from '../../lib/workspaceTheme';
@@ -166,7 +165,6 @@ export function MindCardsShell({
     applyWorkspaceThemeColor(color);
     writeCachedThemeColor(color);
   }, [resolvedWorkspace]);
-  useEffect(() => () => { clearWorkspaceThemeColor(); }, []);
   const currentWorkspaceName = resolvedWorkspace?.name ?? 'Основний розділ';
   const standalone = useStandaloneTasks(resolvedWorkspace?.id, user?.uid ?? null, view === 'tasks' || view === 'graph' || analyticsOpen);
   const currentWorkspaceMembers = useMemo(

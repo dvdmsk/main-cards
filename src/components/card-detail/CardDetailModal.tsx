@@ -7,6 +7,7 @@ import { CardDetailPanel } from './CardDetailPanel';
 
 interface CardDetailModalProps {
   card: CardItem;
+  isNew?: boolean;
   userId: string | null;
   currentUserName?: string;
   workspaceName: string;
@@ -28,13 +29,13 @@ export function CardDetailModal(props: CardDetailModalProps) {
 }
 
 function CardDraftSession(props: CardDetailModalProps) {
-  const { card, userId, blockEscapeClose, onUpdate, onClose, onSelectCard, onAddChild, onDelete, onToast } = props;
+  const { card, isNew = false, userId, blockEscapeClose, onUpdate, onClose, onSelectCard, onAddChild, onDelete, onToast } = props;
   const [patch, setPatch] = useState<Partial<CardItem>>({});
   const [revision, setRevision] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [closing, setClosing] = useState(false);
-  const dirty = Object.keys(patch).length > 0;
+  const dirty = Object.keys(patch).length > 0 || (isNew && Boolean(card.contentMarkdown.trim() || card.title.trim()));
   const draft = { ...card, ...patch };
 
   useEffect(() => {
@@ -62,7 +63,12 @@ function CardDraftSession(props: CardDetailModalProps) {
     setSaving(true);
     setError('');
     try {
-      await onUpdate(card.id, patch);
+      const finalPatch = { ...patch };
+      if (!draft.title.trim()) {
+        const titleMatch = draft.contentMarkdown.match(/<title[^>]*>([^<]+)<\/title>/i);
+        finalPatch.title = titleMatch?.[1]?.trim() || 'Нотатка без назви';
+      }
+      await onUpdate(card.id, finalPatch);
       if (userId && import.meta.env.VITE_PUSH_API_URL) {
         const remaining = new Map(draft.todos.map(todo => [todo.id, todo]));
         const removed = card.todos.filter(todo => !remaining.has(todo.id) ||

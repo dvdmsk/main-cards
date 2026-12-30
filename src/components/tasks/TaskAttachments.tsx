@@ -529,7 +529,7 @@ export function TaskAttachments({
           {modalPreview.kind === 'pdf' || modalPreview.kind === 'embed' ? (
             <iframe src={modalPreview.url} title={modalPreview.name} className="h-full w-full rounded-lg border-0 bg-white" />
           ) : modalPreview.kind === 'html' ? (
-            <iframe sandbox="" srcDoc={modalPreview.content} title={modalPreview.name} className="h-full w-full rounded-lg border-0 bg-white" />
+            <iframe sandbox="allow-scripts" allow="clipboard-write" srcDoc={modalPreview.content} title={modalPreview.name} className="h-full w-full rounded-lg border-0 bg-white" />
           ) : modalPreview.kind === 'markdown' ? (
             <div className="markdown-card prose prose-invert prose-sm h-full w-full max-w-none overflow-y-auto rounded-lg bg-[#1b2b33] p-5 text-slate-200 md:prose-base">
               <MarkdownContent text={modalPreview.content} />

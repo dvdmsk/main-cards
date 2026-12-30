@@ -130,11 +130,15 @@ export function TaskDetailModal({
     (canChangeNote && noteId !== initialNoteId) ||
     assigneeId !== initialAssigneeId;
 
+  const hasContent = Boolean(trimmed || description.trim() || descriptionImages.length > 0);
+
   const submit = (event?: React.FormEvent) => {
     event?.preventDefault();
-    if (!trimmed || busy) return;
+    if (!hasContent || busy) return;
+    const titleMatch = !trimmed ? description.match(/<title[^>]*>([^<]+)<\/title>/i) : null;
+    const resolvedText = trimmed || titleMatch?.[1]?.trim() || 'Задача без назви';
     void onSave({
-      text: trimmed,
+      text: resolvedText,
       description,
       descriptionImages,
       isCompleted,
@@ -157,7 +161,7 @@ export function TaskDetailModal({
     noteTitle ?? (noteId ? cards.find((c) => c.id === noteId)?.title : undefined);
 
   const ariaLabel = isNew ? 'Нова задача' : 'Деталі задачі';
-  const showSave = isNew ? Boolean(trimmed) : isDirty;
+  const showSave = isNew ? hasContent : isDirty;
 
   const effectiveAttachmentKey =
     workspaceId && attachmentKey
@@ -238,7 +242,7 @@ export function TaskDetailModal({
             <button
               type="submit"
               form="task-detail-form"
-              disabled={busy || !trimmed}
+              disabled={busy || !hasContent}
               className="btn-save-pulse inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Save className="h-3.5 w-3.5" />

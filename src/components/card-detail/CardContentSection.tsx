@@ -211,7 +211,8 @@ export function CardContentSection(props: CardContentSectionProps) {
       ) : looksLikeHtml && htmlMode ? (
         <div className="overflow-hidden rounded-2xl border border-[#39545a] bg-white">
           <iframe
-            sandbox=""
+            sandbox="allow-scripts"
+            allow="clipboard-write"
             title={props.title || 'HTML-прев’ю'}
             srcDoc={draft}
             className={`${props.compact ? 'min-h-[12rem]' : 'min-h-[24rem]'} w-full border-0 bg-white`}

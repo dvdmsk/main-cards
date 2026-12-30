@@ -601,6 +601,7 @@ export function MindCardsShell({
       {draftNewCard && (
         <CardDetailModal
           card={draftNewCard}
+          isNew
           userId={user?.uid ?? null}
           currentUserName={currentMember?.displayName}
           workspaceName={currentWorkspaceName}

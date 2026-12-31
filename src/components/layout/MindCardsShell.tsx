@@ -614,6 +614,7 @@ export function MindCardsShell({
           onClose={() => setDraftNewCard(null)}
           onUpdate={async (_id, patch) => {
             const created = await addCard({
+              id: draftNewCard.id,
               workspaceId: currentWorkspaceId,
               parentId: draftNewCard.parentId,
               title: patch.title?.trim() || 'Нова нотатка',

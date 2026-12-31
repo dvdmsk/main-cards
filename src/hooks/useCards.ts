@@ -93,6 +93,7 @@ export function useCards(userId: string | null, workspaceIds: string[] = [], act
 
   const addCard = useCallback(
     async (partial: {
+      id?: string;
       workspaceId: string;
       parentId: string | null;
       title: string;
@@ -108,7 +109,7 @@ export function useCards(userId: string | null, workspaceIds: string[] = [], act
           (c.parentId ?? null) === (partial.parentId ?? null),
       );
       const newCard: CardItem = {
-        id: createId(),
+        id: partial.id || createId(),
         userId: userId ?? 'local-demo',
         workspaceId: partial.workspaceId,
         parentId: partial.parentId ?? null,

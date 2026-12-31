@@ -8,6 +8,7 @@ const colors = ['#14a890', '#60a5fa', '#a78bfa', '#f472b6', '#fb923c', '#eab308'
 
 const PICKER_CATEGORIES = [
   { category: Categories.OBJECTS, name: 'Предмети' },
+  { category: Categories.SMILEYS_PEOPLE, name: 'Смайли і люди' },
   { category: Categories.SYMBOLS, name: 'Символи' },
   { category: Categories.ACTIVITIES, name: 'Активності' },
   { category: Categories.TRAVEL_PLACES, name: 'Подорожі й місця' },
@@ -71,12 +72,13 @@ export function WorkspaceSettingsModal(props: Props) {
     }
   };
 
-  return <Modal ariaLabel="Робочі простори" onClose={props.onClose} zIndexClass="z-[110]"
+  return <Modal ariaLabel="Робочі простори" onClose={props.onClose} onBack={editing ? () => setEditing(null) : undefined} zIndexClass="z-[110]"
+    accentColor={editing ? appearance.color : null}
     panelClassName="w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-2xl border border-[#4b636d] bg-[#263940] p-5 shadow-2xl">
     <div className="mb-4 flex items-center justify-between gap-3">
       <h2 className="flex items-center gap-2 text-lg font-semibold text-white"><Settings2 className="h-5 w-5" />
         {editing === 'new' ? 'Новий робочий простір' : editing ? 'Налаштування простору' : 'Робочі простори'}</h2>
-      <button type="button" aria-label="Закрити" onClick={props.onClose} className="rounded-lg p-2 text-slate-300 hover:bg-white/10"><X className="h-5 w-5" /></button>
+      <button type="button" aria-label={editing ? 'Назад до списку' : 'Закрити'} onClick={() => (editing ? setEditing(null) : props.onClose())} className="rounded-lg p-2 text-slate-300 hover:bg-white/10"><X className="h-5 w-5" /></button>
     </div>
     {editing ? <form onSubmit={e => { e.preventDefault(); void save(); }}>
       <label className="mb-1 block text-sm text-slate-300" htmlFor="workspace-settings-name">Назва та іконка</label>

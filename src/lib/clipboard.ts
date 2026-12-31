@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify';
 import TurndownService from 'turndown';
 import type { CardImage } from '../types/card';
+import { isHtmlDocument } from './htmlPreview';
 import { createId } from './tree';
 
 const turndown = new TurndownService({
@@ -117,14 +118,30 @@ export function formatShortTimestamp(iso: string): string {
   return `${dd}.${mm} • ${hh}:${min}`;
 }
 
-export function stripMarkdownPreview(markdown: string, maxLen = 96): string {
-  const plain = markdown
-    .replace(/```[\s\S]*?```/g, '[код]')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/[*_`~>]/g, '')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+function extractHtmlPlainText(html: string): string {
+  if (typeof DOMParser !== 'undefined') {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.body.querySelectorAll('script, style, svg, noscript, template').forEach((el) => el.remove());
+    return (doc.body.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+  return html
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(head|script|style|svg|noscript|template)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+export function stripMarkdownPreview(markdown: string, maxLen = 96): string {
+  const plain = isHtmlDocument(markdown)
+    ? extractHtmlPlainText(markdown)
+    : markdown
+        .replace(/```[\s\S]*?```/g, '[код]')
+        .replace(/^#{1,6}\s+/gm, '')
+        .replace(/[*_`~>]/g, '')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
   if (!plain) return 'Порожня нотатка';
   return plain.length > maxLen ? `${plain.slice(0, maxLen - 3)}...` : plain;
 }

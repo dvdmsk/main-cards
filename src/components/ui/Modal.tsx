@@ -7,6 +7,7 @@ import { useBackLayer } from '../../hooks/useBackStack';
 interface ModalProps {
   open?: boolean;
   onClose: () => void;
+  onBack?: () => void;
   ariaLabel: string;
   role?: 'dialog' | 'alertdialog';
   zIndexClass?: string;
@@ -30,6 +31,7 @@ export function Modal({
   backdropClassName = 'bg-black/45 p-4',
   panelClassName = 'w-full max-w-sm rounded-2xl border border-[#4b636d] bg-[#263940] p-5 shadow-2xl',
   accentColor,
+  onBack,
   children,
 }: ModalProps) {
   const [closing, setClosing] = useState(false);
@@ -56,9 +58,10 @@ export function Modal({
     if (open) setClosing(false);
   }, [open]);
 
-  useDismissable({ open, onDismiss: requestClose });
-  useSwipeBack({ enabled: open && !closing, onBack: requestClose });
-  useBackLayer(open && !closing, requestClose);
+  const handleBackOrClose = onBack ?? requestClose;
+  useDismissable({ open, onDismiss: handleBackOrClose });
+  useSwipeBack({ enabled: open && !closing, onBack: handleBackOrClose });
+  useBackLayer(open && !closing, handleBackOrClose);
 
   if (!open) return null;
 
@@ -74,7 +77,15 @@ export function Modal({
         aria-modal="true"
         aria-label={ariaLabel}
         className={`${closing ? 'animate-modal-out' : 'animate-modal-in'} ${panelClassName} ${accentColor && /^#[0-9a-f]{6}$/i.test(accentColor) ? 'note-theme' : ''}`}
-        style={accentColor && /^#[0-9a-f]{6}$/i.test(accentColor) ? { '--note-color': accentColor } as CSSProperties : undefined}
+        style={
+          accentColor && /^#[0-9a-f]{6}$/i.test(accentColor)
+            ? ({
+                '--note-color': accentColor,
+                '--ui-accent': accentColor,
+                '--workspace-color': accentColor,
+              } as CSSProperties)
+            : undefined
+        }
       >
         {children}
       </div>

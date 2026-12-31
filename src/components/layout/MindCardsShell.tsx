@@ -617,19 +617,22 @@ export function MindCardsShell({
               id: draftNewCard.id,
               workspaceId: currentWorkspaceId,
               parentId: draftNewCard.parentId,
-              title: patch.title?.trim() || 'Нова нотатка',
-              contentMarkdown: patch.contentMarkdown ?? '',
-              contentHtml: patch.contentHtml ?? '',
-              images: patch.images ?? [],
+              title: (patch.title ?? draftNewCard.title).trim() || 'Нова нотатка',
+              contentMarkdown: patch.contentMarkdown ?? draftNewCard.contentMarkdown ?? '',
+              contentHtml: patch.contentHtml ?? draftNewCard.contentHtml ?? '',
+              images: patch.images ?? draftNewCard.images ?? [],
             });
             const extra: Partial<CardItem> = {};
-            if (patch.todos?.length) extra.todos = patch.todos;
-            if (patch.links?.length) extra.links = patch.links;
-            if (patch.graphColor) extra.graphColor = patch.graphColor;
-            if (patch.graphVisual) extra.graphVisual = patch.graphVisual;
+            const todos = patch.todos ?? draftNewCard.todos;
+            const links = patch.links ?? draftNewCard.links;
+            const graphColor = patch.graphColor ?? draftNewCard.graphColor;
+            const graphVisual = patch.graphVisual ?? draftNewCard.graphVisual;
+            if (todos?.length) extra.todos = todos;
+            if (links?.length) extra.links = links;
+            if (graphColor) extra.graphColor = graphColor;
+            if (graphVisual) extra.graphVisual = graphVisual;
             if (Object.keys(extra).length > 0) await updateCard(created.id, extra, currentWorkspaceId);
             setDraftNewCard(null);
-            session.setSelectedCardId(created.id);
             showToast('Нотатку створено');
           }}
           onAddChild={openNewCard}

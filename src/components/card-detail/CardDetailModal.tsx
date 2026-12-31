@@ -77,7 +77,7 @@ function CardDraftSession(props: CardDetailModalProps) {
           .catch(() => onToast?.('Нотатку збережено. Не вдалося скасувати одне з нагадувань.'));
       }
       setPatch({});
-      onToast?.('Зміни збережено');
+      if (!isNew) onToast?.('Зміни збережено');
       after?.();
     } catch {
       setError('Не вдалося зберегти зміни. Спробуй ще раз.');

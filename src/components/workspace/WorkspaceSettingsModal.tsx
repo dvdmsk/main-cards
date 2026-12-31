@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import EmojiPicker, { Categories, EmojiStyle, Theme } from 'emoji-picker-react';
 import { Check, Pencil, Plus, Settings2, Trash2, Users, X, LogOut } from 'lucide-react';
 import type { Workspace, WorkspaceAppearance } from '../../types/card';
+import { useBackLayer } from '../../hooks/useBackStack';
 import { Modal } from '../ui/Modal';
 
 const colors = ['#14a890', '#60a5fa', '#a78bfa', '#f472b6', '#fb923c', '#eab308', '#4ade80', '#94a3b8'];
@@ -39,6 +40,8 @@ export function WorkspaceSettingsModal(props: Props) {
   const [slot, setSlot] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useBackLayer(editing !== null, () => setEditing(null));
 
   const start = (ws?: Workspace) => {
     const nextAppearance = ws?.appearance ?? defaultAppearance;

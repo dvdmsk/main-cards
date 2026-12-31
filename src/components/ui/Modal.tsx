@@ -61,7 +61,7 @@ export function Modal({
   const handleBackOrClose = onBack ?? requestClose;
   useDismissable({ open, onDismiss: handleBackOrClose });
   useSwipeBack({ enabled: open && !closing, onBack: handleBackOrClose });
-  useBackLayer(open && !closing, handleBackOrClose);
+  useBackLayer(open && !closing, requestClose);
 
   if (!open) return null;
 

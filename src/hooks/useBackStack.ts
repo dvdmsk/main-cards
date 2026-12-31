@@ -7,12 +7,12 @@ interface StackEntry {
 
 let nextId = 1;
 let listenerAttached = false;
-let suppressNextPop = false;
+let suppressCount = 0;
 const stack: StackEntry[] = [];
 
 function handlePopState() {
-  if (suppressNextPop) {
-    suppressNextPop = false;
+  if (suppressCount > 0) {
+    suppressCount -= 1;
     return;
   }
   const top = stack.pop();
@@ -53,15 +53,18 @@ export function useBackLayer(enabled: boolean, onBack: () => void) {
       const idx = stack.indexOf(entry);
       if (idx !== -1) {
         stack.splice(idx, 1);
-        // Only pop history if this entry is still at the top of browser history
-        try {
-          if (window.history.state?.__mcBackId === id) {
-            suppressNextPop = true;
-            window.history.back();
+        // Defer history.back() by a macrotask so React StrictMode remounts or rapid
+        // layer switches don't trigger a spurious popstate that desyncs the stack.
+        setTimeout(() => {
+          try {
+            if (window.history.state?.__mcBackId === id) {
+              suppressCount += 1;
+              window.history.back();
+            }
+          } catch {
+            suppressCount = Math.max(0, suppressCount - 1);
           }
-        } catch {
-          suppressNextPop = false;
-        }
+        }, 0);
       }
     };
   }, [enabled]);

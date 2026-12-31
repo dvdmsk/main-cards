@@ -10,36 +10,51 @@ interface PasteTextButtonProps {
 }
 
 export function PasteTextButton({ onText, onFallback, onImage, fullWidth = false }: PasteTextButtonProps) {
-  const [hint, setHint] = useState(false);
+  const [hint, setHint] = useState<'touch' | 'desktop' | null>(null);
 
   useEffect(() => {
     if (!hint) return;
-    const timer = window.setTimeout(() => setHint(false), 5000);
+    const timer = window.setTimeout(() => setHint(null), 6000);
     return () => window.clearTimeout(timer);
   }, [hint]);
 
   const handlePaste = async () => {
+    const isTouch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
     try {
-      if (onImage && navigator.clipboard?.read) {
+      if (navigator.clipboard?.read) {
         try {
           const items = await navigator.clipboard.read();
-          for (const item of items) {
-            const type = item.types.find(value => value.startsWith('image/'));
-            if (type) {
-              const blob = await item.getType(type);
-              setHint(false);
-              onImage(new File([blob], 'Зображення.' + (type.split('/')[1] || 'png'), { type }));
-              return;
+          if (onImage) {
+            for (const item of items) {
+              const type = item.types.find(value => value.startsWith('image/'));
+              if (type) {
+                const blob = await item.getType(type);
+                const ext = (type.split('/')[1]?.split(';')[0] || 'png').replace('jpeg', 'jpg');
+                setHint(null);
+                onImage(new File([blob], `Зображення.${ext}`, { type }));
+                return;
+              }
             }
           }
-        } catch { /* Fall back to text when image access is unavailable. */ }
+          for (const item of items) {
+            const textType = item.types.find(value => value === 'text/plain' || value === 'text/uri-list');
+            if (textType) {
+              const text = (await (await item.getType(textType)).text()).trim();
+              if (text) {
+                setHint(null);
+                onText(text);
+                return;
+              }
+            }
+          }
+        } catch { /* Fall back to readText() when clipboard.read() is blocked or empty. */ }
       }
       const text = await navigator.clipboard.readText();
       if (!text) throw new Error('Empty clipboard');
-      setHint(false);
+      setHint(null);
       onText(text);
     } catch {
-      setHint(true);
+      setHint(isTouch ? 'touch' : 'desktop');
       onFallback();
     }
   };
@@ -55,7 +70,9 @@ export function PasteTextButton({ onText, onFallback, onImage, fullWidth = false
       </button>
       {hint && createPortal(
         <span role="status" className="pointer-events-none fixed bottom-4 left-1/2 z-[200] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border border-[#4b636d] bg-[#254047] px-4 py-2 text-center text-xs text-slate-200 shadow-xl">
-          Утримуй поле й обери «Вставити» або натисни Ctrl+V / Cmd+V.
+          {hint === 'touch'
+            ? 'Фото з буфера Chrome на телефоні не вставляється — використай «Поділитися → MindCards» або «Файл або фото».'
+            : 'Утримуй поле й обери «Вставити» або натисни Ctrl+V / Cmd+V.'}
         </span>, document.body
       )}
     </span>
